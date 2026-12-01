@@ -15,6 +15,7 @@ function linkOf(n: AppNotification) {
   if (n.kind === 'suggestion') return '/admin/suggestions';
   if (n.kind.startsWith('company_')) return n.payload.company_slug ? `/play/c/${n.payload.company_slug}` : '/play/companies';
   if (n.kind.startsWith('mentor_')) return '/play/mentors';
+  if (n.kind === 'list_comment') return `/play/list/${n.payload.list_id}`;
   if (n.payload.slug) return `/play/t/${n.payload.slug}`;
   return n.payload.game_id ? `/play/game/${n.payload.game_id}` : '/play/quick';
 }
@@ -89,6 +90,7 @@ export function Notifications() {
                   round: n.payload.round ?? '',
                   table: n.payload.table ?? '',
                   company: n.payload.company ?? '',
+                  title: n.payload.title ?? '',
                 })}
               </a>
               <small className="muted">{formatWhen(n.created_at, lang)}</small>

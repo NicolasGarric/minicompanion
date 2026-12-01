@@ -10,6 +10,7 @@ import { deckShareCode, deckUrl, shareDeck, viewDeck, type OnlineDeck } from '..
 import { SwipeDeck, pileUrl, useInfoOf, useLocalCards, usePhotoUrls, type CardView } from '../components/UnitCard';
 import { UnitCardEditor } from '../components/UnitCardEditor';
 import { DeckRules } from '../../play/components/RulesPanel';
+import { PublishList } from '../../play/components/PublishList';
 import { PileSyncBanner } from '../components/PileSync';
 import { RefChips, RefLinksEditor } from '../../core/ui/RefLinks';
 
@@ -115,6 +116,11 @@ export function DeckPage({ id }: { id: string }) {
           kinds={['missions', 'rules', 'factions', 'narrative', 'boarding']} />
       </section>
       <DeckShare deck={deck} />
+      <section className="card">
+        <h2>{t('clist.shareTitle')}</h2>
+        <p className="hint">{t('clist.shareHint')} <a href="/play/lists">{t('clist.title')}</a></p>
+        <PublishList deck={deck} armies={armies} />
+      </section>
       {editing && <EditCardModal armies={armies} unitId={editing} onClose={() => setEditing(null)} />}
       <div className="field-row wrap danger-zone">
         {confirm ? (

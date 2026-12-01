@@ -1906,3 +1906,38 @@ p.pile-sync { display: block; }
 /* Army file import (2026-12-01) */
 .army-import, .army-import-plan { display: grid; gap: 0.6rem; justify-items: start; }
 .army-import-list { margin: 0; padding-left: 1.2rem; columns: 2 12rem; }
+
+/* Community lists (2026-12-01): board rows with votes, list page, publish form */
+.clist-filters { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) auto; gap: 0.6rem; align-items: end; margin-block: 0.8rem; }
+.clist-filters .field { margin: 0; }
+@media (max-width: 40rem) { .clist-filters { grid-template-columns: minmax(0, 1fr); } }
+.clist-tags { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-block: 0.4rem; }
+.clist-list { list-style: none; margin: 0.6rem 0; padding: 0; display: grid; gap: 0.7rem; }
+.clist-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.8rem; align-items: start; }
+.clist-vote { display: grid; justify-items: center; gap: 0.1rem; min-width: 2.6rem; }
+.clist-vote button { display: grid; place-items: center; width: 2.4rem; height: 2.2rem; border: 2px solid var(--ink2); background: var(--paper); color: var(--ink2); cursor: pointer; border-radius: var(--radius); }
+.clist-vote button.on { background: var(--ink2); color: var(--paper); }
+.clist-vote button.on.down { background: var(--accent); border-color: var(--accent); }
+.clist-vote button:disabled { opacity: 0.45; cursor: not-allowed; }
+.clist-vote b { font-family: var(--condensed); font-size: 1.2rem; }
+.clist-main { display: grid; gap: 0.35rem; min-width: 0; }
+.clist-title { font-weight: 700; font-size: 1.1rem; overflow-wrap: anywhere; }
+.clist-meta, .clist-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; }
+.clist-foot span { display: inline-flex; align-items: center; gap: 0.25rem; }
+.clist-dates { display: inline-flex; align-items: center; gap: 0.25rem; }
+.clist-desc { margin: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.clist-desc.full { display: block; white-space: pre-wrap; -webkit-line-clamp: unset; }
+.clist-pagehead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.8rem; align-items: start; margin-block: 0.8rem; }
+.clist-pagehead h1 { margin: 0; overflow-wrap: anywhere; }
+.clist-owner { display: grid; gap: 0.5rem; justify-items: start; margin-block: 0.8rem; }
+.clist-comments { margin-block: 1.5rem; }
+.clist-comments ul { list-style: none; padding: 0; display: grid; gap: 0.7rem; }
+.clist-comments li { border-left: 0.3rem solid var(--ink2); padding: 0.3rem 0.7rem; background: var(--surface); }
+.clist-comments li.hidden { opacity: 0.6; }
+.clist-comments li p { margin: 0.2rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.clist-comment-form { display: grid; gap: 0.5rem; justify-items: start; }
+.clist-comment-form textarea { width: 100%; }
+.publish-list { display: grid; gap: 0.6rem; justify-items: start; }
+.publish-list .field { width: 100%; }
+.publish-list .field-grid { width: 100%; }
+.publish-list .check.rights { font-weight: 700; }

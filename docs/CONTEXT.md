@@ -714,3 +714,23 @@ npm run build      # type-check + production build
     - Owner's data (outside the app, never committed): `/private/` is git-ignored. A separate agent fetches the Leagues of Votann
       pages for the owner's own use into `private/votann/` (cache, tools, `votann.json` in the format above). Nothing of it is
       in the repo; the owner imports the file into their own private account.
+56. **Community lists (2026-12-01, owner request)** — **migration 33 to apply** (`20261201000033_community_lists.sql`):
+    `shared_lists` (snapshot `data` ≤ 1.5 MB, title, game, tags ≤ 8 cleaned by `clean_tags`, description, total / limit / cost
+    name, `is_public`, `is_hidden`, `rights_ok` required, cached `score` / `comments` / `copies`, `source_deck` unique so publishing
+    again updates the same page), `shared_list_votes` (±1, one per player, not on one's own list), `shared_list_comments`
+    (1–1000 chars). No direct writes: `publish_list`, `set_list_public`, `delete_shared_list`, `vote_list`, `count_list_copy`,
+    `add_list_comment` (notifies the owner, kind `list_comment`), `delete_list_comment` (author, list owner, admin),
+    `report_list_content` (3 reporters hide), `search_shared_lists` (game, all tags, words, top / new, one owner),
+    `shared_list_games`, `shared_list_tags`, `shared_list_page`, `my_shared_list_of`. Admin: reports, content tab
+    "Community list" and hide / restore (`admin_reports` / `admin_content` / `admin_moderate` redefined with the new types).
+    +31 SQL tests `supabase/tests/rls_community_lists.sql` (whole local suite 681 ok).
+    - App: `/play/lists` (tab "Community lists", noindex): game select, tag chips with counts (all must match), search,
+      Top / New, rows with up / down votes, tags, total / limit, author, **published + updated dates**, comments, copies.
+      `/play/list/:id`: cards (swipe), Rules tab, copy to my pile (`copyToPile`: new armies with rules, units with cards and
+      links, new list with the detachments; then opens its Build tab), share, report, comments; owner: public / private,
+      delete. Deck page: "Share with the community" (`PublishList`: needs the list saved on the account; title, game with
+      suggestions, tags with popular ones, description, include rules, public, **rights checkbox required**). Player profile:
+      "Lists shared". Snapshot helpers `src/paint/hobby/listSnapshot.ts` (tests). Board and page checked headless with
+      stubbed data (390 / 1280 px); the publish form needs a session, not checked from here.
+    - **Owner decision: share everything, rules text included** (recommendation was the opposite). The Terms page still says
+      no copied rules / profiles: to align (owner's call) before opening the board widely.

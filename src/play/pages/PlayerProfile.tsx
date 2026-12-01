@@ -12,6 +12,8 @@ import { Crest } from '../components/Crest';
 import { playerCompanies } from '../lib/companies';
 import type { Game } from '../lib/games';
 import { thumbOf } from '../../core/lib/photo';
+import { searchLists, type ListRow } from '../lib/communityLists';
+import { ListCard } from './CommunityLists';
 import {
   badgesFrom,
   galleryUrls,
@@ -39,6 +41,7 @@ export function PlayerProfile({ handle }: { handle: string }) {
   const [history, setHistory] = useState<{ game: Game; results: GameResult[] }[]>([]);
   const [gallery, setGallery] = useState<{ id: string; title: string; url?: string }[]>([]);
   const [companies, setCompanies] = useState<Awaited<ReturnType<typeof playerCompanies>>>([]);
+  const [lists, setLists] = useState<ListRow[]>([]);
   useEffect(() => {
     // Private players stay out of search results.
     if (p) setPageMeta({ title: p.display_name, description: `@${p.handle}${p.factions?.length ? ` · ${p.factions.join(', ')}` : ''}`, noindex: !p.is_public });
@@ -52,6 +55,7 @@ export function PlayerProfile({ handle }: { handle: string }) {
         setP(prof);
         if (!prof || (!prof.is_public && prof.id !== me)) return;
         playerCompanies(prof.id).then(setCompanies, () => undefined);
+        searchLists({ owner: prof.id, sort: 'new' }).then(setLists, () => undefined);
         setStats(await statsOf(prof.id));
         setRatings(await ratingsOf(prof.id));
         setHistory(await historyOf(prof.id));
@@ -157,6 +161,15 @@ export function PlayerProfile({ handle }: { handle: string }) {
               </ul>
             )}
           </section>
+
+          {lists.length > 0 && (
+            <section className="card">
+              <h2>{t('clist.ofPlayer')}</h2>
+              <ul className="clist-list">
+                {lists.map((r) => <ListCard key={r.id} row={r} onScore={(score, my_vote) => setLists(lists.map((x) => (x.id === r.id ? { ...x, score, my_vote } : x)))} />)}
+              </ul>
+            </section>
+          )}
 
           {gallery.length > 0 && (
             <section className="card">
