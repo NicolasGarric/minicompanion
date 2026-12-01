@@ -1973,3 +1973,17 @@ p.pile-sync { display: block; }
 .show-list .show-sec { margin-top: 0.4rem; padding: 0.2rem 0.5rem; background: var(--ink3); font-family: var(--condensed); text-transform: uppercase; letter-spacing: 0.04em; }
 .show-list .show-row.in { margin-left: 1rem; }
 .show-list .off span, .show-list .show-sec.off b { text-decoration: line-through; opacity: 0.55; }
+
+/* Game mode of a list (2026-12-01): tabs, ×n duplicates, overview of every unit */
+.game-tabs { margin-block: 0.5rem; }
+.ucard-count { display: inline-flex; align-items: center; padding: 0.05rem 0.45rem; border-radius: var(--radius); background: var(--ink3); color: var(--ink2); font-family: var(--condensed); font-weight: 700; font-size: 1rem; }
+.game-overview { list-style: none; margin: 0.6rem 0; padding: 0; display: grid; gap: 0.5rem; }
+.game-overview li { border: 2px solid var(--ink2); border-left: 0.4rem solid var(--army, var(--ink2)); background: var(--surface); padding: 0.45rem 0.6rem; display: grid; gap: 0.35rem; }
+.game-ov-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.game-ov-head b { font-family: var(--condensed); font-size: 1.15rem; text-transform: uppercase; letter-spacing: 0.03em; }
+.game-ov-cost { margin-left: auto; font-weight: 700; }
+.game-ov-stats { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.game-ov-stats span { display: grid; justify-items: center; min-width: 2.6rem; padding: 0.15rem 0.3rem; border: 1px solid var(--ink2); background: var(--paper); }
+.game-ov-stats small { font-size: 0.68rem; text-transform: uppercase; color: var(--muted); }
+.game-ov-stats b { font-family: var(--condensed); font-size: 1.05rem; }
+.game-ov-names { margin: 0; display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; }

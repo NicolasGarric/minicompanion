@@ -6,6 +6,7 @@ import { supabase } from '../../core/auth/supabase';
 import { thumbOf } from '../../core/lib/photoPaths';
 import { cleanInfo, isSection, legacyInfo, searchCards, sectionRow, splitSections, toggleType, withSections, MAX_LINES, LABEL_MAX, TEXT_MAX, type Groups, type InfoLine } from '../hobby/cards';
 import { ROLE_INK } from '../hobby/deck';
+import { dedupeCards, linkedRules, type RuleRef } from '../hobby/gameMode';
 import { entryCard, unitOf, type Entries } from '../hobby/entries';
 import { cardPhotoOf, photoBlob, type Army, type Role, type Unit, type UnitPhoto } from '../hobby/store';
 import { addRefRow, isRefRow, refsOfRows, type RefLink } from '../../core/lib/refLinks';
@@ -23,6 +24,10 @@ export interface CardView {
   /** Other cards of the same group: [id, name] */
   links?: [string, string][];
   history?: { when: string; text: string; state?: 'ok' | 'pending' | 'contested' | 'undone' }[];
+  /** Game mode: the same card used n times in the list (perfect duplicates merged) */
+  count?: number;
+  /** Game mode: rules of the army or played detachments named on this card */
+  ruleRefs?: RuleRef[];
 }
 
 /** Public URL of a file of the "pile" bucket (thumbnail for lists). */
@@ -183,6 +188,7 @@ export function UnitCard({ card, q = '', band, onGo }: { card: CardView; q?: str
           <h3><Hl text={card.name} q={q} /></h3>
           <div className="ucard-meta">
             <span className={`role-pill role-${card.role}`}>{t(k(`role.${card.role}`))}</span>
+            {(card.count ?? 1) > 1 && <span className="ucard-count" title={t('game.countHint', { n: card.count! })}>×{card.count}</span>}
             {card.links?.map(([id, name]) => (
               <button key={id} type="button" className="ucard-link" onClick={() => onGo?.(id)} disabled={!onGo}>
                 <Icon name="link" size={13} /> {t('cards.linkedTo', { name })}
@@ -223,6 +229,19 @@ export function UnitCard({ card, q = '', band, onGo }: { card: CardView; q?: str
           )}
         </CardSection>
       ))}
+      {!!card.ruleRefs?.length && (
+        <CardSection id="linked" title={t('game.linked')}>
+          <ul className="ucard-items">
+            {card.ruleRefs.map((r, i) => (
+              <li key={i}>
+                <span className="rules-head"><span className="ucard-namebar"><Hl text={r.name} q={q} /></span>{r.tag && <span className="rules-tag">{r.tag}</span>}</span>
+                <small className="muted">{r.from}</small>
+                {r.text.trim() && <p><Hl text={r.text} q={q} /></p>}
+              </li>
+            ))}
+          </ul>
+        </CardSection>
+      )}
       {refs.length > 0 && (
         <CardSection id="refs" title={t('refs.title')}>
           <div className="ucard-refs"><RefChips links={refs} compact /></div>
@@ -344,8 +363,24 @@ export const saveInfo = (lines: InfoLine[]) => cleanInfo(lines);
  * Swipe mode: one full card per screen, swipe or arrows / keys, linked groups shown on the dots,
  * rule search across the deck. Read-only.
  */
-export function SwipeDeck({ cards, groups, title, total, band }: { cards: CardView[]; groups: Groups; title: string; total?: string; band?: [string, string] }) {
+export function SwipeDeck({ cards: raw, groups: rawGroups, title, total, band, costLabels, ruleRefs, rulesTab }: {
+  cards: CardView[]; groups: Groups; title: string; total?: string; band?: [string, string];
+  /** Cost row names: duplicates are compared without them and their costs summed */
+  costLabels?: string[];
+  /** Rules of the armies and played detachments, shown on the cards that name them */
+  ruleRefs?: RuleRef[];
+  /** The list's rules, for the Rules tab of the game mode */
+  rulesTab?: (q: string) => ReactNode;
+}) {
   const t = useT();
+  const pts = [t('cards.row.points'), t('pile.pts'), 'points', 'pts', ...(costLabels ?? [])];
+  // Game mode (owner request 2026-12-01): perfect duplicates once (×n), rules named on each card
+  const { cards, groups } = useMemo(() => {
+    const d = band ? { cards: raw, groups: rawGroups } : dedupeCards(raw, rawGroups, pts);
+    return { cards: ruleRefs?.length ? d.cards.map((c) => ({ ...c, ruleRefs: linkedRules(c.rows, ruleRefs) })) : d.cards, groups: d.groups };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [raw, rawGroups, ruleRefs, band]);
+  const [tab, setTab] = useState<'cards' | 'overview' | 'rules'>('cards');
   const [i, setI] = useState(0);
   const [q, setQ] = useState('');
   const [dx, setDx] = useState(0);
@@ -362,15 +397,23 @@ export function SwipeDeck({ cards, groups, title, total, band }: { cards: CardVi
   return (
     <div className="swipe">
       <div className="swipe-bar"><strong>{title}</strong>{total && <span>{total}</span>}</div>
+      <div className="segmented view-switch game-tabs" role="tablist" aria-label={t('game.mode')}>
+        <button role="tab" aria-selected={tab === 'cards'} className={tab === 'cards' ? 'on' : ''} onClick={() => setTab('cards')}>{t('game.cards', { n: cards.length })}</button>
+        <button role="tab" aria-selected={tab === 'overview'} className={tab === 'overview' ? 'on' : ''} onClick={() => setTab('overview')}>{t('game.overview')}</button>
+        {rulesTab && <button role="tab" aria-selected={tab === 'rules'} className={tab === 'rules' ? 'on' : ''} onClick={() => setTab('rules')}>{t('rules.tab')}</button>}
+      </div>
       <label className="swipe-search">
         <span aria-hidden>⌕</span>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('cards.searchPlaceholder')} aria-label={t('cards.search')} />
       </label>
-      {q.trim() && (
+      {tab === 'overview' && <GameOverview cards={cards} q={q} costLabels={pts} onPick={(id) => { setTab('cards'); goId(id); }} />}
+      {tab === 'rules' && rulesTab?.(q)}
+      {tab === 'cards' && q.trim() && (
         <div className="swipe-hits" aria-live="polite">
           {hits.length ? hits.map((c) => <button key={c.id} className="chip small on" onClick={() => goId(c.id)}>{c.name}</button>) : <span className="hint">{t('cards.noHit')}</span>}
         </div>
       )}
+      {tab === 'cards' && <>
       <div
         className="swipe-viewport"
         tabIndex={0}
@@ -420,6 +463,50 @@ export function SwipeDeck({ cards, groups, title, total, band }: { cards: CardVi
         </div>
         <button className="swipe-arrow" onClick={() => go(i + 1)} disabled={i === n - 1} aria-label={t('cards.next')}>›</button>
       </div>
+      </>}
     </div>
+  );
+}
+
+/**
+ * Game mode overview: every unit of the list on one screen, its stats in one line and the names of its
+ * weapons and abilities by section; a tap opens its card. The search filters it.
+ */
+function GameOverview({ cards, q, costLabels, onPick }: { cards: CardView[]; q: string; costLabels: string[]; onPick: (id: string) => void }) {
+  const t = useT();
+  const cost = new Set(costLabels.map((l) => l.trim().toLowerCase()));
+  const shown = q.trim() ? searchCards(cards.map((c) => ({ ...c, info: c.rows })), q) : cards;
+  if (!shown.length) return <p className="hint">{t('cards.noHit')}</p>;
+  return (
+    <ul className="game-overview">
+      {shown.map((c) => {
+        const price = c.rows.find((x) => x.t === 'n' && cost.has(x.l.trim().toLowerCase()));
+        const { lead, sections } = splitSections(c.rows.filter((x) => x !== price && !isRefRow(x)));
+        const stats = [...lead, ...sections.flatMap((s) => s.rows)].filter((x) => x.t === 'n');
+        const named = [{ title: '', rows: lead.filter((x) => x.t === 't') }, ...sections.map((s) => ({ title: s.title, rows: s.rows.filter((x) => x.t === 't') }))].filter((s) => s.rows.length);
+        return (
+          <li key={c.id} style={{ ['--army' as string]: c.colour, ['--role' as string]: ROLE_INK[c.role] }}>
+            <button type="button" className="game-ov-head" onClick={() => onPick(c.id)}>
+              <b><Hl text={c.name} q={q} /></b>
+              {(c.count ?? 1) > 1 && <span className="ucard-count">×{c.count}</span>}
+              <span className={`role-pill role-${c.role}`}>{t(k(`role.${c.role}`))}</span>
+              {price && <span className="game-ov-cost">{price.v} <small>{price.l}</small></span>}
+            </button>
+            {stats.length > 0 && (
+              <div className="game-ov-stats">
+                {stats.map((x, i) => <span key={i}><small>{x.l}</small><b>{x.v}</b></span>)}
+              </div>
+            )}
+            {named.map((s, i) => (
+              <p key={i} className="game-ov-names">
+                {s.title && <small className="muted">{s.title} · </small>}
+                {s.rows.map((x, j) => <span key={j} className="chip small"><Hl text={x.l} q={q} /></span>)}
+              </p>
+            ))}
+            {!!c.ruleRefs?.length && <p className="game-ov-names"><small className="muted">{t('game.linked')} · </small>{c.ruleRefs.map((r, j) => <span key={j} className="chip small on">{r.name}</span>)}</p>}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

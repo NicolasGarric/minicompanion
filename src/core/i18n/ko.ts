@@ -2981,4 +2981,9 @@ export const ko: Record<MessageKey, string> = {
   "hide.title": "이 리스트에 표시",
   "hide.hint": "무기 프로필, 능력 또는 섹션 전체의 체크를 해제하면 이 리스트에서만 숨겨집니다. 카드에는 모두 남아 있으니 장비를 바꿀 때 다시 체크하세요.",
   "hide.showAll": "모두 다시 표시({n}개 숨김)",
+  "game.mode": "게임 모드",
+  "game.cards": "카드({n})",
+  "game.overview": "요약",
+  "game.linked": "관련 규칙",
+  "game.countHint": "이 리스트에 같은 카드가 {n}장 있습니다(능력치와 무기 동일)",
 };

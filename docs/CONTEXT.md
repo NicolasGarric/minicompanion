@@ -785,3 +785,12 @@ npm run build      # type-check + production build
     again"). Applied everywhere a list card shows (swipe, shared deck, totals, community snapshots and copies, campaign
     copy via SQL `entry_card`). DB: `entry_hide_ok`, `apply_entry_hide`, `entry_card`, `deck_check` keeps `hide`
     (`bad_entry` otherwise), `bring_deck_to_campaign` uses `entry_card`. +4 SQL tests, local suite 694 ok.
+63. **Swipe = game mode (2026-12-01, owner request: every stat and rule at hand in game, one place)**, no migration.
+    The owner referred to the official app's in-game view: our own design and words ("Game mode"), no name taken from it.
+    `src/paint/hobby/gameMode.ts` (tests): `dedupeCards` merges perfect duplicates (same name, same rows shown, cost aside)
+    into one card "×n" with the summed cost, groups and links follow; heroes and units that differ stay apart (not in
+    campaign copies, `band`). `linkedRules`: a rule of the army or of a played detachment whose name (≥ 4 chars) appears as
+    whole words in a text row of a card (e.g. its enhancement) shows in a "Linked rules" section of that card, with its tag
+    and origin. `SwipeDeck` tabs: Cards (n) / Overview (every unit: stats in one line, weapon and ability names by section,
+    linked rules, tap → its card) / Rules (army + played detachments, `deckRuleBlocks`, `ruleRefsOf` in RulesPanel), one
+    search for all. Wired on the list page and community lists. Checked headless at 390 px.

@@ -2981,4 +2981,9 @@ export const de: Record<MessageKey, string> = {
   "hide.title": "In dieser Liste anzeigen",
   "hide.hint": "Entferne den Haken bei einem Waffenprofil, einer Fähigkeit oder einem ganzen Abschnitt, um es nur in dieser Liste auszublenden. Die Karte behält alles: setze den Haken wieder, wenn du die Ausrüstung wechselst.",
   "hide.showAll": "Alles wieder anzeigen ({n} ausgeblendet)",
+  "game.mode": "Spielmodus",
+  "game.cards": "Karten ({n})",
+  "game.overview": "Übersicht",
+  "game.linked": "Verknüpfte Regeln",
+  "game.countHint": "Dieselbe Karte {n}-mal in dieser Liste (gleiche Werte und Waffen)",
 };

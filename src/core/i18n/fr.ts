@@ -2981,4 +2981,9 @@ export const fr: Record<MessageKey, string> = {
   "hide.title": "Afficher dans cette liste",
   "hide.hint": "Décoche un profil d’arme, une aptitude ou une section entière pour la masquer dans cette liste seulement. La carte garde tout : recoche-la quand tu changes d’équipement.",
   "hide.showAll": "Tout réafficher ({n} masqués)",
+  "game.mode": "Mode partie",
+  "game.cards": "Cartes ({n})",
+  "game.overview": "Résumé",
+  "game.linked": "Règles liées",
+  "game.countHint": "La même carte {n} fois dans cette liste (stats et armes identiques)",
 };

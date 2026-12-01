@@ -3006,6 +3006,11 @@ export const en = {
   "hide.title": "Show in this list",
   "hide.hint": "Untick a weapon profile, an ability or a whole section to hide it in this list only. The card keeps everything: tick it again whenever you change wargear.",
   "hide.showAll": "Show everything again ({n} hidden)",
+  "game.mode": "Game mode",
+  "game.cards": "Cards ({n})",
+  "game.overview": "Overview",
+  "game.linked": "Linked rules",
+  "game.countHint": "The same card {n} times in this list (identical stats and weapons)",
 } as const;
 
 export type MessageKey = keyof typeof en;

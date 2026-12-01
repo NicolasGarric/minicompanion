@@ -11,7 +11,7 @@ import { useHobby, type Army, type LocalDeck } from '../hobby/store';
 import { deckShareCode, deckUrl, shareDeck, viewDeck, type OnlineDeck } from '../hobby/sync';
 import { InfoEditor, SwipeDeck, pileUrl, useInfoOf, useLocalCards, usePhotoUrls, type CardView } from '../components/UnitCard';
 import { UnitCardEditor } from '../components/UnitCardEditor';
-import { DeckRules } from '../../play/components/RulesPanel';
+import { DeckRules, RulesBook, deckRuleBlocks, ruleRefsOf } from '../../play/components/RulesPanel';
 import { PublishList } from '../../play/components/PublishList';
 import { PileSyncBanner } from '../components/PileSync';
 import { RefChips, RefLinksEditor } from '../../core/ui/RefLinks';
@@ -91,6 +91,7 @@ export function DeckPage({ id }: { id: string }) {
 
   if (!deck) return <div className="narrow"><p className="hint">{t('cards.deckNotFound')}</p><a href="/paint/decks">← {t('cards.decks')}</a></div>;
   const total = sumOf(cards.map((c) => ({ info: c.rows })), pts);
+  const blocks = deckRuleBlocks(deck, armies);
 
   return (
     <div className="narrow decks">
@@ -105,7 +106,8 @@ export function DeckPage({ id }: { id: string }) {
         <button role="tab" aria-selected={tab === 'rules'} className={tab === 'rules' ? 'on' : ''} onClick={() => setTab('rules')}>{t('rules.tab')}</button>
       </div>
       {tab === 'rules' ? <DeckRules deck={deck} armies={armies} /> : tab === 'play' ? (
-        <SwipeDeck cards={cards} groups={deck.groups} title={deck.name} total={total ? `${total} ${t('pile.pts')}` : undefined} />
+        <SwipeDeck cards={cards} groups={deck.groups} title={deck.name} total={total ? `${total} ${t('pile.pts')}` : undefined}
+          costLabels={pts} ruleRefs={ruleRefsOf(blocks)} rulesTab={blocks.length ? (q) => <RulesBook blocks={blocks} q={q} scope={`g:${deck.id}`} /> : undefined} />
       ) : (
         <div className="deck-build">
           <DeckOrder deck={deck} cards={cards} onChange={(groups) => updateDeck(deck.id, { groups })} onEdit={setEditing}

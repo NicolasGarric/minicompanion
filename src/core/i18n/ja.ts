@@ -3000,4 +3000,9 @@ export const ja: Record<MessageKey, string> = {
   "hide.title": "このリストで表示",
   "hide.hint": "武器プロフィール、能力、セクション全体のチェックを外すと、このリストでのみ非表示になります。カードはすべて保持します。装備を変えるときは再びチェックしてください。",
   "hide.showAll": "すべて再表示（{n} 件非表示）",
+  "game.mode": "ゲームモード",
+  "game.cards": "カード（{n}）",
+  "game.overview": "一覧",
+  "game.linked": "関連ルール",
+  "game.countHint": "このリストに同じカードが {n} 枚あります（能力値と武器が同一）",
 };

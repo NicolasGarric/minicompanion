@@ -4,6 +4,7 @@ import { Icon, IconButton, Modal } from '../../core/ui/ui';
 import { CardSection, Hl } from '../../paint/components/UnitCard';
 import { hid, useHobby, type Army, type LocalDeck } from '../../paint/hobby/store';
 import { unitOf } from '../../paint/hobby/entries';
+import type { RuleRef } from '../../paint/hobby/gameMode';
 import { cleanPicks, hasRules, listRules, matchRule, RULES_MAX, EMPTY_RULES, type ArmyRules, type RuleGroup, type RuleItem } from '../../paint/hobby/rules';
 
 /**
@@ -227,3 +228,15 @@ export function DeckRules({ deck, armies }: { deck: LocalDeck; armies: Army[] })
     </div>
   );
 }
+
+/** The rules a list plays: for each army of the list, its groups and the picked detachments. */
+export function deckRuleBlocks(deck: LocalDeck, armies: Army[]): { title: string; groups: RuleGroup[] }[] {
+  const ids = new Set(deck.groups.flat().map((k) => unitOf(k, deck.entries)));
+  const used = armies.filter((a) => a.units.some((u) => ids.has(u.id)));
+  const picks = cleanPicks(deck.detachments, used);
+  return used.flatMap((a) => listRules(a.rules, picks).map((b) => ({ ...b, title: b.title || a.name })));
+}
+
+/** Every rule of these blocks, with where it comes from, for the cards that name them (game mode). */
+export const ruleRefsOf = (blocks: { title: string; groups: RuleGroup[] }[]): RuleRef[] =>
+  blocks.flatMap((b) => b.groups.flatMap((g) => g.items.map((it) => ({ name: it.name, tag: it.tag, text: it.text, from: [b.title, g.title].filter(Boolean).join(' · ') }))));

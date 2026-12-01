@@ -2981,4 +2981,9 @@ export const es: Record<MessageKey, string> = {
   "hide.title": "Mostrar en esta lista",
   "hide.hint": "Desmarca un perfil de arma, una habilidad o una sección entera para ocultarla solo en esta lista. La carta lo conserva todo: vuelve a marcarla cuando cambies de equipo.",
   "hide.showAll": "Mostrar todo de nuevo ({n} ocultos)",
+  "game.mode": "Modo partida",
+  "game.cards": "Cartas ({n})",
+  "game.overview": "Resumen",
+  "game.linked": "Reglas vinculadas",
+  "game.countHint": "La misma carta {n} veces en esta lista (estadísticas y armas idénticas)",
 };

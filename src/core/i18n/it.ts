@@ -2981,4 +2981,9 @@ export const it: Record<MessageKey, string> = {
   "hide.title": "Mostra in questa lista",
   "hide.hint": "Togli la spunta a un profilo d’arma, un’abilità o un’intera sezione per nasconderla solo in questa lista. La carta conserva tutto: rimetti la spunta quando cambi equipaggiamento.",
   "hide.showAll": "Mostra di nuovo tutto ({n} nascosti)",
+  "game.mode": "Modalità partita",
+  "game.cards": "Carte ({n})",
+  "game.overview": "Riepilogo",
+  "game.linked": "Regole collegate",
+  "game.countHint": "La stessa carta {n} volte in questa lista (statistiche e armi identiche)",
 };

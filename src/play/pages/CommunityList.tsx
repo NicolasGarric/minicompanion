@@ -7,7 +7,7 @@ import { ShareButton } from '../../core/ui/ShareButton';
 import { SwipeDeck, type CardView } from '../../paint/components/UnitCard';
 import { listRules } from '../../paint/hobby/rules';
 import { snapCard, type ListSnapshot } from '../../paint/hobby/listSnapshot';
-import { RulesBook } from '../components/RulesPanel';
+import { RulesBook, ruleRefsOf } from '../components/RulesPanel';
 import { CopyListDialog } from '../components/CopyList';
 import { addListComment, deleteList, deleteListComment, listPage, reportListContent, setListPublic, type ListPage } from '../lib/communityLists';
 import { ListDates, VoteBox, fmtDay } from './CommunityLists';
@@ -121,7 +121,8 @@ export function CommunityList({ id }: { id: string }) {
         <button role="tab" aria-selected={tab === 'cards'} className={tab === 'cards' ? 'on' : ''} onClick={() => setTab('cards')}>{t('clist.cards', { n: cards.length })}</button>
         <button role="tab" aria-selected={tab === 'rules'} className={tab === 'rules' ? 'on' : ''} onClick={() => setTab('rules')}>{t('rules.tab')}</button>
       </div>
-      {tab === 'cards' ? <SwipeDeck cards={cards} groups={page.data.groups} title={page.title} total={page.total != null ? `${page.total} ${page.cost_label ?? ''}` : undefined} /> : (
+      {tab === 'cards' ? <SwipeDeck cards={cards} groups={page.data.groups} title={page.title} total={page.total != null ? `${page.total} ${page.cost_label ?? ''}` : undefined}
+        costLabels={page.cost_label ? [page.cost_label] : []} ruleRefs={ruleRefsOf(blocks)} rulesTab={blocks.length ? (q) => <RulesBook blocks={blocks} q={q} scope={`c:${page.id}`} /> : undefined} /> : (
         <>
           <label className="swipe-search">
             <span aria-hidden>⌕</span>

@@ -2981,4 +2981,9 @@ export const zh: Record<MessageKey, string> = {
   "hide.title": "在此列表中显示",
   "hide.hint": "取消勾选某个武器数据、能力或整个分区，即可仅在此列表中隐藏它。卡片会保留全部内容：更换装备时再勾选即可。",
   "hide.showAll": "全部重新显示（已隐藏 {n} 项）",
+  "game.mode": "对战模式",
+  "game.cards": "卡片（{n}）",
+  "game.overview": "总览",
+  "game.linked": "相关规则",
+  "game.countHint": "此列表中同一张卡片出现 {n} 次（属性和武器完全相同）",
 };
