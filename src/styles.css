@@ -1902,3 +1902,7 @@ p.pile-sync { display: block; }
   .rules-item, .rules-add-item { margin-left: 0.4rem; }
   .rules-item-top { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Army file import (2026-12-01) */
+.army-import, .army-import-plan { display: grid; gap: 0.6rem; justify-items: start; }
+.army-import-list { margin: 0; padding-left: 1.2rem; columns: 2 12rem; }

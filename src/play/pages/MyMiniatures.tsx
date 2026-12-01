@@ -8,6 +8,7 @@ import { ListImport } from '../components/ListImport';
 import { ROLE_INK } from '../../paint/hobby/deck';
 import { PileSyncBanner } from '../../paint/components/PileSync';
 import { ArmyRulesModal } from '../components/RulesPanel';
+import { ArmyFileImport } from '../components/ArmyFileImport';
 
 /**
  * Play › My miniatures (owner decisions 2026-11-28): the armies of My pile seen for playing. Each
@@ -77,6 +78,7 @@ function ArmyBlock({ army, open, onToggle, onCard }: { army: Army; open: boolean
   const labels = useCostLabels()(army);
   const [adding, setAdding] = useState(false);
   const [rules, setRules] = useState(false);
+  const [importing, setImporting] = useState(false);
   const costs = army.units.map((u) => unitCost(u, labels));
   const total = costs.reduce<number>((s, c) => s + (c ?? 0), 0);
   const figures = army.units.reduce((s, u) => s + u.count, 0);
@@ -115,10 +117,12 @@ function ArmyBlock({ army, open, onToggle, onCard }: { army: Army; open: boolean
           )}
           <div className="field-row wrap">
             <button className="btn small" onClick={() => setRules(true)}><Icon name="book" size={14} /> {t('rules.ofArmy')}</button>
+            <button className="btn small ghost" onClick={() => setImporting(true)}><Icon name="upload" size={14} /> {t('import.army.button')}</button>
             {army.rules?.updated && <span className="hint small">{t('rules.updated', { date: new Date(army.rules.updated).toLocaleDateString() })}</span>}
           </div>
           <p className="small"><a href={`/paint/pile/${army.id}`}>{t('mini.openPile')}</a></p>
           {rules && <ArmyRulesModal army={army} onClose={() => setRules(false)} />}
+          {importing && <ArmyFileImport army={army} onClose={() => setImporting(false)} />}
         </>
       )}
     </section>

@@ -703,3 +703,14 @@ npm run build      # type-check + production build
       miniatures ("Army rules"); `DeckRules` = new **Rules** tab of a list (`?tab=rules`): per army of the list, chips to pick
       the detachments played, then the army groups + picked detachments as the card's yellow foldable bands, one search for all.
       Checked headless at 390 px and 1280 px.
+55. **Army file import + private rules agent (2026-12-01, owner request)**, no migration:
+    - App (generic, names no source): Play › My miniatures › army › "Import a file (JSON)" (`ArmyFileImport.tsx`, pure
+      `src/paint/hobby/armyImport.ts`, tests `tests/paint/armyImport.test.ts`). Format `{ format: "minicompanion-army", version: 1,
+      name, rules: ArmyRules, units: [{ name, sections: [{ title, rows }] }] }`. Preview: replace the army rules (checkbox), cards
+      matched by unit name (case / accents / spaces ignored), units of the file matching none (optional: add them). A matched
+      card keeps the player's rows (cost, wargear, warlord…); each imported section replaces the one of the same title or is
+      added, so a newer file updates the cards; 40 rows max per card (rows over it are counted and left out). Checked end to end
+      headless with an invented file.
+    - Owner's data (outside the app, never committed): `/private/` is git-ignored. A separate agent fetches the Leagues of Votann
+      pages for the owner's own use into `private/votann/` (cache, tools, `votann.json` in the format above). Nothing of it is
+      in the repo; the owner imports the file into their own private account.

@@ -2885,6 +2885,18 @@ export const en = {
   "rules.preset.detachment": "Detachment rule",
   "rules.preset.enhancements": "Enhancements",
   "rules.preset.stratagems": "Stratagems",
+  "import.army.button": "Import a file (JSON)",
+  "import.army.title": "Import into {name}",
+  "import.army.hint": "An army file (JSON, format \"minicompanion-army\") brings the army's rules and the sections of the cards whose unit has the same name. It stays private, like the rest of your pile.",
+  "import.army.choose": "Choose a file",
+  "import.army.bad": "This is not an army file (JSON, format \"minicompanion-army\").",
+  "import.army.done": "Done: {cards} cards filled ({dropped} rows over the 40-row limit left out).",
+  "import.army.rules": "Replace the army rules ({groups} groups, {detachments} detachments)",
+  "import.army.matched": "{n} cards of this army will be filled:",
+  "import.army.unmatched": "{n} units of the file match no unit of this army",
+  "import.army.addOthers": "Add these {n} units to the army",
+  "import.army.keep": "Your own rows (cost, wargear, warlord…) stay; each imported section replaces the one with the same title.",
+  "import.army.apply": "Import",
 } as const;
 
 export type MessageKey = keyof typeof en;

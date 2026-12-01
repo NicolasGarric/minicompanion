@@ -15,3 +15,6 @@ dist
 
 # TypeScript incremental build cache
 *.tsbuildinfo
+
+# Personal data and tools of the owner, never published (e.g. rules files made for private use)
+/private/
