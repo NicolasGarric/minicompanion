@@ -72,6 +72,11 @@ export function Legal() {
         <h2>{t('legal.imagesTitle')}</h2>
         <p>{t('legal.images')}</p>
       </section>
+
+      <section>
+        <h2>{t('legal.userContentTitle')}</h2>
+        <p>{t('legal.userContent')}</p>
+      </section>
     </div>
   );
 }

@@ -98,6 +98,7 @@ export function Footer({ compact }: { compact?: boolean }) {
       <p>
         {t('legal.short')} <a href="/legal">{t('nav.legal')}</a> · <a href="/terms">{t('nav.terms')}</a>
       </p>
+      <p className="footer-user-content">{t('legal.userContentShort')}</p>
       <p className="footer-actions">
         <ShareSite />
         <SupportLink />

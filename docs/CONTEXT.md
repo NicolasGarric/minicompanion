@@ -734,3 +734,8 @@ npm run build      # type-check + production build
       stubbed data (390 / 1280 px); the publish form needs a session, not checked from here.
     - **Owner decision: share everything, rules text included** (recommendation was the opposite). The Terms page still says
       no copied rules / profiles: to align (owner's call) before opening the board widely.
+57. **User content attestation (2026-12-01, owner request)**: footer line on every page (`legal.userContentShort`) and a
+    section "Rules and game content you enter" on Legal / About (`legal.userContentTitle`, `legal.userContent`, 9 languages):
+    MiniCompanion provides no rules; users entering or importing rules / profiles / points attest they legally own an
+    authentic, legally acquired copy of the source and use it for their personal use only; reported content is removed.
+    Note: "personal use only" sits uneasily with publishing rules on the community board (step 56); the Terms page is unchanged.
