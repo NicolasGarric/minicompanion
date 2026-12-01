@@ -778,3 +778,10 @@ npm run build      # type-check + production build
     focus / visibility / back online, and pulls only when another device saved; the save bar shows the error detail
     (code + message). New page `/signout` (header icon `logout`, Account page link): save bar first, warning when changes
     are not saved yet, then sign out and back home.
+62. **Hide rows / sections per list (2026-12-01, owner request)** — **migration 35 to apply** (`20261202000035_list_hide.sql`):
+    a card keeps every weapon profile and ability; each list entry hides what it does not use (`entries[key].hide`, keys
+    `§:title` for a section, `title§t:label` for a row, `hideKey` / `applyHide` / `entryCard` in `entries.ts`, tests).
+    Deck Build › Edit the card: "Show in this list" checklist (sections and rows, struck when hidden, "Show everything
+    again"). Applied everywhere a list card shows (swipe, shared deck, totals, community snapshots and copies, campaign
+    copy via SQL `entry_card`). DB: `entry_hide_ok`, `apply_entry_hide`, `entry_card`, `deck_check` keeps `hide`
+    (`bad_entry` otherwise), `bring_deck_to_campaign` uses `entry_card`. +4 SQL tests, local suite 694 ok.

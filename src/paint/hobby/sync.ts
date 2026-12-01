@@ -192,7 +192,7 @@ export async function pushPile(uid: string, labels: Labels) {
     const entries: Entries = {};
     for (const [k, e] of Object.entries(cleanEntries(d.groups, d.entries))) {
       const rk = remoteKey(k);
-      if (rk) entries[rk] = { ...(e.u ? { u: ids.unit.get(e.u)! } : null), rows: e.rows };
+      if (rk) entries[rk] = { ...(e.u ? { u: ids.unit.get(e.u)! } : null), rows: e.rows, ...(e.hide?.length ? { hide: e.hide } : null) };
     }
     const row = { name: d.name.trim().slice(0, 60) || '—', groups, refs: cleanRefs(d.refs), point_limit: d.limit && d.limit >= 1 ? Math.min(100000, Math.round(d.limit)) : null, detachments: (d.detachments ?? []).slice(0, 10), entries };
     if (d.remoteId) await writeDeck(row, d.remoteId);
@@ -219,7 +219,7 @@ export async function pushPile(uid: string, labels: Labels) {
 function deckEntries(d: DeckRow, remote: Entries | null, old: LocalDeck | undefined, localOf: Map<string, string>, known: Set<string>): Pick<LocalDeck, 'groups' | 'entries'> {
   if (!remote) return { groups: cleanGroups(d.groups.map((g) => g.map((x) => localOf.get(x) ?? x)), known), entries: old?.entries };
   const entries: Entries = {};
-  for (const [k, e] of Object.entries(remote)) entries[localOf.get(k) ?? k] = { ...(e?.u ? { u: localOf.get(e.u) ?? e.u } : null), rows: Array.isArray(e?.rows) ? e.rows : [] };
+  for (const [k, e] of Object.entries(remote)) entries[localOf.get(k) ?? k] = { ...(e?.u ? { u: localOf.get(e.u) ?? e.u } : null), rows: Array.isArray(e?.rows) ? e.rows : [], ...(Array.isArray(e?.hide) ? { hide: e.hide } : null) };
   const keys = new Set([...known, ...Object.keys(entries).filter((k) => known.has(unitOf(k, entries)))]);
   const groups = cleanGroups(d.groups.map((g) => g.map((x) => localOf.get(x) ?? x)), keys);
   return { groups, entries: cleanEntries(groups, entries) };

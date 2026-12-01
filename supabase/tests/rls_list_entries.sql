@@ -70,3 +70,21 @@ select pg_temp.ok((public.deck_view((select id from fx where k = 'deck')) -> 'en
 reset role;
 delete from public.decks where name like 'Entries %';
 delete from public.pile_armies where local_id like 'ent-%';
+
+-- Migration 35: hidden rows and sections per entry
+select pg_temp.ok(public.apply_entry_hide(
+  '[{"l":"Ranged weapons","t":"t","v":"§section"},{"l":"Bolt rifle","t":"t","v":"A2"},{"l":"Plasma","t":"t","v":"A1"},{"l":"Abilities","t":"t","v":"§section"},{"l":"Veil","t":"t","v":""}]',
+  '["ranged weapons§t:plasma","§:abilities"]')
+  = '[{"l":"Ranged weapons","t":"t","v":"§section"},{"l":"Bolt rifle","t":"t","v":"A2"}]'::jsonb, 'hide: rows and whole sections, same keys as the app');
+select pg_temp.ok(public.entry_card('[{"l":"M","t":"n","v":5}]', '{"rows":[{"l":"Points","t":"n","v":90}],"hide":["§n:m"]}') = '[{"l":"Points","t":"n","v":90}]'::jsonb, 'entry card: list rows on top, hidden rows out');
+set role authenticated;
+select pg_temp.as_user(pg_temp.uid(44));
+with x as (insert into public.pile_armies (local_id, name) values ('ent-h', 'Entries hide') returning id) insert into fx select 'army3', id from x;
+with x as (insert into public.pile_units (army_id, local_id, name) values ((select id from fx where k = 'army3'), 'ent-h1', 'Hidden') returning id) insert into fx select 'h1', id from x;
+with x as (insert into public.decks (name, groups, entries) values ('Entries hide list', jsonb_build_array(jsonb_build_array((select id from fx where k = 'h1'))),
+  jsonb_build_object((select id from fx where k = 'h1')::text, '{"rows":[],"hide":["§:abilities"]}'::jsonb)) returning id) insert into fx select 'deck3', id from x;
+select pg_temp.ok((select entries -> (select id from fx where k = 'h1')::text -> 'hide' from public.decks where id = (select id from fx where k = 'deck3')) = '["§:abilities"]'::jsonb, 'the list keeps what it hides');
+select pg_temp.expect_error($q$update public.decks set entries = jsonb_build_object((select id from fx where k = 'h1')::text, '{"rows":[],"hide":[1]}'::jsonb) where id = (select id from fx where k = 'deck3')$q$, 'bad_entry', 'hidden keys are short texts');
+reset role;
+delete from public.decks where name like 'Entries %';
+delete from public.pile_armies where local_id like 'ent-%';

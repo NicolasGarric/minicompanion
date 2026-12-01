@@ -167,7 +167,7 @@ export function applyCopy(s: ListSnapshot, plan: CopyPlan, title: string, limit:
     const key = used.has(id) ? newKey() : id;
     used.add(id);
     keys.set(u.k, key);
-    entries[key] = { ...(key !== id ? { u: id } : null), rows: u.rows ?? [] };
+    entries[key] = { ...(key !== id ? { u: id } : null), rows: u.rows ?? [], ...(u.hide?.length ? { hide: u.hide } : null) };
   }
   const groups = s.groups.map((g) => g.map((k) => keys.get(k)).filter((x): x is string => !!x)).filter((g) => g.length);
   const deck = st.addDeck(title, groups);

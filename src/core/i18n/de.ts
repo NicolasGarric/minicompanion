@@ -2978,4 +2978,7 @@ export const de: Record<MessageKey, string> = {
   "signout.as": "Angemeldet als {who}.",
   "signout.pending": "Einige Änderungen sind noch nicht in deinem Konto gespeichert: Drücke „In meinem Konto speichern“, bevor du dich abmeldest, sonst bleiben sie nur auf diesem Gerät.",
   "signout.device": "Nach dem Abmelden bleibt dein Stapel auf diesem Gerät; melde dich wieder an, um ihn mit deinen anderen Geräten zu synchronisieren.",
+  "hide.title": "In dieser Liste anzeigen",
+  "hide.hint": "Entferne den Haken bei einem Waffenprofil, einer Fähigkeit oder einem ganzen Abschnitt, um es nur in dieser Liste auszublenden. Die Karte behält alles: setze den Haken wieder, wenn du die Ausrüstung wechselst.",
+  "hide.showAll": "Alles wieder anzeigen ({n} ausgeblendet)",
 };

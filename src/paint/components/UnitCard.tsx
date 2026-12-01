@@ -6,7 +6,7 @@ import { supabase } from '../../core/auth/supabase';
 import { thumbOf } from '../../core/lib/photoPaths';
 import { cleanInfo, isSection, legacyInfo, searchCards, sectionRow, splitSections, toggleType, withSections, MAX_LINES, LABEL_MAX, TEXT_MAX, type Groups, type InfoLine } from '../hobby/cards';
 import { ROLE_INK } from '../hobby/deck';
-import { mergeEntryRows, unitOf, type Entries } from '../hobby/entries';
+import { entryCard, unitOf, type Entries } from '../hobby/entries';
 import { cardPhotoOf, photoBlob, type Army, type Role, type Unit, type UnitPhoto } from '../hobby/store';
 import { addRefRow, isRefRow, refsOfRows, type RefLink } from '../../core/lib/refLinks';
 import { RefChips, RefLinksEditor } from '../../core/ui/RefLinks';
@@ -84,7 +84,7 @@ export function useLocalCards(armies: Army[], groups: Groups, entries?: Entries)
       role: unit.role,
       colour: army.colour,
       photo: ph ? urls.get(ph.id) : undefined,
-      rows: mergeEntryRows(infoOf(unit), entries?.[key]?.rows ?? []),
+      rows: entryCard(infoOf(unit), entries?.[key]),
       links: grp.filter((x) => x !== key && byId.has(unitOf(x, entries))).map((x) => [x, byId.get(unitOf(x, entries))!.unit.name]),
     };
   });

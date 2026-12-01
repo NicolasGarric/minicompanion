@@ -2978,4 +2978,7 @@ export const es: Record<MessageKey, string> = {
   "signout.as": "Sesión iniciada como {who}.",
   "signout.pending": "Algunos cambios aún no se han guardado en tu cuenta: pulsa «Guardar en mi cuenta» antes de cerrar sesión, o se quedarán solo en este dispositivo.",
   "signout.device": "Tras cerrar sesión, tu pila se queda en este dispositivo; vuelve a iniciar sesión para sincronizarla con tus otros dispositivos.",
+  "hide.title": "Mostrar en esta lista",
+  "hide.hint": "Desmarca un perfil de arma, una habilidad o una sección entera para ocultarla solo en esta lista. La carta lo conserva todo: vuelve a marcarla cuando cambies de equipo.",
+  "hide.showAll": "Mostrar todo de nuevo ({n} ocultos)",
 };

@@ -2978,4 +2978,7 @@ export const it: Record<MessageKey, string> = {
   "signout.as": "Accesso come {who}.",
   "signout.pending": "Alcune modifiche non sono ancora salvate sul tuo account: premi «Salva sul mio account» prima di uscire, altrimenti restano solo su questo dispositivo.",
   "signout.device": "Dopo l’uscita, la tua pila resta su questo dispositivo; accedi di nuovo per sincronizzarla con gli altri dispositivi.",
+  "hide.title": "Mostra in questa lista",
+  "hide.hint": "Togli la spunta a un profilo d’arma, un’abilità o un’intera sezione per nasconderla solo in questa lista. La carta conserva tutto: rimetti la spunta quando cambi equipaggiamento.",
+  "hide.showAll": "Mostra di nuovo tutto ({n} nascosti)",
 };

@@ -5,7 +5,8 @@ import { navigate } from '../../core/router';
 import { useSession } from '../../core/auth/session';
 import { Icon, IconButton, Modal } from '../../core/ui/ui';
 import { linkToAbove, memberUp, moveGroup, sumOf, unlink, MAX_CARDS, type Groups, type InfoLine } from '../hobby/cards';
-import { addEntry, cleanEntries, dropUnits, mergeEntryRows, removeEntry, unitOf } from '../hobby/entries';
+import { addEntry, cleanEntries, dropUnits, entryCard, hideKey, mergeEntryRows, removeEntry, unitOf } from '../hobby/entries';
+import { isSection } from '../hobby/cards';
 import { useHobby, type Army, type LocalDeck } from '../hobby/store';
 import { deckShareCode, deckUrl, shareDeck, viewDeck, type OnlineDeck } from '../hobby/sync';
 import { InfoEditor, SwipeDeck, pileUrl, useInfoOf, useLocalCards, usePhotoUrls, type CardView } from '../components/UnitCard';
@@ -204,10 +205,11 @@ function EditCardModal({ armies, deck, entryKey, onClose }: { armies: Army[]; de
   const urls = usePhotoUrls(unit?.photos ?? []);
   if (!army || !unit) return null;
   const entry = deck.entries?.[entryKey];
-  const setRows = (rows: InfoLine[]) => {
-    const entries = { ...(deck.entries ?? {}), [entryKey]: { ...(entry?.u ? { u: entry.u } : null), rows } };
-    useHobby.getState().updateDeck(deck.id, { entries: cleanEntries(deck.groups, entries) });
+  const save = (patch: { rows?: InfoLine[]; hide?: string[] }) => {
+    const next = { ...(entry?.u ? { u: entry.u } : null), rows: entry?.rows ?? [], ...(entry?.hide ? { hide: entry.hide } : null), ...patch };
+    useHobby.getState().updateDeck(deck.id, { entries: cleanEntries(deck.groups, { ...(deck.entries ?? {}), [entryKey]: next }) });
   };
+  const setRows = (rows: InfoLine[]) => save({ rows });
   return (
     <Modal title={unit.name} onClose={onClose} wide>
       <section className="card-section list-rows">
@@ -215,9 +217,50 @@ function EditCardModal({ armies, deck, entryKey, onClose }: { armies: Army[]; de
         <p className="hint">{t('entries.thisListHint')}</p>
         <InfoEditor lines={entry?.rows ?? []} onChange={setRows} plain />
       </section>
+      <ShowInList rows={mergeEntryRows(unit.info ?? [], entry?.rows ?? [])} hide={entry?.hide ?? []} onChange={(hide) => save({ hide })} />
       <p className="hint small entries-shared">{t('entries.sharedCard')}</p>
       <UnitCardEditor army={army} unit={unit} urls={urls} basics />
     </Modal>
+  );
+}
+
+/**
+ * What the card shows in this list (owner request 2026-12-01): untick a weapon profile, an ability or a
+ * whole section to hide it in this list only; the card keeps everything for other lists and later.
+ */
+function ShowInList({ rows, hide, onChange }: { rows: InfoLine[]; hide: string[]; onChange: (hide: string[]) => void }) {
+  const t = useT();
+  const h = new Set(hide);
+  const toggle = (key: string) => onChange(h.has(key) ? hide.filter((x) => x !== key) : [...hide, key]);
+  let section = '';
+  let sectionHidden = false;
+  const items = rows.filter((x) => x.l.trim()).map((x, i) => {
+    if (isSection(x)) {
+      section = x.l;
+      const key = hideKey(x);
+      sectionHidden = h.has(key);
+      return (
+        <label key={i} className={`check show-sec ${sectionHidden ? 'off' : ''}`}>
+          <input type="checkbox" checked={!sectionHidden} onChange={() => toggle(key)} /> <b>{x.l || '—'}</b>
+        </label>
+      );
+    }
+    const key = hideKey(x, section);
+    return (
+      <label key={i} className={`check show-row ${section ? 'in' : ''} ${h.has(key) || sectionHidden ? 'off' : ''}`}>
+        <input type="checkbox" checked={!h.has(key)} disabled={sectionHidden} onChange={() => toggle(key)} />
+        <span>{x.l}{x.t === 'n' ? <small className="muted"> · {String(x.v)}</small> : null}</span>
+      </label>
+    );
+  });
+  if (!items.length) return null;
+  return (
+    <section className="card-section show-in-list">
+      <h3>{t('hide.title')}</h3>
+      <p className="hint">{t('hide.hint')}</p>
+      <div className="show-list">{items}</div>
+      {hide.length > 0 && <button type="button" className="btn small ghost" onClick={() => onChange([])}>{t('hide.showAll', { n: hide.length })}</button>}
+    </section>
   );
 }
 
@@ -306,7 +349,7 @@ export function onlineCards(d: Pick<OnlineDeck, 'cards' | 'groups' | 'entries'>)
     const grp = d.groups.find((g) => g.includes(key)) ?? [];
     return {
       id: key, name: c.name, role: c.role, colour: c.colour, photo: c.photo ? pileUrl(c.photo) : undefined,
-      rows: mergeEntryRows(c.info, d.entries?.[key]?.rows ?? []),
+      rows: entryCard(c.info, d.entries?.[key]),
       links: grp.filter((x) => x !== key && card(x)).map((x) => [x, card(x)!.name]),
     };
   });

@@ -43,3 +43,13 @@ test('entries are cleaned: unknown keys and empty ones dropped', () => {
   const e = cleanEntries([['a', 'b']], { a: { rows: [] }, b: { u: 'x', rows: [{ l: '', t: 't', v: '' }] }, zz: { rows: [{ l: 'P', t: 'n', v: 1 }] } });
   assert.deepEqual(e, { b: { u: 'x', rows: [] } });
 });
+
+test('a list hides rows and whole sections of the card, the card keeps them', async () => {
+  const { applyHide, entryCard, hideKey } = await import('../../src/paint/hobby/entries.ts');
+  const card: InfoLine[] = [sectionRow('Ranged weapons'), { l: 'Bolt rifle', t: 't', v: 'A2' }, { l: 'Plasma', t: 't', v: 'A1' }, sectionRow('Abilities'), { l: 'Veil', t: 't', v: '' }];
+  const hide = [hideKey({ l: 'Plasma', t: 't', v: 'A1' }, 'Ranged weapons'), hideKey(sectionRow('abilities'))];
+  assert.deepEqual(show(applyHide(card, hide)), ['[Ranged weapons]', 'Bolt rifle=A2']);
+  assert.deepEqual(show(entryCard(card, { rows: [{ l: 'Points', t: 'n', v: 90 }], hide })), ['Points=90', '[Ranged weapons]', 'Bolt rifle=A2']);
+  assert.equal(card.length, 5);
+  assert.deepEqual(cleanEntries([['a']], { a: { rows: [], hide: [hide[0], hide[0]] } }), { a: { rows: [], hide: [hide[0]] } });
+});

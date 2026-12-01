@@ -2978,4 +2978,7 @@ export const zh: Record<MessageKey, string> = {
   "signout.as": "当前登录：{who}。",
   "signout.pending": "有些更改尚未保存到你的账户：退出前请点击“保存到我的账户”，否则它们只会留在此设备上。",
   "signout.device": "退出后，你的收藏仍保留在此设备上；重新登录即可与其他设备同步。",
+  "hide.title": "在此列表中显示",
+  "hide.hint": "取消勾选某个武器数据、能力或整个分区，即可仅在此列表中隐藏它。卡片会保留全部内容：更换装备时再勾选即可。",
+  "hide.showAll": "全部重新显示（已隐藏 {n} 项）",
 };

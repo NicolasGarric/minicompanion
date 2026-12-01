@@ -1965,3 +1965,11 @@ p.pile-sync { display: block; }
   .copy-units li, .sheet-picks li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); }
   .copy-units li > *, .sheet-picks li > * { grid-column: auto; }
 }
+
+/* Hide rows / sections in a list (2026-12-01) */
+.show-in-list { padding: 0.7rem; border: 2px solid var(--ink2); background: var(--paper); }
+.show-list { display: grid; gap: 0.25rem; }
+.show-list .check { min-height: 2.2rem; }
+.show-list .show-sec { margin-top: 0.4rem; padding: 0.2rem 0.5rem; background: var(--ink3); font-family: var(--condensed); text-transform: uppercase; letter-spacing: 0.04em; }
+.show-list .show-row.in { margin-left: 1rem; }
+.show-list .off span, .show-list .show-sec.off b { text-decoration: line-through; opacity: 0.55; }

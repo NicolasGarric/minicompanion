@@ -6,7 +6,7 @@
  */
 import { cleanInfo, type Groups, type InfoLine } from './cards.ts';
 import { cleanRules, type ArmyRules } from './rules.ts';
-import { mergeEntryRows, unitOf, type Entries } from './entries.ts';
+import { entryCard, unitOf, type Entries } from './entries.ts';
 
 const ROLES = ['leader', 'troop', 'elite', 'support', 'other'] as const;
 type Role = (typeof ROLES)[number];
@@ -29,6 +29,8 @@ export interface SnapUnit {
   info: InfoLine[];
   /** This list's rows for the entry: cost, warlord, enhancement, wargear (snapshots from 2026-12-01 on) */
   rows?: InfoLine[];
+  /** Rows and sections of the card hidden in this list (see entries.ts `hideKey`) */
+  hide?: string[];
   /** Same value for two entries of one unit of the publisher's collection */
   src?: string;
   link?: string;
@@ -66,6 +68,7 @@ export function buildSnapshot<U extends SrcUnit>(
   const units: SnapUnit[] = keys.filter((k) => byId.has(unitOf(k, deck.entries))).map((k) => {
     const { a, u } = byId.get(unitOf(k, deck.entries))!;
     const rows = deck.entries?.[k]?.rows ?? [];
+    const hide = deck.entries?.[k]?.hide ?? [];
     const link = u.linkedTo ? firstKey.get(u.linkedTo) : undefined;
     return {
       k,
@@ -75,6 +78,7 @@ export function buildSnapshot<U extends SrcUnit>(
       count: u.count,
       info: cleanInfo(infoOf(u)),
       ...(rows.length ? { rows: cleanInfo(rows) } : null),
+      ...(hide.length ? { hide: hide.slice(0, 80) } : null),
       src: u.id,
       ...(link ? { link } : null),
     };
@@ -117,6 +121,7 @@ export function readSnapshot(x: unknown): ListSnapshot {
       count: Number.isFinite(u.count) ? Math.max(1, Math.min(999, Math.round(u.count))) : 1,
       info: cleanInfo(Array.isArray(u.info) ? u.info : []),
       ...(Array.isArray(u.rows) && u.rows.length ? { rows: cleanInfo(u.rows) } : null),
+      ...(Array.isArray(u.hide) ? { hide: u.hide.filter((h): h is string => typeof h === 'string').slice(0, 80) } : null),
       ...(typeof u.src === 'string' ? { src: u.src.slice(0, 40) } : null),
       ...(typeof u.link === 'string' ? { link: u.link } : null),
     }));
@@ -150,4 +155,4 @@ export function snapshotTotal(s: ListSnapshot, costLabels: string[]): number {
 }
 
 /** The card a snapshot entry shows: the unit's card with the list rows on top. */
-export const snapCard = (u: SnapUnit) => mergeEntryRows(u.info, u.rows ?? []);
+export const snapCard = (u: SnapUnit) => entryCard(u.info, { rows: u.rows ?? [], hide: u.hide });

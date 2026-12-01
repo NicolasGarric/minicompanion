@@ -3003,6 +3003,9 @@ export const en = {
   "signout.as": "Signed in as {who}.",
   "signout.pending": "Some changes are not saved on your account yet: press “Save to my account” before signing out, or they stay on this device only.",
   "signout.device": "After signing out, your pile stays on this device; sign in again to sync it with your other devices.",
+  "hide.title": "Show in this list",
+  "hide.hint": "Untick a weapon profile, an ability or a whole section to hide it in this list only. The card keeps everything: tick it again whenever you change wargear.",
+  "hide.showAll": "Show everything again ({n} hidden)",
 } as const;
 
 export type MessageKey = keyof typeof en;

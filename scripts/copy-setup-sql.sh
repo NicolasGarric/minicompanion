@@ -58,6 +58,7 @@ declare -A GUARD=(
   [20261201000032_army_rules.sql]="not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'decks' and column_name = 'detachments')"
   [20261201000033_community_lists.sql]="to_regclass('public.shared_lists') is null"
   [20261202000034_list_entries.sql]="not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'decks' and column_name = 'entries')"
+  [20261202000035_list_hide.sql]="to_regproc('public.entry_card') is null"
 )
 seq_of() { local n="${1%%_*}"; echo $((10#${n: -6})); } # 20261104000016_x.sql -> 16
 

@@ -8,12 +8,14 @@
  * unit has the unit id as key (so lists made before keep working); a second use gets a new uuid with
  * `u` = the unit id. `entries` keeps the rows of each key (missing = no list rows).
  */
-import { cleanInfo, sectionRow, splitSections, MAX_CARDS, MAX_LINES, type Groups, type InfoLine } from './cards.ts';
+import { cleanInfo, isSection, sectionRow, splitSections, MAX_CARDS, MAX_LINES, type Groups, type InfoLine } from './cards.ts';
 
 export interface Entry {
   /** The unit when the key is not the unit id itself (second use of a unit in the list) */
   u?: string;
   rows: InfoLine[];
+  /** Rows and sections of the card hidden in this list (owner request 2026-12-01), see `hideKey` */
+  hide?: string[];
 }
 export type Entries = Record<string, Entry>;
 
@@ -86,7 +88,37 @@ export function cleanEntries(g: Groups, entries: Entries | undefined): Entries {
     if (!keys.has(k) || !e || typeof e !== 'object') continue;
     const rows = cleanInfo(Array.isArray(e.rows) ? e.rows : []).slice(0, MAX_LINES);
     const u = typeof e.u === 'string' && e.u !== k ? e.u : undefined;
-    if (u || rows.length) out[k] = { ...(u ? { u } : null), rows };
+    const hide = [...new Set((Array.isArray(e.hide) ? e.hide : []).filter((h): h is string => typeof h === 'string' && !!h).map((h) => h.slice(0, 70)))].slice(0, 80);
+    if (u || rows.length || hide.length) out[k] = { ...(u ? { u } : null), rows, ...(hide.length ? { hide } : null) };
   }
   return out;
 }
+
+/**
+ * Hiding in a list (owner request 2026-12-01): a card keeps every weapon profile and ability; each list
+ * hides what it does not use, so changing wargear is a tick, not a retype. Keys: "§:title" for a whole
+ * section, "title§t:label" for a row (its section title, empty before the first section).
+ */
+export const hideKey = (x: InfoLine, section = '') => (isSection(x) ? `§:${norm(x.l)}` : `${norm(section)}§${x.t}:${norm(x.l)}`);
+
+/** The rows left once the hidden rows and sections are taken out. */
+export function applyHide(rows: InfoLine[], hide?: string[]): InfoLine[] {
+  if (!hide?.length) return rows;
+  const h = new Set(hide);
+  const out: InfoLine[] = [];
+  let section = '';
+  let skip = false;
+  for (const x of rows) {
+    if (isSection(x)) {
+      section = x.l;
+      skip = h.has(hideKey(x));
+      if (!skip) out.push(x);
+      continue;
+    }
+    if (!skip && !h.has(hideKey(x, section))) out.push(x);
+  }
+  return out;
+}
+
+/** The card of an entry as the list shows it: list rows on top, hidden rows and sections taken out. */
+export const entryCard = (card: InfoLine[], e?: Entry) => applyHide(mergeEntryRows(card, e?.rows ?? []), e?.hide);

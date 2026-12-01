@@ -2978,4 +2978,7 @@ export const fr: Record<MessageKey, string> = {
   "signout.as": "Connecté en tant que {who}.",
   "signout.pending": "Des modifications ne sont pas encore enregistrées sur ton compte : appuie sur « Enregistrer sur mon compte » avant de te déconnecter, sinon elles restent seulement sur cet appareil.",
   "signout.device": "Après la déconnexion, ta pile reste sur cet appareil ; reconnecte-toi pour la synchroniser avec tes autres appareils.",
+  "hide.title": "Afficher dans cette liste",
+  "hide.hint": "Décoche un profil d’arme, une aptitude ou une section entière pour la masquer dans cette liste seulement. La carte garde tout : recoche-la quand tu changes d’équipement.",
+  "hide.showAll": "Tout réafficher ({n} masqués)",
 };
