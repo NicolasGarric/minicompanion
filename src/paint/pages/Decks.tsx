@@ -94,6 +94,7 @@ export function DeckPage({ id }: { id: string }) {
       <div className="page-head">
         <input className="army-name" value={deck.name} maxLength={60} aria-label={t('cards.deckName')} onChange={(e) => updateDeck(deck.id, { name: e.target.value })} />
       </div>
+      <PileSyncBanner />
       <div className="segmented view-switch" role="tablist">
         <button role="tab" aria-selected={tab === 'play'} className={tab === 'play' ? 'on' : ''} onClick={() => setTab('play')}>{t('cards.tabPlay')}</button>
         <button role="tab" aria-selected={tab === 'build'} className={tab === 'build' ? 'on' : ''} onClick={() => setTab('build')}>{t('cards.tabBuild')}</button>

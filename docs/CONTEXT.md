@@ -685,3 +685,11 @@ npm run build      # type-check + production build
     select removed: a row belongs to the section above it, the arrows move it across. Phones (< 40rem): type + label on the first
     line, value + ↑ ↓ 🗑 below, 2.4rem touch targets. `diffInfo` ignores section rows (a renamed band is not a campaign change).
     `moveToSection` removed. Checked headless at 390 px and 1440 px (no overflow). Migration 31 still **to apply** (owner unsure).
+53. **Save button and sync status (2026-12-01, owner request: "save a finished list and find it on every device of the
+    account")**, no new migration: `PileSyncBanner` (`src/paint/components/PileSync.tsx`) is now a save bar on My pile, the
+    lists page, **each list page** and **Play › My miniatures**: "Save to my account" (first time = puts the whole pile on the
+    account, then push + pull at once) and what the last exchange did (saved at hh:mm on every device / changes waiting /
+    error, no longer silent). One shared status store (`exchange`, one exchange at a time). The app also pushes then pulls
+    **each time it comes back to the front** (`visibilitychange`), so the phone picks up what the computer saved without a
+    reload. Not tested against the live account from here (no session): owner to check on computer + phone. Migration 31
+    still to apply: `scripts/copy-setup-sql.sh --no-seed --from 31`, paste in the SQL Editor, Run.

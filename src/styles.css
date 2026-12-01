@@ -1868,3 +1868,7 @@ p.pile-sync { display: block; }
   .info-row.section { grid-template-areas: "type label label" "tools tools tools"; }
   .info-row.section > .info-tools { justify-content: flex-end; }
 }
+
+/* Save bar (owner request 2026-12-01): Save button + what the last exchange with the account did */
+.pile-sync.save-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; }
+.save-bar > span { flex: 1 1 14rem; }

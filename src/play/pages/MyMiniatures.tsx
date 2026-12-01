@@ -6,6 +6,7 @@ import { UnitCard, useInfoOf, usePhotoUrls, type CardView } from '../../paint/co
 import { AddUnitForm, useCostLabel, useCostLabels } from '../../paint/components/AddUnitForm';
 import { ListImport } from '../components/ListImport';
 import { ROLE_INK } from '../../paint/hobby/deck';
+import { PileSyncBanner } from '../../paint/components/PileSync';
 
 /**
  * Play › My miniatures (owner decisions 2026-11-28): the armies of My pile seen for playing. Each
@@ -38,6 +39,7 @@ export function MyMiniatures() {
           <p className="lead">{t('mini.lead')}</p>
         </div>
       </div>
+      <PileSyncBanner />
       <div className="field-row wrap">
         <button className="btn primary" onClick={() => setImporting(true)}><Icon name="upload" size={16} /> {t('mini.import')}</button>
         <form className="field-row" onSubmit={create}>
