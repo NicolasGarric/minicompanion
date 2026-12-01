@@ -10,6 +10,7 @@ export const STAGES = ['box', 'built', 'primed', 'painted', 'based'] as const;
 export type Stage = (typeof STAGES)[number];
 import { ROLES, type Role } from './deckCodec';
 import { removeCard, type Groups, type InfoLine } from './cards';
+import type { ArmyRules } from './rules';
 import type { RefLink } from '../../core/lib/refLinks';
 export { ROLES, type Role };
 
@@ -57,6 +58,8 @@ export interface LocalDeck {
   refs?: RefLink[];
   /** Cost limit of the list, e.g. 2000 (migration 31) */
   limit?: number;
+  /** Detachments of its armies' rules the list plays (ids, migration 32) */
+  detachments?: string[];
 }
 
 export interface Army {
@@ -66,6 +69,8 @@ export interface Army {
   colour: string;
   /** Name of the unit cost in this army: Points, Power, Crowns… (migration 31; default the "Points" label) */
   costLabel?: string;
+  /** Army rules and detachments, private (migration 32) */
+  rules?: ArmyRules;
   units: Unit[];
   createdAt: number;
 }
@@ -120,7 +125,7 @@ interface HobbyState extends Stored {
   addArmy: (name: string, colour: string) => string;
   /** New army with its units at once (from a tournament list), all still in the box. */
   addArmyWithUnits: (name: string, units: { name: string; count: number; points: number | null }[]) => string;
-  updateArmy: (id: string, patch: Partial<Pick<Army, 'name' | 'colour' | 'costLabel'>>) => void;
+  updateArmy: (id: string, patch: Partial<Pick<Army, 'name' | 'colour' | 'costLabel' | 'rules'>>) => void;
   /** Text list import: completes or creates the army, then creates the played list (deck). Returns their ids. */
   importList: (p: ImportPlan) => { armyId: string; deckId: string | null };
   removeArmy: (id: string) => void;
@@ -136,7 +141,7 @@ interface HobbyState extends Stored {
   addSession: (s: Omit<Session, 'id'>) => void;
   removeSession: (id: string) => void;
   addDeck: (name: string, groups?: Groups) => string;
-  updateDeck: (id: string, patch: Partial<Pick<LocalDeck, 'name' | 'groups' | 'refs' | 'limit'>>) => void;
+  updateDeck: (id: string, patch: Partial<Pick<LocalDeck, 'name' | 'groups' | 'refs' | 'limit' | 'detachments'>>) => void;
   removeDeck: (id: string) => void;
   /** Sync only: replace the whole pile and decks, or record what was pushed */
   replaceAll: (p: Pick<Stored, 'armies' | 'decks'>, sync: SyncState) => void;

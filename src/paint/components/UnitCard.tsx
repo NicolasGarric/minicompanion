@@ -87,7 +87,7 @@ export function useLocalCards(armies: Army[], groups: Groups) {
 }
 
 /** Highlights the words searched inside a text. */
-function Hl({ text, q }: { text: string; q: string }) {
+export function Hl({ text, q }: { text: string; q: string }) {
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return <>{text}</>;
   const re = new RegExp(`(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi');
@@ -95,7 +95,7 @@ function Hl({ text, q }: { text: string; q: string }) {
 }
 
 /** One foldable section of a unit card: full-width band, title on the left, chevron on the right. */
-function CardSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+export function CardSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   const closed = usePrefs((s) => s.cardClosed.includes(id));
   const toggle = usePrefs((s) => s.toggleCardSection);
   return (

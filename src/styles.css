@@ -1872,3 +1872,33 @@ p.pile-sync { display: block; }
 /* Save bar (owner request 2026-12-01): Save button + what the last exchange with the account did */
 .pile-sync.save-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; }
 .save-bar > span { flex: 1 1 14rem; }
+
+/* Rules of an army and of a list (2026-12-01): read view reuses the card bands, editor reuses the row editor */
+.rules-book { margin-block: 0.6rem; }
+.rules-book.ucard { max-width: none; }
+.rules-det { margin: 0; padding: 0.55rem 0.9rem; background: var(--ink2); color: var(--surface); font-family: var(--condensed); font-size: 1.15rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.rules-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.rules-tag { padding: 0.15rem 0.5rem; border: 2px solid var(--ink2); border-radius: var(--radius); font-size: 0.8rem; font-weight: 700; }
+.rules-items { padding-bottom: 0.3rem; }
+.rules-editor { display: grid; gap: 0.6rem; }
+.rules-editor h3 { margin: 0.6rem 0 0; }
+.rules-groups { display: grid; gap: 0.6rem; }
+.rules-group { display: grid; gap: 0.4rem; }
+.rules-item { display: grid; gap: 0.35rem; background: var(--surface); border: 2px solid var(--ink2); border-left-width: 0.35rem; padding: 0.45rem; margin-left: 0.9rem; }
+.rules-item-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 0.35rem; }
+.rules-item .text-input { width: 100%; min-width: 0; min-height: 2.4rem; font-size: 1rem; }
+.rules-item textarea { resize: vertical; }
+.rules-item .info-tools { justify-content: flex-end; }
+.rules-add-item { justify-self: start; margin-left: 0.9rem; }
+.rules-det-edit { border: 2px solid var(--ink2); padding: 0.5rem; background: var(--paper); }
+.rules-det-edit summary { cursor: pointer; font-weight: 700; padding: 0.3rem 0; }
+.rules-det-edit > .field-row { margin-block: 0.4rem; }
+.rules-det-edit > .field-row .text-input { flex: 1; }
+.rules-army { margin-block: 1.2rem; border-top: 0.3rem solid var(--army, var(--ink2)); padding-top: 0.5rem; }
+.rules-army-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.rules-army-head h2 { margin: 0; }
+.rules-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-block: 0.5rem; }
+@media (max-width: 40rem) {
+  .rules-item, .rules-add-item { margin-left: 0.4rem; }
+  .rules-item-top { grid-template-columns: minmax(0, 1fr); }
+}

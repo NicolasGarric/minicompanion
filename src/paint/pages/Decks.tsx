@@ -9,6 +9,7 @@ import { useHobby, type Army, type LocalDeck } from '../hobby/store';
 import { deckShareCode, deckUrl, shareDeck, viewDeck, type OnlineDeck } from '../hobby/sync';
 import { SwipeDeck, pileUrl, useInfoOf, useLocalCards, usePhotoUrls, type CardView } from '../components/UnitCard';
 import { UnitCardEditor } from '../components/UnitCardEditor';
+import { DeckRules } from '../../play/components/RulesPanel';
 import { PileSyncBanner } from '../components/PileSync';
 import { RefChips, RefLinksEditor } from '../../core/ui/RefLinks';
 
@@ -79,7 +80,7 @@ export function DeckPage({ id }: { id: string }) {
   const deck = useHobby((s) => s.decks.find((d) => d.id === id));
   const armies = useHobby((s) => s.armies);
   const { updateDeck, removeDeck } = useHobby.getState();
-  const [tab, setTab] = useState<'play' | 'build'>(() => (location.search.includes('tab=build') ? 'build' : 'play'));
+  const [tab, setTab] = useState<'play' | 'build' | 'rules'>(() => (location.search.includes('tab=build') ? 'build' : location.search.includes('tab=rules') ? 'rules' : 'play'));
   const [confirm, setConfirm] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const cards = useLocalCards(armies, deck?.groups ?? []);
@@ -98,8 +99,9 @@ export function DeckPage({ id }: { id: string }) {
       <div className="segmented view-switch" role="tablist">
         <button role="tab" aria-selected={tab === 'play'} className={tab === 'play' ? 'on' : ''} onClick={() => setTab('play')}>{t('cards.tabPlay')}</button>
         <button role="tab" aria-selected={tab === 'build'} className={tab === 'build' ? 'on' : ''} onClick={() => setTab('build')}>{t('cards.tabBuild')}</button>
+        <button role="tab" aria-selected={tab === 'rules'} className={tab === 'rules' ? 'on' : ''} onClick={() => setTab('rules')}>{t('rules.tab')}</button>
       </div>
-      {tab === 'play' ? (
+      {tab === 'rules' ? <DeckRules deck={deck} armies={armies} /> : tab === 'play' ? (
         <SwipeDeck cards={cards} groups={deck.groups} title={deck.name} total={total ? `${total} ${t('pile.pts')}` : undefined} />
       ) : (
         <div className="deck-build">

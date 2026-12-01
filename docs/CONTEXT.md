@@ -693,3 +693,13 @@ npm run build      # type-check + production build
     **each time it comes back to the front** (`visibilitychange`), so the phone picks up what the computer saved without a
     reload. Not tested against the live account from here (no session): owner to check on computer + phone. Migration 31
     still to apply: `scripts/copy-setup-sql.sh --no-seed --from 31`, paste in the SQL Editor, Run.
+54. **Rules tab (2026-12-01, owner request)** — **migration 32 to apply** (`20261201000032_army_rules.sql`: `pile_armies.rules`
+    jsonb ≤ 600 kB, `decks.detachments` jsonb array ≤ 10 + its column grant; RLS unchanged, owner only; +9 SQL tests
+    `supabase/tests/rls_army_rules.sql`, whole local suite 650 ok). Before it is applied, both stay on the device (`rulesCol` in `sync.ts`).
+    - Model `src/paint/hobby/rules.ts` (tests `tests/paint/rules.test.ts`): open to every game, no template. An army has titled
+      groups of rules (name, optional tag such as cost / phase, text) and detachments with their own groups; `updated` date shown.
+      Group title suggestions: Army rule, Abilities, Notes / Detachment rule, Enhancements, Stratagems.
+    - `src/play/components/RulesPanel.tsx`: `ArmyRulesModal` (Read with search / Edit) opened from each army of Play › My
+      miniatures ("Army rules"); `DeckRules` = new **Rules** tab of a list (`?tab=rules`): per army of the list, chips to pick
+      the detachments played, then the army groups + picked detachments as the card's yellow foldable bands, one search for all.
+      Checked headless at 390 px and 1280 px.
