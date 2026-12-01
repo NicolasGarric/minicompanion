@@ -739,3 +739,7 @@ npm run build      # type-check + production build
     MiniCompanion provides no rules; users entering or importing rules / profiles / points attest they legally own an
     authentic, legally acquired copy of the source and use it for their personal use only; reported content is removed.
     Note: "personal use only" sits uneasily with publishing rules on the community board (step 56); the Terms page is unchanged.
+58. **Option B for shared rules (2026-12-01, owner choice)**: Terms rule 2 now says rules text, profiles and points from a
+    publisher may be entered only by users who legally own an authentic copy, and publishing them for other players
+    (community lists) is under the publisher's sole responsibility (right to share, removal on the rights holder's request);
+    logos, illustrations, fonts and layouts stay forbidden. `legal.userContent` gets the same sentence. 9 languages.
