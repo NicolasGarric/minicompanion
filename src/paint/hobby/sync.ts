@@ -333,3 +333,17 @@ export async function setGameDeck(gameId: string, remoteId: string | null) {
 export async function gameDecks(gameId: string): Promise<{ player_id: string; deck_id: string }[]> {
   return must(await db().from('game_decks').select('player_id, deck_id').eq('game_id', gameId)) as { player_id: string; deck_id: string }[];
 }
+
+/**
+ * A light fingerprint of the pile on the account (rows and last change of armies, units and lists):
+ * when it moved, another device saved something and the pile is pulled again (owner report
+ * 2026-12-01: changes made on the computer did not show on the phone left open).
+ */
+export async function remoteStamp(): Promise<string> {
+  const one = async (table: 'pile_armies' | 'pile_units' | 'decks') => {
+    const r = await db().from(table).select('updated_at', { count: 'exact' }).order('updated_at', { ascending: false }).limit(1);
+    if (r.error) throw r.error;
+    return `${r.count ?? 0}:${(r.data as { updated_at: string }[] | null)?.[0]?.updated_at ?? ''}`;
+  };
+  return (await Promise.all([one('pile_armies'), one('pile_units'), one('decks')])).join('|');
+}

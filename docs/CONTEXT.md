@@ -761,3 +761,20 @@ npm run build      # type-check + production build
       per entry (My miniatures), Rules tab, sync both ways (`entriesCol`), community snapshots keep card + list rows + source
       unit per entry (`snapCard`). Deck Build tab: "+1" to use a unit again (×n shown), edit modal = "In this list only" rows
       editor (plain, no forced sections) above the shared card editor.
+60. **Matching at import (2026-12-01, owner request)**, no migration: `src/paint/hobby/match.ts` (tests: same name ignoring
+    case / accents / spaces, close names by shared words, plural, one name inside the other) + `UnitMatch.tsx`
+    (`MatchSelect`: same name pre-selected, close names first, every collection unit by army, New unit, Ignore).
+    - Text list import: one select per line over the whole collection (the army of the same faction first); a matched
+      line keeps the unit's card and only adds list rows to the list entry; new units get a card with their cost only;
+      a unit chosen twice gives two entries; leaders grouped with their unit, collection link set only on units without one.
+      Checked headless (same name with accent, close name chosen twice, new unit).
+    - Community copy (`CopyList.tsx`, `applyCopy`): each army → new army or one of mine (rules copied, or replace / add
+      for mine); each unit → my unit / new / ignore; for my unit the card choice each time: keep / complete
+      (`completeCard`, tests) / take the list's.
+    - Army file import (votann.json): for each of my units, the datasheet of the file (same name or very close pre-selected,
+      changeable); sections replace mine of the same title, or only add what my cards lack.
+61. **Cross-device refresh + sign out (2026-12-01, owner reports)**: while the app is on screen it checks a light
+    fingerprint of the account pile every 20 s (`remoteStamp`: count + last `updated_at` of armies, units, lists) and on
+    focus / visibility / back online, and pulls only when another device saved; the save bar shows the error detail
+    (code + message). New page `/signout` (header icon `logout`, Account page link): save bar first, warning when changes
+    are not saved yet, then sign out and back home.

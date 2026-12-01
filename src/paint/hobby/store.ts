@@ -10,7 +10,7 @@ export const STAGES = ['box', 'built', 'primed', 'painted', 'based'] as const;
 export type Stage = (typeof STAGES)[number];
 import { ROLES, type Role } from './deckCodec';
 import { type Groups, type InfoLine } from './cards';
-import { dropUnits, unitOf, type Entries } from './entries';
+import { cleanEntries, dropUnits, newKey, unitOf, type Entries } from './entries';
 import type { ArmyRules } from './rules';
 import type { RefLink } from '../../core/lib/refLinks';
 export { ROLES, type Role };
@@ -215,44 +215,79 @@ export const useHobby = create<HobbyState>((set, get) => {
       const old = p.armyId ? armies.find((a) => a.id === p.armyId) : undefined;
       const armyId = old?.id ?? hid();
       const label = old?.costLabel || p.costLabel;
-      // Units already in the army are reused, one per imported unit of the same name (no duplicates)
-      const taken = new Set<string>();
-      const units: Unit[] = [];
-      const ids = p.units.map((x) => {
-        const same = old?.units.find((u) => !taken.has(u.id) && u.name.trim().toLowerCase() === x.name.trim().toLowerCase());
-        if (same) {
-          taken.add(same.id);
-          return same.id;
-        }
+      const unitArmy = new Map(armies.flatMap((a) => a.units.map((u) => [u.id, a.id] as const)));
+      // Each line goes to the unit the player chose (owner request 2026-12-01), or a new unit of the
+      // army; the list's rows (cost, warlord, enhancement, wargear) belong to the list, not to the card.
+      const created: Unit[] = [];
+      const unitIds = p.units.map((x) => {
+        if (x.target === 'skip') return null;
+        if (x.target !== 'new' && unitArmy.has(x.target)) return x.target;
         const id = hid();
-        units.push({ id, name: x.name, role: x.role, count: x.count, painted: 0, stage: 'box', info: x.info(label), photos: [], createdAt: now });
+        const rows = x.info(label);
+        const cost = rows.find((r) => r.t === 'n' && r.l.trim().toLowerCase() === label.trim().toLowerCase());
+        created.push({ id, name: x.name, role: x.role, count: x.count, painted: 0, stage: 'box', info: cost ? [cost] : [], photos: [], createdAt: now });
         return id;
       });
-      // Leader linked to the unit it leads
-      const links = new Map<string, string>();
+      // Leader linked to the unit it leads (collection link only for new units or units without one)
+      const lead = new Map<number, number>();
       p.units.forEach((x, i) => {
-        if (!x.leader || x.group == null) return;
-        const j = p.units.findIndex((y, k) => k !== i && y.group === x.group && !y.leader);
-        if (j >= 0) links.set(ids[i], ids[j]);
+        if (!x.leader || x.group == null || unitIds[i] == null) return;
+        const j = p.units.findIndex((y, k) => k !== i && y.group === x.group && !y.leader && unitIds[k] != null);
+        if (j >= 0) lead.set(i, j);
       });
-      const link = (u: Unit) => (links.has(u.id) ? { ...u, linkedTo: links.get(u.id) } : u);
-      const army: Army = old
-        ? { ...old, units: [...old.units, ...units].map(link) }
-        : { id: armyId, name: p.armyName.slice(0, 60) || '—', colour: ARMY_INKS[armies.length % ARMY_INKS.length], costLabel: p.costLabel, units: units.map(link), createdAt: now };
-      // The list: one group per unit, the leader right after the unit it leads
-      const groups: string[][] = [];
-      ids.forEach((id) => {
-        if (links.has(id)) return;
-        const g = [id, ...ids.filter((x) => links.get(x) === id)];
-        if (!groups.some((h) => h.includes(id))) groups.push(g);
+      const linkOf = new Map<string, string>();
+      for (const [i, j] of lead) linkOf.set(unitIds[i]!, unitIds[j]!);
+      const link = (u: Unit) => (linkOf.has(u.id) && !u.linkedTo && linkOf.get(u.id) !== u.id ? { ...u, linkedTo: linkOf.get(u.id) } : u);
+      const touched = new Set<string>();
+      let nextArmies = armies.map((a) => {
+        const add = a.id === armyId ? created : [];
+        const units = [...a.units, ...add].map((u) => {
+          const v = link(u);
+          if (v !== u) touched.add(`u:${a.id}:${u.id}`);
+          return v;
+        });
+        return add.length || units.some((u, i) => u !== a.units[i]) ? { ...a, units } : a;
       });
-      const deckId = p.listName != null ? hid() : null;
+      if (!old && created.length) {
+        nextArmies = [...nextArmies, { id: armyId, name: p.armyName.slice(0, 60) || '—', colour: ARMY_INKS[armies.length % ARMY_INKS.length], costLabel: p.costLabel, units: created.map(link), createdAt: now }];
+      }
+      // The list: one entry per line (a unit used twice gets two entries), leaders right after their unit
+      let deckId: string | null = null;
+      let deck: LocalDeck | null = null;
+      if (p.listName != null) {
+        const keys: (string | null)[] = [];
+        const entries: Entries = {};
+        const used = new Set<string>();
+        p.units.forEach((x, i) => {
+          const u = unitIds[i];
+          if (!u) return keys.push(null);
+          const key = used.has(u) ? newKey() : u;
+          used.add(u);
+          entries[key] = { ...(key !== u ? { u } : null), rows: x.info(label) };
+          keys.push(key);
+        });
+        const groups: string[][] = [];
+        keys.forEach((key, i) => {
+          if (!key || lead.has(i)) return;
+          groups.push([key, ...[...lead].filter(([, j]) => j === i).map(([li]) => keys[li]).filter((k): k is string => !!k)]);
+        });
+        // Leaders whose unit is not in the list stand alone
+        for (const [li] of lead) if (keys[li] && !groups.some((g) => g.includes(keys[li]!))) groups.push([keys[li]!]);
+        deckId = hid();
+        deck = { id: deckId, name: p.listName.slice(0, 60) || '—', groups, entries: cleanEntries(groups, entries), createdAt: now, ...(p.limit ? { limit: p.limit } : null) };
+      }
       save({
-        armies: old ? armies.map((a) => (a.id === armyId ? army : a)) : [...armies, army],
-        decks: deckId ? [...get().decks, { id: deckId, name: p.listName!.slice(0, 60) || '—', groups, createdAt: now, ...(p.limit ? { limit: p.limit } : null) }] : get().decks,
-        ...mark([`a:${armyId}`, ...army.units.map((u) => `u:${armyId}:${u.id}`), ...(deckId ? [`d:${deckId}`] : [])]),
+        armies: nextArmies,
+        decks: deck ? [...get().decks, deck] : get().decks,
+        ...mark([
+          ...(created.length ? [`a:${armyId}`, ...created.map((u) => `u:${armyId}:${u.id}`)] : []),
+          ...touched,
+          ...(deckId ? [`d:${deckId}`] : []),
+        ]),
       });
-      return { armyId, deckId };
+      // The army to open: the one completed or created, else the army of the first matched unit
+      const first = unitIds.find((u): u is string => !!u);
+      return { armyId: created.length || old ? armyId : (first && unitArmy.get(first)) || armyId, deckId };
     },
     removeArmy: (id) => {
       const army = get().armies.find((a) => a.id === id);
@@ -344,7 +379,8 @@ export interface ImportPlan {
   armyId: string | null;
   armyName: string;
   costLabel: string;
-  units: { name: string; role: Role; count: number; group?: number; leader?: boolean; info: (costLabel: string) => InfoLine[] }[];
+  /** One line per imported unit; target = a unit of the collection, 'new' (created in the army) or 'skip' */
+  units: { name: string; role: Role; count: number; group?: number; leader?: boolean; target: string; info: (costLabel: string) => InfoLine[] }[];
   /** Name of the list to create, or null for no list */
   listName: string | null;
   limit: number | null;

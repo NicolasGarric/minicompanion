@@ -86,6 +86,9 @@ export function AccountButton() {
       <a className="account-btn" href="/account" aria-label={t('nav.account')}>
         <Avatar name={profile?.display_name ?? session.user.email ?? '?'} size={30} />
       </a>
+      <a className="header-icon" href="/signout" aria-label={t('auth.signout')} title={t('auth.signout')}>
+        <Icon name="logout" size={20} />
+      </a>
     </>
   );
 }

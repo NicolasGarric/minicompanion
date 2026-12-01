@@ -8,7 +8,8 @@ import { SwipeDeck, type CardView } from '../../paint/components/UnitCard';
 import { listRules } from '../../paint/hobby/rules';
 import { snapCard, type ListSnapshot } from '../../paint/hobby/listSnapshot';
 import { RulesBook } from '../components/RulesPanel';
-import { addListComment, copyToPile, deleteList, deleteListComment, listPage, reportListContent, setListPublic, type ListPage } from '../lib/communityLists';
+import { CopyListDialog } from '../components/CopyList';
+import { addListComment, deleteList, deleteListComment, listPage, reportListContent, setListPublic, type ListPage } from '../lib/communityLists';
 import { ListDates, VoteBox, fmtDay } from './CommunityLists';
 
 /** Cards of a snapshot, in the list order, with the names of linked cards. */
@@ -35,6 +36,7 @@ export function CommunityList({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [copying, setCopying] = useState(false);
   const load = () => listPage(id).then(setPage, () => setPage(null));
   useEffect(() => {
     void load();
@@ -88,10 +90,7 @@ export function CommunityList({ id }: { id: string }) {
 
       <div className="field-row wrap">
         {uid ? (
-          <button className="btn primary" disabled={busy} onClick={() => {
-            const deck = copyToPile(page.data, page.title, page.point_limit, page.id);
-            navigate(`/paint/decks/${deck}?tab=build`);
-          }}><Icon name="copy" size={16} /> {t('clist.copy')}</button>
+          <button className="btn primary" disabled={busy} onClick={() => setCopying(true)}><Icon name="copy" size={16} /> {t('clist.copy')}</button>
         ) : <p className="hint">{t('clist.copySignin')} <a href="/signin">{t('auth.signin.cta')}</a></p>}
         <ShareButton title={page.title} text={`${page.game} · ${page.title}`} url={`${location.origin}/play/list/${page.id}`} />
         {uid && !mine && <button className="btn small ghost" disabled={busy} onClick={() => report('shared_list', page.id)}>{t('clist.report')}</button>}
@@ -113,6 +112,10 @@ export function CommunityList({ id }: { id: string }) {
         </div>
       )}
       {note && <p className="notice" role="status">{note}</p>}
+      {copying && (
+        <CopyListDialog data={page.data} title={page.title} limit={page.point_limit} listId={page.id} onClose={() => setCopying(false)}
+          onDone={(deck) => navigate(`/paint/decks/${deck}?tab=build`)} />
+      )}
 
       <div className="segmented view-switch" role="tablist">
         <button role="tab" aria-selected={tab === 'cards'} className={tab === 'cards' ? 'on' : ''} onClick={() => setTab('cards')}>{t('clist.cards', { n: cards.length })}</button>

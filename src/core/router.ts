@@ -55,6 +55,7 @@ export type RouteName =
   | 'account'
   | 'password'
   | 'signin'
+  | 'signout'
   | 'legal'
   | 'cookies'
   | 'terms'
@@ -126,6 +127,7 @@ const ROUTES: { pattern: string; name: RouteName; section: Section }[] = [
   { pattern: 'account', name: 'account', section: 'none' },
   { pattern: 'password', name: 'password', section: 'none' },
   { pattern: 'signin', name: 'signin', section: 'none' },
+  { pattern: 'signout', name: 'signout', section: 'none' },
   { pattern: 'legal', name: 'legal', section: 'none' },
   { pattern: 'cookies', name: 'cookies', section: 'none' },
   { pattern: 'terms', name: 'terms', section: 'none' },

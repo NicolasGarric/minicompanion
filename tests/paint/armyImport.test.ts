@@ -47,3 +47,10 @@ test('a card never goes over 40 rows', () => {
   assert.equal(rows.length, 40);
   assert.equal(dropped, 6);
 });
+
+test('completing a card only adds what it does not have', async () => {
+  const { completeCard } = await import('../../src/paint/hobby/armyImport.ts');
+  const mine: InfoLine[] = [{ l: 'Points', t: 'n', v: 90 }, sectionRow('Profile'), { l: 'M', t: 'n', v: 6 }];
+  const other: InfoLine[] = [{ l: 'Points', t: 'n', v: 80 }, sectionRow('profile'), { l: 'M', t: 'n', v: 5 }, { l: 'T', t: 'n', v: 4 }, sectionRow('Abilities'), { l: 'Veil', t: 't', v: 'x' }];
+  assert.deepEqual(completeCard(mine, other).map((x) => (isSection(x) ? `[${x.l}]` : `${x.l}=${x.v}`)), ['Points=90', '[Profile]', 'M=6', 'T=4', '[Abilities]', 'Veil=x']);
+});

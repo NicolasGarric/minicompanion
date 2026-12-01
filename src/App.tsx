@@ -39,6 +39,7 @@ import { SharedDeck } from './paint/components/DeckCards';
 import { TableGen } from './play/pages/TableGen';
 import { RulesLinks } from './play/pages/RulesLinks';
 import { MyMiniatures } from './play/pages/MyMiniatures';
+import { SignOutPage } from './core/auth/SignOutPage';
 import { CommunityLists } from './play/pages/CommunityLists';
 import { CommunityList } from './play/pages/CommunityList';
 import { Campaigns } from './play/pages/Campaigns';
@@ -147,6 +148,7 @@ function Page({ route }: { route: Route }) {
     case 'stores': return <Stores />;
     case 'dice': return <DiceStats />;
     case 'signin': return <SignInPage />;
+    case 'signout': return <SignOutPage />;
     case 'account': return <AccountPage />;
     case 'password': return <PasswordPage />;
     case 'legal': return <Legal />;

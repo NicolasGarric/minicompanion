@@ -85,3 +85,25 @@ export function mergeCard(rows: InfoLine[], from: FileUnit): { rows: InfoLine[];
   ];
   return { rows: cleanInfo(all), dropped: Math.max(0, all.length - MAX_LINES) };
 }
+
+/**
+ * "Complete my card" (owner choice 2026-12-01): my rows and sections stay as they are; the other
+ * card only adds the rows and sections I do not have (by name / title). 40 rows at most.
+ */
+export function completeCard(mine: InfoLine[], other: InfoLine[]): InfoLine[] {
+  const a = splitSections(mine);
+  const b = splitSections(other);
+  const key = (x: InfoLine) => `${x.t}:${normName(x.l)}`;
+  const leadKeys = new Set(a.lead.map(key));
+  const titles = new Set(a.sections.map((s) => normName(s.title)));
+  return cleanInfo([
+    ...a.lead,
+    ...b.lead.filter((x) => !leadKeys.has(key(x))),
+    ...a.sections.flatMap((s) => {
+      const theirs = b.sections.find((t) => normName(t.title) === normName(s.title));
+      const have = new Set(s.rows.map(key));
+      return [sectionRow(s.title), ...s.rows, ...(theirs?.rows.filter((x) => !have.has(key(x))) ?? [])];
+    }),
+    ...b.sections.filter((s) => !titles.has(normName(s.title))).flatMap((s) => [sectionRow(s.title), ...s.rows]),
+  ]);
+}

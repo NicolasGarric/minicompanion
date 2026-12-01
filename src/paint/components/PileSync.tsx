@@ -5,7 +5,7 @@ import { useSession } from '../../core/auth/session';
 import { backendConfigured } from '../../core/auth/supabase';
 import { Icon } from '../../core/ui/ui';
 import { useHobby } from '../hobby/store';
-import { importPile, pullPile, pushPile } from '../hobby/sync';
+import { importPile, pullPile, pushPile, remoteStamp } from '../hobby/sync';
 
 /** Labels of the rows made from older units (points, stars, note), in the player's language. */
 export function useLegacyLabels() {
@@ -15,7 +15,7 @@ export function useLegacyLabels() {
 type Labels = ReturnType<typeof useLegacyLabels>;
 
 /** What the last exchange with the account did, shared by the automatic sync and the Save buttons. */
-interface SyncStatus { busy: boolean; at: number | null; error: boolean }
+interface SyncStatus { busy: boolean; at: number | null; error: boolean; detail?: string }
 const useStatus = create<SyncStatus>(() => ({ busy: false, at: null, error: false }));
 
 /** Runs one exchange at a time; returns false when another one is running. */
@@ -24,9 +24,11 @@ async function exchange(job: () => Promise<void>): Promise<boolean> {
   useStatus.setState({ busy: true });
   try {
     await job();
-    useStatus.setState({ busy: false, at: Date.now(), error: false });
-  } catch {
-    useStatus.setState({ busy: false, error: true });
+    useStatus.setState({ busy: false, at: Date.now(), error: false, detail: undefined });
+  } catch (e) {
+    // The message helps when a player reports a problem (e.g. a migration not applied yet)
+    const m = e as { message?: string; code?: string };
+    useStatus.setState({ busy: false, error: true, detail: [m?.code, m?.message].filter(Boolean).join(' ').slice(0, 200) || undefined });
   }
   return true;
 }
@@ -61,15 +63,33 @@ export function usePileSync() {
 
   useEffect(() => {
     if (!linked || !uid) return;
-    const refresh = () => {
-      if (document.visibilityState === 'visible') void exchange(async () => {
-        await pushPile(uid, labels);
-        await pullPile(uid);
-      });
+    // Push what is pending, pull, and remember the account's fingerprint after it
+    const full = () => exchange(async () => {
+      await pushPile(uid, labels);
+      await pullPile(uid);
+      stamp = await remoteStamp().catch(() => stamp);
+    });
+    let stamp = '';
+    void full();
+    // While the app is on screen: a light check every 20 s, a full pull only when another device saved
+    const check = async () => {
+      if (document.visibilityState !== 'visible' || useStatus.getState().busy) return;
+      const h = useHobby.getState().sync;
+      if (h.dirty.length + h.gone.armies.length + h.gone.units.length + h.gone.decks.length) return;
+      const now = await remoteStamp().catch(() => stamp);
+      if (now !== stamp) await full();
     };
-    refresh();
-    document.addEventListener('visibilitychange', refresh);
-    return () => document.removeEventListener('visibilitychange', refresh);
+    const timer = setInterval(() => void check(), 20000);
+    const back = () => void (document.visibilityState === 'visible' && check());
+    document.addEventListener('visibilitychange', back);
+    window.addEventListener('focus', back);
+    window.addEventListener('online', back);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', back);
+      window.removeEventListener('focus', back);
+      window.removeEventListener('online', back);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linked, uid]);
 
@@ -91,7 +111,7 @@ export function PileSyncBanner() {
   const owner = useHobby((s) => s.sync.owner);
   const hasPile = useHobby((s) => s.armies.length + s.decks.length > 0);
   const pending = useHobby((s) => s.sync.dirty.length + s.sync.gone.armies.length + s.sync.gone.units.length + s.sync.gone.decks.length > 0);
-  const { busy, at, error } = useStatus();
+  const { busy, at, error, detail } = useStatus();
   const labels = useLegacyLabels();
 
   // Nothing on this device yet: simply follow the account
@@ -114,7 +134,7 @@ export function PileSyncBanner() {
       <button className={`btn ${linked && !pending ? '' : 'primary'}`} disabled={busy} onClick={() => void saveNow(uid, labels)}>
         {busy ? <span className="spinner small" /> : <Icon name={linked && !pending && !error ? 'check' : 'upload'} size={16} />} {t(linked ? 'cards.sync.save' : 'cards.sync.import')}
       </button>
-      <span className={error ? 'error' : 'hint'} role={error ? 'alert' : undefined}>{state}</span>
+      <span className={error ? 'error' : 'hint'} role={error ? 'alert' : undefined}>{state}{error && detail && <small className="sync-detail"> ({detail})</small>}</span>
     </div>
   );
 }

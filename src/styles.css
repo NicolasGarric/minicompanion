@@ -1946,3 +1946,22 @@ p.pile-sync { display: block; }
 .list-rows { margin-top: 0; padding: 0.7rem; border: 2px dashed var(--ink2); background: var(--surface); }
 .entries-shared { margin: 0.4rem 0 0; }
 .picker-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+
+/* Matching imported units with the collection (2026-12-01) */
+.match { display: grid; gap: 0.15rem; min-width: 0; }
+.match .select { width: 100%; min-width: 0; }
+.match .select.match-same, .match .select.match-chosen { border-color: var(--ok, #3b8f6b); }
+.match .select.match-close { border-style: dashed; }
+.match-state { font-size: 0.78rem; color: var(--muted); }
+.match-state.same, .match-state.chosen { color: var(--ok, #3b8f6b); font-weight: 700; }
+.import-units li > .match { grid-column: 1 / -1; }
+.import-units li.skipped { opacity: 0.55; }
+
+.copy-list { display: grid; gap: 0.8rem; }
+.copy-army { border-left: 0.35rem solid var(--army, var(--ink2)); padding-left: 0.7rem; display: grid; gap: 0.5rem; }
+.copy-units li > *, .sheet-picks li > * { grid-column: 1 / -1; }
+.copy-units .copy-card { margin: 0; }
+@media (min-width: 64rem) {
+  .copy-units li, .sheet-picks li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); }
+  .copy-units li > *, .sheet-picks li > * { grid-column: auto; }
+}

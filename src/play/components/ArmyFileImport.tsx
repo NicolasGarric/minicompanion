@@ -3,7 +3,8 @@ import { useT } from '../../core/i18n';
 import { Icon, Modal } from '../../core/ui/ui';
 import { useHobby, type Army } from '../../paint/hobby/store';
 import { useInfoOf } from '../../paint/components/UnitCard';
-import { matchUnits, mergeCard, parseArmyFile, type ArmyFile } from '../../paint/hobby/armyImport';
+import { completeCard, mergeCard, parseArmyFile, type ArmyFile } from '../../paint/hobby/armyImport';
+import { proposals, similarity } from '../../paint/hobby/match';
 
 /**
  * Import an army file (JSON, see `armyImport.ts`) into one army: its rules and the sections of the
@@ -18,7 +19,15 @@ export function ArmyFileImport({ army, onClose }: { army: Army; onClose: () => v
   const [withRules, setWithRules] = useState(true);
   const [addOthers, setAddOthers] = useState(false);
   const [done, setDone] = useState<string | null>(null);
-  const plan = file ? matchUnits(army.units, file.units) : null;
+  const [pick, setPick] = useState<Record<string, string>>({});
+  const [mode, setMode] = useState<'replace' | 'complete'>('replace');
+  // Datasheets of the file as candidates (id = position in the file)
+  const sheets = file?.units.map((u, i) => ({ id: String(i), name: u.name })) ?? [];
+  const chosen = new Set(Object.values(pick).filter(Boolean));
+  const plan = file ? {
+    matched: army.units.filter((u) => pick[u.id]).map((u) => ({ unit: u, from: file.units[+pick[u.id]] })),
+    unmatched: file.units.filter((_, i) => !chosen.has(String(i))),
+  } : null;
 
   const read = async (f: File | undefined) => {
     if (!f) return;
@@ -26,6 +35,13 @@ export function ArmyFileImport({ army, onClose }: { army: Army; onClose: () => v
     try {
       const parsed = parseArmyFile(await f.text());
       setFile(parsed);
+      // Each of my units gets the datasheet of the same name, or a very close one; I can change it
+      const cands = parsed.units.map((u, i) => ({ id: String(i), name: u.name }));
+      setPick(Object.fromEntries(army.units.map((u) => {
+        const p = proposals(u.name, cands);
+        const close = p.similar[0] && similarity(u.name, p.similar[0].name) >= 0.8 ? p.similar[0] : undefined;
+        return [u.id, (p.exact ?? close)?.id ?? ''];
+      })));
       setWithRules(!!parsed.rules);
       setError(false);
     } catch {
@@ -40,6 +56,10 @@ export function ArmyFileImport({ army, onClose }: { army: Army; onClose: () => v
     if (withRules && file.rules) st.updateArmy(army.id, { rules: { ...file.rules, updated: Date.now() } });
     let dropped = 0;
     for (const { unit, from } of plan.matched) {
+      if (mode === 'complete') {
+        st.updateUnit(army.id, unit.id, { info: completeCard(infoOf(unit), from.sections.flatMap((x) => [{ l: x.title, t: 't' as const, v: '§section' }, ...x.rows])) });
+        continue;
+      }
       const r = mergeCard(infoOf(unit), from);
       dropped += r.dropped;
       st.updateUnit(army.id, unit.id, { info: r.rows });
@@ -69,7 +89,34 @@ export function ArmyFileImport({ army, onClose }: { army: Army; onClose: () => v
               </label>
             )}
             <p>{t('import.army.matched', { n: plan.matched.length })}</p>
-            {plan.matched.length > 0 && <ul className="army-import-list">{plan.matched.map(({ unit }) => <li key={unit.id}>{unit.name}</li>)}</ul>}
+            <ul className="import-units sheet-picks">
+              {army.units.map((u) => {
+                const p = proposals(u.name, sheets);
+                const v = pick[u.id] ?? '';
+                const state = !v ? 'new' : p.exact?.id === v ? 'same' : 'chosen';
+                return (
+                  <li key={u.id}>
+                    <strong>{u.name}</strong>
+                    <span className="match">
+                      <select className={`select match-${state}`} value={v} aria-label={t('match.label', { name: u.name })} onChange={(e) => setPick({ ...pick, [u.id]: e.target.value })}>
+                        <option value="">{t('import.army.noSheet')}</option>
+                        {p.exact && <optgroup label={t('match.same')}><option value={p.exact.id}>{p.exact.name}</option></optgroup>}
+                        {p.similar.length > 0 && <optgroup label={t('match.close')}>{p.similar.map((c) => <option key={`s${c.id}`} value={c.id}>{c.name}</option>)}</optgroup>}
+                        <optgroup label={file.name || t('import.army.sheets')}>
+                          {sheets.filter((c) => c !== p.exact && !p.similar.includes(c)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                        </optgroup>
+                      </select>
+                      <small className={`match-state ${state}`}>{state === 'same' ? `✓ ${t('match.sameShort')}` : state === 'chosen' ? `✓ ${t('match.chosenShort')}` : p.similar[0] ? `~ ${t('match.closeShort', { name: p.similar[0].name })}` : t('import.army.noSheetShort')}</small>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            <label className="field"><span>{t('import.army.mode')}</span>
+              <select className="select" value={mode} onChange={(e) => setMode(e.target.value as 'replace' | 'complete')}>
+                <option value="replace">{t('import.army.modeReplace')}</option>
+                <option value="complete">{t('import.army.modeComplete')}</option>
+              </select></label>
             {plan.unmatched.length > 0 && (
               <details>
                 <summary>{t('import.army.unmatched', { n: plan.unmatched.length })}</summary>

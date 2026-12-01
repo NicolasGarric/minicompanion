@@ -3,6 +3,7 @@ import { k, useT } from '../../core/i18n';
 import { Icon, IconButton, Modal } from '../../core/ui/ui';
 import { cleanInfo, sectionRow, LABEL_MAX, type InfoLine } from '../../paint/hobby/cards';
 import { ROLES, useHobby, type Role } from '../../paint/hobby/store';
+import { MatchSelect, NEW, SKIP, collectionCandidates, defaultMatch } from '../../paint/components/UnitMatch';
 import { parseListText, type ImportedList, type ImportedUnit } from '../lib/listImport';
 
 /** Card rows of an imported unit: its cost, then a Wargear section with its extra lines and one text row per weapon or wargear. */
@@ -29,7 +30,7 @@ export function ListImport({ onClose, onDone }: { onClose: () => void; onDone: (
   const armies = useHobby((s) => s.armies);
   const [text, setText] = useState('');
   const [list, setList] = useState<ImportedList | null>(null);
-  const [units, setUnits] = useState<ImportedUnit[]>([]);
+  const [units, setUnits] = useState<(ImportedUnit & { target: string })[]>([]);
   const [target, setTarget] = useState('');
   const [armyName, setArmyName] = useState('');
   const [listName, setListName] = useState('');
@@ -40,15 +41,19 @@ export function ListImport({ onClose, onDone }: { onClose: () => void; onDone: (
   const read = () => {
     const r = parseListText(text);
     setList(r);
-    setUnits(r.units);
+    const same = armies.find((a) => r.faction && a.name.trim().toLowerCase() === r.faction.trim().toLowerCase());
+    // Each line is matched with the collection unit of the same name (that army first), else a new unit
+    setUnits(r.units.map((u) => ({ ...u, target: defaultMatch(u.name, cands, same?.name) })));
     setArmyName(r.faction ?? r.name ?? '');
     setListName(r.name ?? r.faction ?? t('mini.importedList'));
     setLimit(r.limit ?? '');
-    const same = armies.find((a) => r.faction && a.name.trim().toLowerCase() === r.faction.trim().toLowerCase());
     setTarget(same?.id ?? '');
   };
-  const edit = (i: number, patch: Partial<ImportedUnit>) => setUnits(units.map((u, j) => (j === i ? { ...u, ...patch } : u)));
-  const total = units.reduce((s, u) => s + (u.cost ?? 0), 0);
+  const cands = collectionCandidates(armies);
+  const edit = (i: number, patch: Partial<ImportedUnit & { target: string }>) => setUnits(units.map((u, j) => (j === i ? { ...u, ...patch } : u)));
+  const kept = units.filter((u) => u.target !== SKIP);
+  const matched = units.filter((u) => u.target !== SKIP && u.target !== NEW).length;
+  const total = kept.reduce((s, u) => s + (u.cost ?? 0), 0);
   const label = (target && armies.find((a) => a.id === target)?.costLabel) || costLabel.trim() || t('cards.row.points');
 
   const create = () => {
@@ -56,7 +61,7 @@ export function ListImport({ onClose, onDone }: { onClose: () => void; onDone: (
       armyId: target || null,
       armyName: armyName.trim() || t('mini.importedArmy'),
       costLabel: costLabel.trim().slice(0, 20) || t('cards.row.points'),
-      units: units.map((u) => ({ name: u.name.trim().slice(0, 60) || '—', role: u.role, count: u.count, group: u.group, leader: u.leader, info: (l: string) => importInfo(u, l, t('cards.sec.wargear')) })),
+      units: units.map((u) => ({ name: u.name.trim().slice(0, 60) || '—', role: u.role, count: u.count, group: u.group, leader: u.leader, target: u.target, info: (l: string) => importInfo(u, l, t('cards.sec.wargear')) })),
       listName: makeList ? listName.trim() || t('mini.importedList') : null,
       limit: limit === '' ? null : limit,
     });
@@ -106,9 +111,10 @@ export function ListImport({ onClose, onDone }: { onClose: () => void; onDone: (
                     <input className="num-input" type="number" min={1} max={100000} value={limit} onChange={(e) => setLimit(e.target.value === '' ? '' : Math.max(1, +e.target.value))} /></label>
                 </div>
               )}
+              <p className="hint small">{t('match.importHint', { matched, n: units.length })}</p>
               <ul className="import-units">
                 {units.map((u, i) => (
-                  <li key={i} className={u.group != null ? 'grouped' : ''}>
+                  <li key={i} className={`${u.group != null ? 'grouped' : ''} ${u.target === SKIP ? 'skipped' : ''}`}>
                     <input className="text-input" value={u.name} maxLength={60} aria-label={t('pile.unitName')} onChange={(e) => edit(i, { name: e.target.value })} />
                     <select className="select" value={u.role} aria-label={t('pile.role')} onChange={(e) => edit(i, { role: e.target.value as Role })}>
                       {ROLES.map((r) => <option key={r} value={r}>{t(k(`role.${r}`))}</option>)}
@@ -116,6 +122,7 @@ export function ListImport({ onClose, onDone }: { onClose: () => void; onDone: (
                     <input className="num-input" type="number" min={1} max={999} value={u.count} aria-label={t('pile.count')} onChange={(e) => edit(i, { count: Math.max(1, +e.target.value || 1) })} />
                     <input className="num-input" type="number" min={0} value={u.cost ?? ''} aria-label={label} onChange={(e) => edit(i, { cost: e.target.value === '' ? null : Math.max(0, +e.target.value) })} />
                     <IconButton icon="trash" label={t('common.delete')} size={14} onClick={() => setUnits(units.filter((_, j) => j !== i))} />
+                    <MatchSelect name={u.name} value={u.target} cands={cands} onChange={(v) => edit(i, { target: v })} newLabel={t('match.newIn', { army: target ? armies.find((a) => a.id === target)?.name ?? '' : armyName || t('mini.newArmy') })} />
                     <small className="import-meta">
                       {u.leader && <><Icon name="link" size={12} /> {t('mini.leads')} · </>}
                       {t('mini.gearN', { n: u.gear.length + u.notes.length })}
@@ -134,7 +141,7 @@ export function ListImport({ onClose, onDone }: { onClose: () => void; onDone: (
             )}
             <span className="spacer" />
             <button type="button" className="btn ghost" onClick={() => setList(null)}>{t('common.back')}</button>
-            <button type="button" className="btn primary" disabled={!units.length} onClick={create}><Icon name="check" size={16} /> {t('mini.create')}</button>
+            <button type="button" className="btn primary" disabled={!kept.length} onClick={create}><Icon name="check" size={16} /> {t('mini.create')}</button>
           </div>
         </div>
       )}

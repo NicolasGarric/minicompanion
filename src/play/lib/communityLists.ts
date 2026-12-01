@@ -1,5 +1,7 @@
 import { supabase } from '../../core/auth/supabase';
 import { cleanInfo } from '../../paint/hobby/cards';
+import { completeCard } from '../../paint/hobby/armyImport';
+import { cleanEntries, newKey, type Entries } from '../../paint/hobby/entries';
 import { useHobby, ARMY_INKS } from '../../paint/hobby/store';
 import { readSnapshot, type ListSnapshot } from '../../paint/hobby/listSnapshot';
 
@@ -100,31 +102,76 @@ export async function mySharedListOf(deckRemoteId: string) {
 export const parseTags = (s: string) =>
   [...new Set(s.split(/[,#]/).map((x) => x.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 24)).filter(Boolean))].slice(0, 8);
 
+export type CardChoice = 'keep' | 'take' | 'complete';
+export interface CopyPlan {
+  /** Per army of the list: a new army, or one of mine; and whether its rules are copied into it */
+  armies: Record<string, { target: string; rules: boolean }>;
+  /** Per entry of the list: one of my units, 'new' or 'skip'; for a unit of mine, what happens to its card */
+  units: Record<string, { target: string; card: CardChoice }>;
+}
+
 /**
- * Copies a community list into my pile: new armies (with the rules shared), their units with the
- * cards, and a new list in the same order with the same detachments. Returns the new list id.
+ * Copies a community list into my pile (owner decisions 2026-12-01): each entry goes to the unit of my
+ * collection I chose (its card kept, replaced or completed as I chose) or to a new unit; the list gets
+ * its own rows per entry; rules go to new armies, or to mine when I ask. Returns the new list id.
  */
-export function copyToPile(s: ListSnapshot, title: string, limit: number | null, listId: string): string {
+export function applyCopy(s: ListSnapshot, plan: CopyPlan, title: string, limit: number | null, listId: string): string {
   const st = useHobby.getState();
-  const unitIds = new Map<string, string>();
   const armyIds = new Map<string, string>();
   s.armies.forEach((a, i) => {
-    const id = st.addArmy(a.name, a.colour || ARMY_INKS[i % ARMY_INKS.length]);
+    const p = plan.armies[a.k] ?? { target: 'new', rules: true };
+    const mine = p.target !== 'new' && st.armies.some((x) => x.id === p.target);
+    const id = mine ? p.target : st.addArmy(a.name, a.colour || ARMY_INKS[i % ARMY_INKS.length]);
     armyIds.set(a.k, id);
-    st.updateArmy(id, { ...(a.costLabel ? { costLabel: a.costLabel } : null), ...(a.rules ? { rules: { ...a.rules, updated: Date.now() } } : null) });
+    if (!mine && a.costLabel) st.updateArmy(id, { costLabel: a.costLabel });
+    if (a.rules && (p.rules || !mine)) st.updateArmy(id, { rules: { ...a.rules, updated: Date.now() } });
   });
+  // Entries of one unit of the publisher made new on my side give one new unit
+  const createdFor = new Map<string, string>();
+  const unitOfEntry = new Map<string, string>();
   for (const u of s.units) {
-    const army = armyIds.get(u.army);
-    if (army) unitIds.set(u.k, st.addUnit(army, { name: u.name, role: u.role, count: u.count, info: cleanInfo(u.info) }));
+    const p = plan.units[u.k] ?? { target: 'new', card: 'keep' as CardChoice };
+    if (p.target === 'skip') continue;
+    const where = useHobby.getState().armies.find((a) => a.units.some((x) => x.id === p.target));
+    const mine = where?.units.find((x) => x.id === p.target);
+    if (where && mine) {
+      unitOfEntry.set(u.k, mine.id);
+      const info = mine.info ?? [];
+      if (p.card === 'take') st.updateUnit(where.id, mine.id, { info: cleanInfo(u.info) });
+      if (p.card === 'complete') st.updateUnit(where.id, mine.id, { info: completeCard(info, u.info) });
+      continue;
+    }
+    const src = u.src ?? u.k;
+    if (!createdFor.has(src)) {
+      const army = armyIds.get(u.army);
+      if (!army) continue;
+      createdFor.set(src, st.addUnit(army, { name: u.name, role: u.role, count: u.count, info: cleanInfo(u.info) }));
+    }
+    unitOfEntry.set(u.k, createdFor.get(src)!);
   }
+  // Leaders linked to their unit, for the units I just created
   for (const u of s.units) {
-    const army = armyIds.get(u.army);
-    const id = unitIds.get(u.k);
-    const to = u.link ? unitIds.get(u.link) : undefined;
-    if (army && id && to) st.updateUnit(army, id, { linkedTo: to });
+    const id = unitOfEntry.get(u.k);
+    const to = u.link ? unitOfEntry.get(u.link) : undefined;
+    if (!id || !to || id === to || ![...createdFor.values()].includes(id)) continue;
+    const army = useHobby.getState().armies.find((a) => a.units.some((x) => x.id === id));
+    if (army) st.updateUnit(army.id, id, { linkedTo: to });
   }
-  const deck = st.addDeck(title, s.groups.map((g) => g.map((k) => unitIds.get(k)).filter((x): x is string => !!x)).filter((g) => g.length));
-  st.updateDeck(deck, { detachments: s.detachments, ...(limit ? { limit } : null) });
+  // The list: one entry per line, a unit used twice gets two entries, each with the list's rows
+  const keys = new Map<string, string>();
+  const entries: Entries = {};
+  const used = new Set<string>();
+  for (const u of s.units) {
+    const id = unitOfEntry.get(u.k);
+    if (!id) continue;
+    const key = used.has(id) ? newKey() : id;
+    used.add(id);
+    keys.set(u.k, key);
+    entries[key] = { ...(key !== id ? { u: id } : null), rows: u.rows ?? [] };
+  }
+  const groups = s.groups.map((g) => g.map((k) => keys.get(k)).filter((x): x is string => !!x)).filter((g) => g.length);
+  const deck = st.addDeck(title, groups);
+  st.updateDeck(deck, { entries: cleanEntries(groups, entries), detachments: s.detachments, ...(limit ? { limit } : null) });
   void db().rpc('count_list_copy', { p_id: listId });
   return deck;
 }

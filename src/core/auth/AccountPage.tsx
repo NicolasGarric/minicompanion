@@ -12,7 +12,7 @@ import { Toggle } from '../ui/ui';
 
 export function AccountPage() {
   const t = useT();
-  const { ready, session, profile, updateProfile, signOut } = useSession();
+  const { ready, session, profile, updateProfile } = useSession();
   const [form, setForm] = useState({ display_name: '', handle: '', home_city: '', preferred_lang: 'en' as Lang, factions: '' });
   // Where the home city is: undefined = not changed, null = removed
   const [place, setPlace] = useState<{ lat: number; lng: number } | null | undefined>(undefined);
@@ -124,7 +124,7 @@ export function AccountPage() {
           </p>
         )}
         <div className="nav-row">
-          <button type="button" className="btn ghost" onClick={() => signOut()}>{t('auth.signout')}</button>
+          <a className="btn ghost" href="/signout">{t('auth.signout')}</a>
           <button className="btn primary" disabled={status === 'saving'}>{t('common.save')}</button>
         </div>
       </form>
