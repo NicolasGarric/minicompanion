@@ -1941,3 +1941,8 @@ p.pile-sync { display: block; }
 .publish-list .field { width: 100%; }
 .publish-list .field-grid { width: 100%; }
 .publish-list .check.rights { font-weight: 700; }
+
+/* List entries (2026-12-01): list rows above the shared card, unit used again */
+.list-rows { margin-top: 0; padding: 0.7rem; border: 2px dashed var(--ink2); background: var(--surface); }
+.entries-shared { margin: 0.4rem 0 0; }
+.picker-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }

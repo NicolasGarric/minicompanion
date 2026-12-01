@@ -2965,6 +2965,10 @@ export const en = {
   "clist.update": "Publish the update",
   "clist.publishedOk": "Done: the community page is up to date.",
   "clist.ofPlayer": "Lists shared",
+  "entries.thisList": "In this list only",
+  "entries.thisListHint": "Cost, warlord, enhancement, chosen wargear… These rows show on top of the card in this list only.",
+  "entries.sharedCard": "Below: the unit's card, shared by your collection and all your lists.",
+  "entries.addAgainHint": "Use this unit once more (e.g. a second squad)",
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -19,8 +19,8 @@ const armies = [
 test('the snapshot keeps only what the list uses, rules limited to the picked detachments', () => {
   const s = buildSnapshot({ groups: [['u2', 'u1']], detachments: ['d1'] }, armies, (u) => u.info ?? []);
   assert.deepEqual(s.armies.map((a) => a.name), ['Mist wardens']);
-  assert.deepEqual(s.units.map((u) => u.name), ['Guardian', 'Lancers']);
-  assert.equal(s.units[0].link, 'u2');
+  assert.deepEqual(s.units.map((u) => u.name), ['Lancers', 'Guardian']);
+  assert.equal(s.units[1].link, 'u2');
   assert.deepEqual(s.armies[0].rules?.detachments.map((d) => d.name), ['Vanguard']);
   assert.deepEqual(s.detachments, ['d1']);
   assert.equal(snapshotTotal(s, ['Points']), 240);
@@ -45,4 +45,12 @@ test('a snapshot read from the server drops what is malformed', () => {
   assert.deepEqual(s.groups, [['u']]);
   assert.deepEqual(s.detachments, []);
   assert.deepEqual(readSnapshot(null), { v: 1, armies: [], units: [], groups: [], detachments: [] });
+});
+
+test('a unit used twice gives two entries with their own list rows', () => {
+  const s = buildSnapshot({ groups: [['u2'], ['k2']], entries: { k2: { u: 'u2', rows: [{ l: 'Crowns', t: 'n', v: 75 }] } } }, armies, (u) => u.info ?? []);
+  assert.deepEqual(s.units.map((u) => [u.k, u.src, u.name]), [['u2', 'u2', 'Lancers'], ['k2', 'u2', 'Lancers']]);
+  assert.equal(snapshotTotal(s, []), 150 + 75);
+  const back = readSnapshot(JSON.parse(JSON.stringify(s)));
+  assert.deepEqual(back.units[1].rows, [{ l: 'Crowns', t: 'n', v: 75 }]);
 });

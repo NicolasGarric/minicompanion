@@ -9,7 +9,8 @@ import { db } from '../storage/db';
 export const STAGES = ['box', 'built', 'primed', 'painted', 'based'] as const;
 export type Stage = (typeof STAGES)[number];
 import { ROLES, type Role } from './deckCodec';
-import { removeCard, type Groups, type InfoLine } from './cards';
+import { type Groups, type InfoLine } from './cards';
+import { dropUnits, unitOf, type Entries } from './entries';
 import type { ArmyRules } from './rules';
 import type { RefLink } from '../../core/lib/refLinks';
 export { ROLES, type Role };
@@ -60,6 +61,8 @@ export interface LocalDeck {
   limit?: number;
   /** Detachments of its armies' rules the list plays (ids, migration 32) */
   detachments?: string[];
+  /** List rows of each entry of `groups` (cost, warlord, enhancement, wargear) and second uses of a unit (migration 34) */
+  entries?: Entries;
 }
 
 export interface Army {
@@ -141,7 +144,7 @@ interface HobbyState extends Stored {
   addSession: (s: Omit<Session, 'id'>) => void;
   removeSession: (id: string) => void;
   addDeck: (name: string, groups?: Groups) => string;
-  updateDeck: (id: string, patch: Partial<Pick<LocalDeck, 'name' | 'groups' | 'refs' | 'limit' | 'detachments'>>) => void;
+  updateDeck: (id: string, patch: Partial<Pick<LocalDeck, 'name' | 'groups' | 'refs' | 'limit' | 'detachments' | 'entries'>>) => void;
   removeDeck: (id: string) => void;
   /** Sync only: replace the whole pile and decks, or record what was pushed */
   replaceAll: (p: Pick<Stored, 'armies' | 'decks'>, sync: SyncState) => void;
@@ -257,7 +260,7 @@ export const useHobby = create<HobbyState>((set, get) => {
       const ids = new Set(army?.units.map((u) => u.id));
       save({
         armies: get().armies.filter((a) => a.id !== id).map((a) => unlinkFrom(a, ids)),
-        decks: get().decks.map((d) => ({ ...d, groups: [...ids].reduce(removeCard, d.groups) })),
+        decks: get().decks.map((d) => ({ ...d, ...dropUnits(d.groups, d.entries ?? {}, ids) })),
         ...mark(get().decks.map((d) => `d:${d.id}`), { armies: [id] }),
       });
     },
@@ -287,8 +290,8 @@ export const useHobby = create<HobbyState>((set, get) => {
       const ids = new Set([unitId]);
       save({
         armies: get().armies.map((a) => unlinkFrom(a.id === armyId ? { ...a, units: a.units.filter((u) => u.id !== unitId) } : a, ids)),
-        decks: get().decks.map((d) => ({ ...d, groups: removeCard(d.groups, unitId) })),
-        ...mark(get().decks.filter((d) => d.groups.flat().includes(unitId)).map((d) => `d:${d.id}`), { units: [unitId] }),
+        decks: get().decks.map((d) => ({ ...d, ...dropUnits(d.groups, d.entries ?? {}, ids) })),
+        ...mark(get().decks.filter((d) => d.groups.flat().some((k) => unitOf(k, d.entries) === unitId)).map((d) => `d:${d.id}`), { units: [unitId] }),
       });
     },
     moveUnit: (armyId, unitId, dir) =>

@@ -743,3 +743,21 @@ npm run build      # type-check + production build
     publisher may be entered only by users who legally own an authentic copy, and publishing them for other players
     (community lists) is under the publisher's sole responsibility (right to share, removal on the rights holder's request);
     logos, illustrations, fonts and layouts stay forbidden. `legal.userContent` gets the same sentence. 9 languages.
+59. **List entries: collection ↔ card ↔ lists (2026-12-01, owner decisions)** — **migration 34 to apply**
+    (`20261202000034_list_entries.sql`). Owner answers: a unit of the collection has ONE card (stats, weapons, abilities)
+    shared by every list; each list keeps its own rows per entry (cost, warlord, enhancement, chosen wargear); the same unit
+    can be used twice in a list (two squads); at import, the player matches each list unit with a collection unit
+    (proposals, then a choice per line), and for a matched unit chooses each time what happens to the card (keep mine /
+    take the list's / complete).
+    - Model `src/paint/hobby/entries.ts` (tests): `groups` hold entry keys, the first use of a unit = its id (older lists
+      unchanged), a second use = new uuid with `entries[key].u`; `entries[key].rows` = list rows. `mergeEntryRows` = list rows
+      first, replacing card rows of the same name and card sections of the same title. `addEntry`, `removeEntry`,
+      `dropUnits` (unit deleted), `cleanEntries`.
+    - DB: `decks.entries` (≤ 300 kB) + grant; `deck_unit_of`, `merge_entry_rows` (same rule as the app); `deck_check` keeps
+      keys whose unit is mine, drops entries not in the list or on someone else's unit, checks rows (`bad_entry`);
+      `deck_view` sends entries and each unit card once; `bring_deck_to_campaign` copies each entry as card + list rows.
+      +9 SQL tests `rls_list_entries.sql`, whole local suite 690 ok.
+    - App: cards of a list = entry cards (`useLocalCards(armies, groups, entries)`, shared decks `onlineCards`), list totals
+      per entry (My miniatures), Rules tab, sync both ways (`entriesCol`), community snapshots keep card + list rows + source
+      unit per entry (`snapCard`). Deck Build tab: "+1" to use a unit again (×n shown), edit modal = "In this list only" rows
+      editor (plain, no forced sections) above the shared card editor.

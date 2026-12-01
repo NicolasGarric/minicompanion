@@ -2940,4 +2940,8 @@ export const ko: Record<MessageKey, string> = {
   "clist.update": "업데이트 공개",
   "clist.publishedOk": "완료: 커뮤니티 페이지가 최신 상태입니다.",
   "clist.ofPlayer": "공유한 리스트",
+  "entries.thisList": "이 리스트에서만",
+  "entries.thisListHint": "비용, 워로드, 강화, 선택한 장비… 이 행은 이 리스트에서만 카드 위쪽에 표시됩니다.",
+  "entries.sharedCard": "아래: 유닛 카드. 컬렉션과 모든 리스트에서 공통입니다.",
+  "entries.addAgainHint": "이 유닛을 한 번 더 사용(예: 두 번째 분대)",
 };

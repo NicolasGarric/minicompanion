@@ -1,0 +1,92 @@
+/**
+ * List entries (owner decisions 2026-12-01): a unit of the collection has ONE card (stats, weapons,
+ * abilities), shared by every list; a list holds entries, each pointing to a unit and carrying its own
+ * list rows (cost, warlord, enhancement, chosen wargear). The same unit can be used twice in a list
+ * (two squads), each entry with its rows. Pure helpers, unit-tested with plain Node.
+ *
+ * Storage keeps older lists valid: the scroll order (`groups`) holds entry keys. The first use of a
+ * unit has the unit id as key (so lists made before keep working); a second use gets a new uuid with
+ * `u` = the unit id. `entries` keeps the rows of each key (missing = no list rows).
+ */
+import { cleanInfo, sectionRow, splitSections, MAX_CARDS, MAX_LINES, type Groups, type InfoLine } from './cards.ts';
+
+export interface Entry {
+  /** The unit when the key is not the unit id itself (second use of a unit in the list) */
+  u?: string;
+  rows: InfoLine[];
+}
+export type Entries = Record<string, Entry>;
+
+/** Unit of an entry key. */
+export const unitOf = (key: string, entries?: Entries) => entries?.[key]?.u ?? key;
+
+export const newKey = () =>
+  typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
+
+const norm = (s: string) => s.trim().toLowerCase();
+const same = (a: InfoLine, b: InfoLine) => a.t === b.t && norm(a.l) === norm(b.l);
+
+/**
+ * The card a list shows for an entry: the list rows come first and replace the card rows of the same
+ * name (e.g. the list's "Points" over the card's), a list section replaces the card section of the
+ * same title (e.g. "Wargear"), other card sections stay in their order.
+ */
+export function mergeEntryRows(card: InfoLine[], rows: InfoLine[]): InfoLine[] {
+  if (!rows.length) return card;
+  const c = splitSections(card);
+  const r = splitSections(rows);
+  const titles = new Set(r.sections.map((s) => norm(s.title)));
+  return [
+    ...r.lead,
+    ...c.lead.filter((x) => !r.lead.some((y) => same(x, y))),
+    ...c.sections.filter((s) => !titles.has(norm(s.title))).flatMap((s) => [sectionRow(s.title), ...s.rows]),
+    ...r.sections.flatMap((s) => [sectionRow(s.title), ...s.rows]),
+  ];
+}
+
+/**
+ * Adds a unit to a list: its first use keeps the unit id as key, a second use gets a new key. A unit
+ * linked to another one (hero with its squad) joins the group of that unit's first entry.
+ * Returns the new groups, entries and the key added (null when the list is full).
+ */
+export function addEntry(g: Groups, entries: Entries, unitId: string, linkedTo?: string | null, rows: InfoLine[] = [], key?: string): { groups: Groups; entries: Entries; key: string | null } {
+  if (g.flat().length >= MAX_CARDS) return { groups: g, entries, key: null };
+  const used = g.some((grp) => grp.some((k) => unitOf(k, entries) === unitId));
+  const k = key ?? (used ? newKey() : unitId);
+  const nextEntries: Entries = { ...entries };
+  if (k !== unitId || rows.length) nextEntries[k] = { ...(k !== unitId ? { u: unitId } : null), rows: cleanInfo(rows) };
+  const gi = linkedTo ? g.findIndex((grp) => grp.some((x) => unitOf(x, entries) === linkedTo)) : -1;
+  if (gi < 0) return { groups: [...g, [k]], entries: nextEntries, key: k };
+  const out = g.slice();
+  out[gi] = [...out[gi], k];
+  return { groups: out, entries: nextEntries, key: k };
+}
+
+/** Takes an entry out of the list (its rows go too). */
+export function removeEntry(g: Groups, entries: Entries, key: string): { groups: Groups; entries: Entries } {
+  const { [key]: _, ...rest } = entries;
+  return { groups: g.map((grp) => grp.filter((x) => x !== key)).filter((grp) => grp.length), entries: rest };
+}
+
+/** Removes every entry of these units (units deleted from the collection). */
+export function dropUnits(g: Groups, entries: Entries, units: Set<string>): { groups: Groups; entries: Entries } {
+  const gone = new Set(g.flat().filter((k) => units.has(unitOf(k, entries))));
+  const rest: Entries = {};
+  for (const [k, e] of Object.entries(entries)) if (!gone.has(k) && !units.has(e.u ?? k)) rest[k] = e;
+  return { groups: g.map((grp) => grp.filter((k) => !gone.has(k))).filter((grp) => grp.length), entries: rest };
+}
+
+/** Keeps entries of keys still in the list, with rows the database accepts. */
+export function cleanEntries(g: Groups, entries: Entries | undefined): Entries {
+  const keys = new Set(g.flat());
+  const out: Entries = {};
+  for (const [k, e] of Object.entries(entries ?? {})) {
+    if (!keys.has(k) || !e || typeof e !== 'object') continue;
+    const rows = cleanInfo(Array.isArray(e.rows) ? e.rows : []).slice(0, MAX_LINES);
+    const u = typeof e.u === 'string' && e.u !== k ? e.u : undefined;
+    if (u || rows.length) out[k] = { ...(u ? { u } : null), rows };
+  }
+  return out;
+}

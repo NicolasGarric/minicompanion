@@ -6,6 +6,7 @@
  */
 import { cleanInfo, type Groups, type InfoLine } from './cards.ts';
 import { cleanRules, type ArmyRules } from './rules.ts';
+import { mergeEntryRows, unitOf, type Entries } from './entries.ts';
 
 const ROLES = ['leader', 'troop', 'elite', 'support', 'other'] as const;
 type Role = (typeof ROLES)[number];
@@ -18,12 +19,18 @@ export interface SnapArmy {
   rules?: ArmyRules;
 }
 export interface SnapUnit {
+  /** Entry key in the list */
   k: string;
   army: string;
   name: string;
   role: Role;
   count: number;
+  /** The unit's card (shared by its lists) */
   info: InfoLine[];
+  /** This list's rows for the entry: cost, warlord, enhancement, wargear (snapshots from 2026-12-01 on) */
+  rows?: InfoLine[];
+  /** Same value for two entries of one unit of the publisher's collection */
+  src?: string;
   link?: string;
 }
 export interface ListSnapshot {
@@ -43,25 +50,35 @@ interface SrcArmy { id: string; name: string; colour: string; costLabel?: string
  * plays are kept.
  */
 export function buildSnapshot<U extends SrcUnit>(
-  deck: { groups: Groups; detachments?: string[] },
+  deck: { groups: Groups; detachments?: string[]; entries?: Entries },
   armies: (Omit<SrcArmy, 'units'> & { units: U[] })[],
   infoOf: (u: U) => InfoLine[],
   rules = true,
 ): ListSnapshot {
-  const ids = new Set(deck.groups.flat());
+  const keys = deck.groups.flat();
+  const ids = new Set(keys.map((k) => unitOf(k, deck.entries)));
   const picked = deck.detachments ?? [];
   const used = armies.filter((a) => a.units.some((u) => ids.has(u.id)));
-  const units: SnapUnit[] = used.flatMap((a) =>
-    a.units.filter((u) => ids.has(u.id)).map((u) => ({
-      k: u.id,
+  const byId = new Map(used.flatMap((a) => a.units.map((u) => [u.id, { a, u }] as const)));
+  // A leader links to the first entry of the unit it leads
+  const firstKey = new Map<string, string>();
+  for (const k of keys) if (!firstKey.has(unitOf(k, deck.entries))) firstKey.set(unitOf(k, deck.entries), k);
+  const units: SnapUnit[] = keys.filter((k) => byId.has(unitOf(k, deck.entries))).map((k) => {
+    const { a, u } = byId.get(unitOf(k, deck.entries))!;
+    const rows = deck.entries?.[k]?.rows ?? [];
+    const link = u.linkedTo ? firstKey.get(u.linkedTo) : undefined;
+    return {
+      k,
       army: a.id,
       name: u.name,
       role: (ROLES as readonly string[]).includes(u.role) ? (u.role as Role) : 'other',
       count: u.count,
       info: cleanInfo(infoOf(u)),
-      ...(u.linkedTo && ids.has(u.linkedTo) ? { link: u.linkedTo } : null),
-    })),
-  );
+      ...(rows.length ? { rows: cleanInfo(rows) } : null),
+      src: u.id,
+      ...(link ? { link } : null),
+    };
+  });
   return {
     v: 1,
     armies: used.map((a) => {
@@ -99,6 +116,8 @@ export function readSnapshot(x: unknown): ListSnapshot {
       role: (ROLES as readonly string[]).includes(u.role) ? u.role : 'other',
       count: Number.isFinite(u.count) ? Math.max(1, Math.min(999, Math.round(u.count))) : 1,
       info: cleanInfo(Array.isArray(u.info) ? u.info : []),
+      ...(Array.isArray(u.rows) && u.rows.length ? { rows: cleanInfo(u.rows) } : null),
+      ...(typeof u.src === 'string' ? { src: u.src.slice(0, 40) } : null),
       ...(typeof u.link === 'string' ? { link: u.link } : null),
     }));
   const unitKeys = new Set(units.map((u) => u.k));
@@ -124,8 +143,11 @@ export function snapshotTotal(s: ListSnapshot, costLabels: string[]): number {
   let total = 0;
   for (const u of s.units) {
     const want = labelsOf(u.army);
-    const row = u.info.find((x) => x.t === 'n' && want.has(x.l.trim().toLowerCase()));
+    const row = snapCard(u).find((x) => x.t === 'n' && want.has(x.l.trim().toLowerCase()));
     total += row ? Number(row.v) || 0 : 0;
   }
   return total;
 }
+
+/** The card a snapshot entry shows: the unit's card with the list rows on top. */
+export const snapCard = (u: SnapUnit) => mergeEntryRows(u.info, u.rows ?? []);

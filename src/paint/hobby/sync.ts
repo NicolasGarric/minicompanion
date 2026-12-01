@@ -4,6 +4,7 @@ import { cleanGroups, cleanInfo, legacyInfo, type Groups, type InfoLine } from '
 import { hid, NO_SYNC, photoBlob, useHobby, type Army, type LocalDeck, type Unit, type UnitPhoto } from './store';
 import type { Role } from './deckCodec';
 import { cleanRules, type ArmyRules } from './rules';
+import { cleanEntries, unitOf, type Entries } from './entries';
 import { cleanRefs, type RefLink } from '../../core/lib/refLinks';
 
 /**
@@ -19,7 +20,7 @@ interface UnitRow {
   note: string | null; info: InfoLine[]; photos: { p: string; at: number }[]; card_photo: string | null; linked_to: string | null;
   position: number; done_at: string | null; created_at: string;
 }
-interface DeckRow { id: string; name: string; groups: Groups; refs?: RefLink[]; point_limit?: number | null; detachments?: string[] | null; created_at: string }
+interface DeckRow { id: string; name: string; groups: Groups; refs?: RefLink[]; point_limit?: number | null; detachments?: string[] | null; entries?: Entries | null; created_at: string }
 
 const db = () => {
   if (!supabase) throw new Error('backend');
@@ -38,6 +39,7 @@ const must = <T>(r: { data: T | null; error: unknown }): T => {
 let deckRefs = true;
 let costs = true;
 let rulesCol = true;
+let entriesCol = true;
 const missing = (e: unknown, col: string) => {
   const m = String((e as { message?: string })?.message ?? '');
   return ((e as { code?: string })?.code === '42703' || (e as { code?: string })?.code === 'PGRST204') && m.includes(col);
@@ -47,13 +49,14 @@ const dropColumn = (e: unknown) => {
   if (deckRefs && missing(e, 'refs')) return !(deckRefs = false);
   if (costs && (missing(e, 'point_limit') || missing(e, 'cost_label'))) return !(costs = false);
   if (rulesCol && (missing(e, 'rules') || missing(e, 'detachments'))) return !(rulesCol = false);
+  if (entriesCol && missing(e, 'entries')) return !(entriesCol = false);
   return false;
 };
-async function writeDeck(row: { name: string; groups: string[][]; refs: RefLink[]; point_limit: number | null; detachments: string[] }, remoteId?: string): Promise<string> {
+async function writeDeck(row: { name: string; groups: string[][]; refs: RefLink[]; point_limit: number | null; detachments: string[]; entries: Entries }, remoteId?: string): Promise<string> {
   const send = async (r: Partial<typeof row>) => remoteId
     ? (await db().from('decks').update(r).eq('id', remoteId)).error
     : await db().from('decks').insert(r).select('id').single().then((x) => (x.error ? x.error : ((remoteId = (x.data as { id: string }).id), null)));
-  const payload = () => ({ name: row.name, groups: row.groups, ...(deckRefs ? { refs: row.refs } : null), ...(costs ? { point_limit: row.point_limit } : null), ...(rulesCol ? { detachments: row.detachments } : null) });
+  const payload = () => ({ name: row.name, groups: row.groups, ...(deckRefs ? { refs: row.refs } : null), ...(costs ? { point_limit: row.point_limit } : null), ...(rulesCol ? { detachments: row.detachments } : null), ...(entriesCol ? { entries: row.entries } : null) });
   let err = await send(payload());
   while (err && dropColumn(err)) err = await send(payload());
   if (err) throw err;
@@ -61,7 +64,7 @@ async function writeDeck(row: { name: string; groups: string[][]; refs: RefLink[
 }
 async function readDecks(): Promise<DeckRow[]> {
   for (;;) {
-    const cols = ['id', 'name', 'groups', 'created_at', ...(deckRefs ? ['refs'] : []), ...(costs ? ['point_limit'] : []), ...(rulesCol ? ['detachments'] : [])].join(', ');
+    const cols = ['id', 'name', 'groups', 'created_at', ...(deckRefs ? ['refs'] : []), ...(costs ? ['point_limit'] : []), ...(rulesCol ? ['detachments'] : []), ...(entriesCol ? ['entries'] : [])].join(', ');
     const r = await db().from('decks').select(cols).order('created_at');
     if (!r.error) return r.data as unknown as DeckRow[];
     if (!dropColumn(r.error)) throw r.error;
@@ -180,8 +183,18 @@ export async function pushPile(uid: string, labels: Labels) {
   const remoteIds = new Map<string, string>();
   for (const d of decks) {
     if (!keys.has(`d:${d.id}`) && d.remoteId) continue;
-    const groups = d.groups.map((g) => g.map((id) => ids.unit.get(id)).filter(Boolean) as string[]).filter((g) => g.length);
-    const row = { name: d.name.trim().slice(0, 60) || '—', groups, refs: cleanRefs(d.refs), point_limit: d.limit && d.limit >= 1 ? Math.min(100000, Math.round(d.limit)) : null, detachments: (d.detachments ?? []).slice(0, 10) };
+    // Entry keys: the first use of a unit is its id (mapped to the account's), a second use keeps its uuid
+    const remoteKey = (k: string) => {
+      const u = ids.unit.get(unitOf(k, d.entries));
+      return u ? (d.entries?.[k]?.u ? k : u) : undefined;
+    };
+    const groups = d.groups.map((g) => g.map(remoteKey).filter(Boolean) as string[]).filter((g) => g.length);
+    const entries: Entries = {};
+    for (const [k, e] of Object.entries(cleanEntries(d.groups, d.entries))) {
+      const rk = remoteKey(k);
+      if (rk) entries[rk] = { ...(e.u ? { u: ids.unit.get(e.u)! } : null), rows: e.rows };
+    }
+    const row = { name: d.name.trim().slice(0, 60) || '—', groups, refs: cleanRefs(d.refs), point_limit: d.limit && d.limit >= 1 ? Math.min(100000, Math.round(d.limit)) : null, detachments: (d.detachments ?? []).slice(0, 10), entries };
     if (d.remoteId) await writeDeck(row, d.remoteId);
     else remoteIds.set(d.id, await writeDeck(row));
   }
@@ -200,6 +213,16 @@ export async function pushPile(uid: string, labels: Labels) {
       },
     },
   );
+}
+
+/** Groups and entries of a list read from the account, with this device's unit ids. */
+function deckEntries(d: DeckRow, remote: Entries | null, old: LocalDeck | undefined, localOf: Map<string, string>, known: Set<string>): Pick<LocalDeck, 'groups' | 'entries'> {
+  if (!remote) return { groups: cleanGroups(d.groups.map((g) => g.map((x) => localOf.get(x) ?? x)), known), entries: old?.entries };
+  const entries: Entries = {};
+  for (const [k, e] of Object.entries(remote)) entries[localOf.get(k) ?? k] = { ...(e?.u ? { u: localOf.get(e.u) ?? e.u } : null), rows: Array.isArray(e?.rows) ? e.rows : [] };
+  const keys = new Set([...known, ...Object.keys(entries).filter((k) => known.has(unitOf(k, entries)))]);
+  const groups = cleanGroups(d.groups.map((g) => g.map((x) => localOf.get(x) ?? x)), keys);
+  return { groups, entries: cleanEntries(groups, entries) };
 }
 
 /** Replaces the pile of this device with the account's, keeping the photos already on the device. */
@@ -256,7 +279,7 @@ export async function pullPile(uid: string) {
       limit: costs ? d.point_limit ?? undefined : old?.limit,
       detachments: rulesCol ? d.detachments ?? undefined : old?.detachments,
       createdAt: old?.createdAt ?? Date.parse(d.created_at),
-      groups: cleanGroups(d.groups.map((g) => g.map((x) => localOf.get(x) ?? x)), known),
+      ...deckEntries(d, entriesCol ? d.entries ?? {} : null, old, localOf, known),
     };
   });
   st.replaceAll({ armies: next, decks: nextDecks }, { ...NO_SYNC, owner: uid });
@@ -285,6 +308,8 @@ export interface OnlineDeck {
   owner: string | null;
   groups: Groups;
   refs?: RefLink[];
+  /** List rows and second uses of a unit (migration 34) */
+  entries?: Entries;
   cards: { id: string; name: string; role: Role; info: InfoLine[]; linked_to: string | null; photo: string | null; army: string; colour: string }[];
 }
 

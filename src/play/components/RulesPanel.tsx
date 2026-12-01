@@ -3,6 +3,7 @@ import { useT } from '../../core/i18n';
 import { Icon, IconButton, Modal } from '../../core/ui/ui';
 import { CardSection, Hl } from '../../paint/components/UnitCard';
 import { hid, useHobby, type Army, type LocalDeck } from '../../paint/hobby/store';
+import { unitOf } from '../../paint/hobby/entries';
 import { cleanPicks, hasRules, listRules, matchRule, RULES_MAX, EMPTY_RULES, type ArmyRules, type RuleGroup, type RuleItem } from '../../paint/hobby/rules';
 
 /**
@@ -189,7 +190,7 @@ export function DeckRules({ deck, armies }: { deck: LocalDeck; armies: Army[] })
   const t = useT();
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState<Army | null>(null);
-  const ids = new Set(deck.groups.flat());
+  const ids = new Set(deck.groups.flat().map((k) => unitOf(k, deck.entries)));
   const used = armies.filter((a) => a.units.some((u) => ids.has(u.id)));
   const picks = cleanPicks(deck.detachments, used);
   const toggle = (id: string) => useHobby.getState().updateDeck(deck.id, { detachments: picks.includes(id) ? picks.filter((x) => x !== id) : [...picks, id] });

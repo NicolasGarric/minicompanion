@@ -6,7 +6,7 @@ import { Icon } from '../../core/ui/ui';
 import { ShareButton } from '../../core/ui/ShareButton';
 import { SwipeDeck, type CardView } from '../../paint/components/UnitCard';
 import { listRules } from '../../paint/hobby/rules';
-import type { ListSnapshot } from '../../paint/hobby/listSnapshot';
+import { snapCard, type ListSnapshot } from '../../paint/hobby/listSnapshot';
 import { RulesBook } from '../components/RulesPanel';
 import { addListComment, copyToPile, deleteList, deleteListComment, listPage, reportListContent, setListPublic, type ListPage } from '../lib/communityLists';
 import { ListDates, VoteBox, fmtDay } from './CommunityLists';
@@ -18,7 +18,7 @@ function snapshotCards(s: ListSnapshot): CardView[] {
     const u = byKey.get(k)!;
     const grp = s.groups.find((g) => g.includes(k)) ?? [];
     return {
-      id: k, name: u.name, role: u.role, colour: s.armies.find((a) => a.k === u.army)?.colour ?? '#1d2a5b', rows: u.info,
+      id: k, name: u.name, role: u.role, colour: s.armies.find((a) => a.k === u.army)?.colour ?? '#1d2a5b', rows: snapCard(u),
       links: grp.filter((x) => x !== k && byKey.has(x)).map((x) => [x, byKey.get(x)!.name] as [string, string]),
     };
   });

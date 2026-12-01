@@ -2959,4 +2959,8 @@ export const ja: Record<MessageKey, string> = {
   "clist.update": "更新を公開",
   "clist.publishedOk": "完了：コミュニティのページを更新しました。",
   "clist.ofPlayer": "共有したリスト",
+  "entries.thisList": "このリストのみ",
+  "entries.thisListHint": "コスト、ウォーロード、強化、選んだ装備など。これらの行はこのリストでのみカードの上部に表示されます。",
+  "entries.sharedCard": "下：ユニットのカード。コレクションとすべてのリストで共通です。",
+  "entries.addAgainHint": "このユニットをもう一度使う（例：2つ目の分隊）",
 };

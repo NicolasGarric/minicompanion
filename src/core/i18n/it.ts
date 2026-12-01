@@ -2940,4 +2940,8 @@ export const it: Record<MessageKey, string> = {
   "clist.update": "Pubblica l’aggiornamento",
   "clist.publishedOk": "Fatto: la pagina della community è aggiornata.",
   "clist.ofPlayer": "Liste condivise",
+  "entries.thisList": "Solo in questa lista",
+  "entries.thisListHint": "Costo, signore della guerra, potenziamento, equipaggiamento scelto… Queste righe appaiono in cima alla carta solo in questa lista.",
+  "entries.sharedCard": "Sotto: la carta dell’unità, comune alla tua collezione e a tutte le tue liste.",
+  "entries.addAgainHint": "Usa questa unità ancora una volta (es. una seconda squadra)",
 };

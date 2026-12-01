@@ -6,6 +6,7 @@ import { supabase } from '../../core/auth/supabase';
 import { thumbOf } from '../../core/lib/photoPaths';
 import { cleanInfo, isSection, legacyInfo, searchCards, sectionRow, splitSections, toggleType, withSections, MAX_LINES, LABEL_MAX, TEXT_MAX, type Groups, type InfoLine } from '../hobby/cards';
 import { ROLE_INK } from '../hobby/deck';
+import { mergeEntryRows, unitOf, type Entries } from '../hobby/entries';
 import { cardPhotoOf, photoBlob, type Army, type Role, type Unit, type UnitPhoto } from '../hobby/store';
 import { addRefRow, isRefRow, refsOfRows, type RefLink } from '../../core/lib/refLinks';
 import { RefChips, RefLinksEditor } from '../../core/ui/RefLinks';
@@ -60,28 +61,31 @@ export function useInfoOf() {
   return (u: Unit): InfoLine[] => u.info ?? legacyInfo(u, { points: t('cards.row.points'), stars: t('cards.row.stars'), note: t('cards.row.note') });
 }
 
-/** Cards of local units, in the given order, with the names of linked cards. */
-export function useLocalCards(armies: Army[], groups: Groups) {
+/**
+ * Cards of a list, in its order: each entry shows its unit's card (shared by every list) with the
+ * list's own rows on top (cost, warlord, enhancement, wargear), and the names of linked cards.
+ */
+export function useLocalCards(armies: Army[], groups: Groups, entries?: Entries) {
   const infoOf = useInfoOf();
   const byId = useMemo(() => {
     const m = new Map<string, { army: Army; unit: Unit }>();
     for (const a of armies) for (const u of a.units) m.set(u.id, { army: a, unit: u });
     return m;
   }, [armies]);
-  const ids = groups.flat().filter((id) => byId.has(id));
-  const urls = usePhotoUrls(ids.map((id) => cardPhotoOf(byId.get(id)!.unit)));
-  return ids.map((id): CardView => {
-    const { army, unit } = byId.get(id)!;
-    const grp = groups.find((g) => g.includes(id)) ?? [];
+  const keys = groups.flat().filter((k) => byId.has(unitOf(k, entries)));
+  const urls = usePhotoUrls(keys.map((k) => cardPhotoOf(byId.get(unitOf(k, entries))!.unit)));
+  return keys.map((key): CardView => {
+    const { army, unit } = byId.get(unitOf(key, entries))!;
+    const grp = groups.find((g) => g.includes(key)) ?? [];
     const ph = cardPhotoOf(unit);
     return {
-      id,
+      id: key,
       name: unit.name,
       role: unit.role,
       colour: army.colour,
       photo: ph ? urls.get(ph.id) : undefined,
-      rows: infoOf(unit),
-      links: grp.filter((x) => x !== id && byId.has(x)).map((x) => [x, byId.get(x)!.unit.name]),
+      rows: mergeEntryRows(infoOf(unit), entries?.[key]?.rows ?? []),
+      links: grp.filter((x) => x !== key && byId.has(unitOf(x, entries))).map((x) => [x, byId.get(unitOf(x, entries))!.unit.name]),
     };
   });
 }
@@ -259,10 +263,11 @@ export function useIsCost() {
  * and a row belongs to the section above it (the arrows move it across sections). Phones get one
  * stacked row: type, label and tools on top, the value full width below.
  */
-export function InfoEditor({ lines: raw, onChange, suggestions = [] }: { lines: InfoLine[]; onChange: (l: InfoLine[]) => void; suggestions?: string[] }) {
+export function InfoEditor({ lines: raw, onChange, suggestions = [], plain = false }: { lines: InfoLine[]; onChange: (l: InfoLine[]) => void; suggestions?: string[]; plain?: boolean }) {
   const t = useT();
   const isCost = useIsCost();
-  const lines = withSections(raw, { stats: t('cards.sec.profile'), texts: t('cards.sec.rules') }, (x) => isCost(x) || isRefRow(x));
+  // List rows (plain) stay as they are; a card's rows all sit in renamable sections
+  const lines = plain ? raw : withSections(raw, { stats: t('cards.sec.profile'), texts: t('cards.sec.rules') }, (x) => isCost(x) || isRefRow(x));
   const set = (i: number, x: InfoLine) => onChange(lines.map((y, j) => (j === i ? x : y)));
   const listId = useMemo(() => `labels-${Math.random().toString(36).slice(2, 8)}`, []);
   const secListId = `${listId}-s`;
@@ -311,7 +316,7 @@ export function InfoEditor({ lines: raw, onChange, suggestions = [] }: { lines: 
         <button type="button" className="btn small ghost" disabled={lines.length >= MAX_LINES} onClick={() => add('t')}><Icon name="plus" size={14} /> {t('cards.addText')}</button>
         <button type="button" className="btn small ghost" disabled={lines.length >= MAX_LINES} onClick={() => onChange([...lines, sectionRow('')])}><Icon name="layers" size={14} /> {t('cards.addSection')}</button>
       </div>
-      <p className="hint small">{t('cards.sectionHint')}</p>
+      {!plain && <p className="hint small">{t('cards.sectionHint')}</p>}
     </div>
   );
 }

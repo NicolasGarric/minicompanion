@@ -7,6 +7,7 @@ import { AddUnitForm, useCostLabel, useCostLabels } from '../../paint/components
 import { ListImport } from '../components/ListImport';
 import { ROLE_INK } from '../../paint/hobby/deck';
 import { PileSyncBanner } from '../../paint/components/PileSync';
+import { mergeEntryRows, unitOf } from '../../paint/hobby/entries';
 import { ArmyRulesModal } from '../components/RulesPanel';
 import { ArmyFileImport } from '../components/ArmyFileImport';
 
@@ -134,7 +135,11 @@ function ListRow({ deck, armies }: { deck: LocalDeck; armies: Army[] }) {
   const labelsOf = useCostLabels();
   const labelOf = useCostLabel();
   const where = new Map(armies.flatMap((a) => a.units.map((u) => [u.id, { u, a }] as const)));
-  const cards = deck.groups.flat().map((id) => where.get(id)).filter((x) => !!x);
+  // Each entry costs what its list rows say, or its card's cost
+  const cards = deck.groups.flat().map((key) => {
+    const x = where.get(unitOf(key, deck.entries));
+    return x ? { ...x, u: { ...x.u, info: mergeEntryRows(x.u.info ?? [], deck.entries?.[key]?.rows ?? []) } } : undefined;
+  }).filter((x) => !!x);
   const total = cards.reduce((s, x) => s + (unitCost(x!.u, labelsOf(x!.a)) ?? 0), 0);
   const label = cards[0] ? labelOf(cards[0].a) : t('cards.row.points');
   const over = deck.limit != null && total > deck.limit;

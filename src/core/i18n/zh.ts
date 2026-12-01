@@ -2940,4 +2940,8 @@ export const zh: Record<MessageKey, string> = {
   "clist.update": "发布更新",
   "clist.publishedOk": "完成：社区页面已更新。",
   "clist.ofPlayer": "分享的列表",
+  "entries.thisList": "仅限此列表",
+  "entries.thisListHint": "费用、战帅、强化、所选装备……这些行只在此列表中显示在卡片顶部。",
+  "entries.sharedCard": "下方：单位卡片，在你的收藏和所有列表中共用。",
+  "entries.addAgainHint": "再使用一次此单位（例如第二支小队）",
 };

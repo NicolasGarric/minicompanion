@@ -4,10 +4,11 @@ import { k, useT } from '../../core/i18n';
 import { navigate } from '../../core/router';
 import { useSession } from '../../core/auth/session';
 import { Icon, IconButton, Modal } from '../../core/ui/ui';
-import { addCard, linkToAbove, memberUp, moveGroup, removeCard, sumOf, unlink, MAX_CARDS, type Groups } from '../hobby/cards';
+import { linkToAbove, memberUp, moveGroup, sumOf, unlink, MAX_CARDS, type Groups, type InfoLine } from '../hobby/cards';
+import { addEntry, cleanEntries, dropUnits, mergeEntryRows, removeEntry, unitOf } from '../hobby/entries';
 import { useHobby, type Army, type LocalDeck } from '../hobby/store';
 import { deckShareCode, deckUrl, shareDeck, viewDeck, type OnlineDeck } from '../hobby/sync';
-import { SwipeDeck, pileUrl, useInfoOf, useLocalCards, usePhotoUrls, type CardView } from '../components/UnitCard';
+import { InfoEditor, SwipeDeck, pileUrl, useInfoOf, useLocalCards, usePhotoUrls, type CardView } from '../components/UnitCard';
 import { UnitCardEditor } from '../components/UnitCardEditor';
 import { DeckRules } from '../../play/components/RulesPanel';
 import { PublishList } from '../../play/components/PublishList';
@@ -84,7 +85,7 @@ export function DeckPage({ id }: { id: string }) {
   const [tab, setTab] = useState<'play' | 'build' | 'rules'>(() => (location.search.includes('tab=build') ? 'build' : location.search.includes('tab=rules') ? 'rules' : 'play'));
   const [confirm, setConfirm] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
-  const cards = useLocalCards(armies, deck?.groups ?? []);
+  const cards = useLocalCards(armies, deck?.groups ?? [], deck?.entries);
   const pts = usePointsLabels();
 
   if (!deck) return <div className="narrow"><p className="hint">{t('cards.deckNotFound')}</p><a href="/paint/decks">← {t('cards.decks')}</a></div>;
@@ -106,8 +107,9 @@ export function DeckPage({ id }: { id: string }) {
         <SwipeDeck cards={cards} groups={deck.groups} title={deck.name} total={total ? `${total} ${t('pile.pts')}` : undefined} />
       ) : (
         <div className="deck-build">
-          <DeckOrder deck={deck} cards={cards} onChange={(groups) => updateDeck(deck.id, { groups })} onEdit={setEditing} />
-          <DeckPicker armies={armies} groups={deck.groups} onChange={(groups) => updateDeck(deck.id, { groups })} />
+          <DeckOrder deck={deck} cards={cards} onChange={(groups) => updateDeck(deck.id, { groups })} onEdit={setEditing}
+            onRemove={(key) => updateDeck(deck.id, removeEntry(deck.groups, deck.entries ?? {}, key))} />
+          <DeckPicker armies={armies} deck={deck} onChange={(groups, entries) => updateDeck(deck.id, { groups, entries })} />
         </div>
       )}
       <section className="card deck-refs">
@@ -121,7 +123,7 @@ export function DeckPage({ id }: { id: string }) {
         <p className="hint">{t('clist.shareHint')} <a href="/play/lists">{t('clist.title')}</a></p>
         <PublishList deck={deck} armies={armies} />
       </section>
-      {editing && <EditCardModal armies={armies} unitId={editing} onClose={() => setEditing(null)} />}
+      {editing && <EditCardModal armies={armies} deck={deck} entryKey={editing} onClose={() => setEditing(null)} />}
       <div className="field-row wrap danger-zone">
         {confirm ? (
           <>
@@ -138,7 +140,7 @@ export function DeckPage({ id }: { id: string }) {
 }
 
 /** Scroll order: move a card or a linked group, link to the card above, unlink, take out. */
-function DeckOrder({ deck, cards, onChange, onEdit }: { deck: LocalDeck; cards: CardView[]; onChange: (g: Groups) => void; onEdit: (id: string) => void }) {
+function DeckOrder({ deck, cards, onChange, onEdit, onRemove }: { deck: LocalDeck; cards: CardView[]; onChange: (g: Groups) => void; onEdit: (id: string) => void; onRemove: (key: string) => void }) {
   const t = useT();
   const byId = new Map(cards.map((c) => [c.id, c]));
   const g = deck.groups;
@@ -172,7 +174,7 @@ function DeckOrder({ deck, cards, onChange, onEdit }: { deck: LocalDeck; cards: 
                           <button className="btn small ghost unl" onClick={() => onChange(unlink(g, gi, mi))}>{t('cards.unlink')}</button>
                         </>
                       )}
-                      <IconButton icon="x" label={t('cards.remove')} size={14} onClick={() => onChange(removeCard(g, id))} />
+                      <IconButton icon="x" label={t('cards.remove')} size={14} onClick={() => onRemove(id)} />
                     </span>
                   </div>
                 );
@@ -190,24 +192,46 @@ function DeckOrder({ deck, cards, onChange, onEdit }: { deck: LocalDeck; cards: 
   );
 }
 
-/** The card editor of a unit of the deck, with its technical basics (name, role, miniatures, cost). */
-function EditCardModal({ armies, unitId, onClose }: { armies: Army[]; unitId: string; onClose: () => void }) {
+/**
+ * Editing a card of the list (owner decisions 2026-12-01): first the rows of this list only (cost,
+ * warlord, enhancement, chosen wargear), then the unit's card, shared by every list and the collection.
+ */
+function EditCardModal({ armies, deck, entryKey, onClose }: { armies: Army[]; deck: LocalDeck; entryKey: string; onClose: () => void }) {
+  const t = useT();
+  const unitId = unitOf(entryKey, deck.entries);
   const army = armies.find((a) => a.units.some((u) => u.id === unitId));
   const unit = army?.units.find((u) => u.id === unitId);
   const urls = usePhotoUrls(unit?.photos ?? []);
   if (!army || !unit) return null;
+  const entry = deck.entries?.[entryKey];
+  const setRows = (rows: InfoLine[]) => {
+    const entries = { ...(deck.entries ?? {}), [entryKey]: { ...(entry?.u ? { u: entry.u } : null), rows } };
+    useHobby.getState().updateDeck(deck.id, { entries: cleanEntries(deck.groups, entries) });
+  };
   return (
     <Modal title={unit.name} onClose={onClose} wide>
+      <section className="card-section list-rows">
+        <h3>{t('entries.thisList')}</h3>
+        <p className="hint">{t('entries.thisListHint')}</p>
+        <InfoEditor lines={entry?.rows ?? []} onChange={setRows} plain />
+      </section>
+      <p className="hint small entries-shared">{t('entries.sharedCard')}</p>
       <UnitCardEditor army={army} unit={unit} urls={urls} basics />
     </Modal>
   );
 }
 
-/** Every unit of every army, ticked when in the deck. */
-function DeckPicker({ armies, groups, onChange }: { armies: Army[]; groups: Groups; onChange: (g: Groups) => void }) {
+/** Every unit of the collection: tick to add it, "+1" to use it again (a second squad), with the count. */
+function DeckPicker({ armies, deck, onChange }: { armies: Army[]; deck: LocalDeck; onChange: (g: Groups, e: NonNullable<LocalDeck['entries']>) => void }) {
   const t = useT();
-  const inDeck = new Set(groups.flat());
-  const full = inDeck.size >= MAX_CARDS;
+  const entries = deck.entries ?? {};
+  const uses = new Map<string, number>();
+  for (const k of deck.groups.flat()) uses.set(unitOf(k, entries), (uses.get(unitOf(k, entries)) ?? 0) + 1);
+  const full = deck.groups.flat().length >= MAX_CARDS;
+  const add = (unitId: string, linkedTo?: string) => {
+    const r = addEntry(deck.groups, entries, unitId, linkedTo);
+    if (r.key) onChange(r.groups, r.entries);
+  };
   return (
     <section className="deck-picker">
       <h2>{t('cards.pick')}</h2>
@@ -215,13 +239,25 @@ function DeckPicker({ armies, groups, onChange }: { armies: Army[]; groups: Grou
         <fieldset key={a.id} style={{ ['--army' as string]: a.colour }}>
           <legend>{a.name}</legend>
           {a.units.length === 0 && <small className="hint">{t('pile.noUnits')}</small>}
-          {a.units.map((u) => (
-            <label key={u.id} className="check">
-              <input type="checkbox" checked={inDeck.has(u.id)} disabled={!inDeck.has(u.id) && full}
-                onChange={(e) => onChange(e.target.checked ? addCard(groups, u.id, u.linkedTo) : removeCard(groups, u.id))} />
-              <span>{u.name}{u.linkedTo ? <small className="muted"> · {t('cards.linked')}</small> : null}</span>
-            </label>
-          ))}
+          {a.units.map((u) => {
+            const n = uses.get(u.id) ?? 0;
+            return (
+              <div key={u.id} className="picker-row">
+                <label className="check">
+                  <input type="checkbox" checked={n > 0} disabled={!n && full}
+                    onChange={(e) => {
+                      if (e.target.checked) add(u.id, u.linkedTo);
+                      else {
+                        const r = dropUnits(deck.groups, entries, new Set([u.id]));
+                        onChange(r.groups, r.entries);
+                      }
+                    }} />
+                  <span>{u.name}{u.linkedTo ? <small className="muted"> · {t('cards.linked')}</small> : null}{n > 1 && <b> ×{n}</b>}</span>
+                </label>
+                {n > 0 && <button type="button" className="btn small ghost" disabled={full} onClick={() => add(u.id)} title={t('entries.addAgainHint')}>+1</button>}
+              </div>
+            );
+          })}
         </fieldset>
       ))}
     </section>
@@ -262,14 +298,16 @@ function DeckShare({ deck }: { deck: LocalDeck }) {
 }
 
 /** Cards of a deck read from the account (share link, game, campaign). */
-export function onlineCards(d: Pick<OnlineDeck, 'cards' | 'groups'>): CardView[] {
+export function onlineCards(d: Pick<OnlineDeck, 'cards' | 'groups' | 'entries'>): CardView[] {
   const byId = new Map(d.cards.map((c) => [c.id, c]));
-  return d.groups.flat().filter((id) => byId.has(id)).map((id) => {
-    const c = byId.get(id)!;
-    const grp = d.groups.find((g) => g.includes(id)) ?? [];
+  const card = (key: string) => byId.get(unitOf(key, d.entries));
+  return d.groups.flat().filter((key) => card(key)).map((key) => {
+    const c = card(key)!;
+    const grp = d.groups.find((g) => g.includes(key)) ?? [];
     return {
-      id, name: c.name, role: c.role, colour: c.colour, photo: c.photo ? pileUrl(c.photo) : undefined, rows: c.info,
-      links: grp.filter((x) => x !== id && byId.has(x)).map((x) => [x, byId.get(x)!.name]),
+      id: key, name: c.name, role: c.role, colour: c.colour, photo: c.photo ? pileUrl(c.photo) : undefined,
+      rows: mergeEntryRows(c.info, d.entries?.[key]?.rows ?? []),
+      links: grp.filter((x) => x !== key && card(x)).map((x) => [x, card(x)!.name]),
     };
   });
 }
