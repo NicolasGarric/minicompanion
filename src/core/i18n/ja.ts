@@ -2840,7 +2840,7 @@ export const ja: Record<MessageKey, string> = {
   "cards.sectionTitle": "セクション名",
   "cards.noSection": "セクションなし",
   "cards.removeSection": "セクションを削除（行は残ります）",
-  "cards.sectionHint": "セクションを追加すると、自分だけの折りたたみ帯（例：射撃武器）を作れます。各行の所属セクションを選んでください。",
+  "cards.sectionHint": "各セクションはカードの折りたたみ帯です。名前は自由に変えられます。行はその上にあるセクションに属し、矢印で別のセクションへ移動できます。",
   "cards.sec.ranged": "射撃武器",
   "cards.sec.melee": "白兵武器",
   "cards.sec.abilities": "アビリティ",

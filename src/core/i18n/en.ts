@@ -2846,7 +2846,7 @@ export const en = {
   "cards.sectionTitle": "Section title",
   "cards.noSection": "No section",
   "cards.removeSection": "Remove the section (its rows stay)",
-  "cards.sectionHint": "Add a section to make your own foldable bands (e.g. Ranged weapons), then choose the section of each row.",
+  "cards.sectionHint": "Each section is a foldable band on the card: rename it freely. A row belongs to the section above it; the arrows move it from one section to another.",
   "cards.sec.ranged": "Ranged weapons",
   "cards.sec.melee": "Melee weapons",
   "cards.sec.abilities": "Abilities",

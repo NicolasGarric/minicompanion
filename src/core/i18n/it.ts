@@ -2821,7 +2821,7 @@ export const it: Record<MessageKey, string> = {
   "cards.sectionTitle": "Titolo della sezione",
   "cards.noSection": "Senza sezione",
   "cards.removeSection": "Rimuovi la sezione (le sue righe restano)",
-  "cards.sectionHint": "Aggiungi una sezione per creare le tue fasce richiudibili (es. Armi a distanza), poi scegli la sezione di ogni riga.",
+  "cards.sectionHint": "Ogni sezione è una fascia richiudibile della carta: rinominala come vuoi. Una riga appartiene alla sezione sopra di lei; le frecce la spostano da una sezione all’altra.",
   "cards.sec.ranged": "Armi a distanza",
   "cards.sec.melee": "Armi da mischia",
   "cards.sec.abilities": "Abilità",

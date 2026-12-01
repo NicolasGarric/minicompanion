@@ -2821,7 +2821,7 @@ export const ko: Record<MessageKey, string> = {
   "cards.sectionTitle": "섹션 제목",
   "cards.noSection": "섹션 없음",
   "cards.removeSection": "섹션 삭제(행은 남음)",
-  "cards.sectionHint": "섹션을 추가해 접을 수 있는 나만의 띠(예: 사격 무기)를 만들고, 각 행의 섹션을 고르세요.",
+  "cards.sectionHint": "각 섹션은 카드의 접을 수 있는 띠이며 이름을 자유롭게 바꿀 수 있습니다. 행은 바로 위 섹션에 속하고, 화살표로 다른 섹션으로 옮길 수 있습니다.",
   "cards.sec.ranged": "사격 무기",
   "cards.sec.melee": "근접 무기",
   "cards.sec.abilities": "능력",

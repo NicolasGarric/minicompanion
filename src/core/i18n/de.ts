@@ -2821,7 +2821,7 @@ export const de: Record<MessageKey, string> = {
   "cards.sectionTitle": "Titel des Abschnitts",
   "cards.noSection": "Ohne Abschnitt",
   "cards.removeSection": "Abschnitt entfernen (seine Zeilen bleiben)",
-  "cards.sectionHint": "Füge einen Abschnitt hinzu, um eigene einklappbare Bänder zu bauen (z. B. Fernkampfwaffen), und wähle dann den Abschnitt jeder Zeile.",
+  "cards.sectionHint": "Jeder Abschnitt ist ein einklappbares Band der Karte: benenne ihn frei. Eine Zeile gehört zum Abschnitt darüber; mit den Pfeilen wechselt sie den Abschnitt.",
   "cards.sec.ranged": "Fernkampfwaffen",
   "cards.sec.melee": "Nahkampfwaffen",
   "cards.sec.abilities": "Fähigkeiten",

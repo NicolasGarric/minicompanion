@@ -2821,7 +2821,7 @@ export const fr: Record<MessageKey, string> = {
   "cards.sectionTitle": "Titre de la section",
   "cards.noSection": "Sans section",
   "cards.removeSection": "Supprimer la section (ses lignes restent)",
-  "cards.sectionHint": "Ajoute une section pour créer tes propres bandeaux repliables (ex. Armes de tir), puis choisis la section de chaque ligne.",
+  "cards.sectionHint": "Chaque section est un bandeau repliable de la carte : renomme-la librement. Une ligne appartient à la section au-dessus d’elle ; les flèches la font passer d’une section à l’autre.",
   "cards.sec.ranged": "Armes de tir",
   "cards.sec.melee": "Armes de mêlée",
   "cards.sec.abilities": "Capacités",

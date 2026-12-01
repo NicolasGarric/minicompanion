@@ -4,7 +4,7 @@ import { k, useT } from '../../core/i18n';
 import { Icon, IconButton } from '../../core/ui/ui';
 import { supabase } from '../../core/auth/supabase';
 import { thumbOf } from '../../core/lib/photoPaths';
-import { cleanInfo, isSection, legacyInfo, moveToSection, searchCards, sectionRow, splitSections, toggleType, MAX_LINES, LABEL_MAX, TEXT_MAX, type Groups, type InfoLine } from '../hobby/cards';
+import { cleanInfo, isSection, legacyInfo, searchCards, sectionRow, splitSections, toggleType, withSections, MAX_LINES, LABEL_MAX, TEXT_MAX, type Groups, type InfoLine } from '../hobby/cards';
 import { ROLE_INK } from '../hobby/deck';
 import { cardPhotoOf, photoBlob, type Army, type Role, type Unit, type UnitPhoto } from '../hobby/store';
 import { addRefRow, isRefRow, refsOfRows, type RefLink } from '../../core/lib/refLinks';
@@ -161,8 +161,7 @@ export function UnitCard({ card, q = '', band, onGo }: { card: CardView; q?: str
   const t = useT();
   const [open, setOpen] = useState(false);
   const refs = refsOfRows(card.rows);
-  const ptsLabels = new Set([t('cards.row.points'), t('pile.pts'), 'points', 'pts'].map((x) => x.trim().toLowerCase()));
-  const isPts = (x: InfoLine) => x.t === 'n' && ptsLabels.has(x.l.trim().toLowerCase());
+  const isPts = useIsCost();
   const rows = card.rows.filter((x) => !isRefRow(x));
   const cost = rows.find(isPts);
   const { lead, sections } = splitSections(rows.filter((x) => x !== cost));
@@ -246,21 +245,38 @@ export function UnitCard({ card, q = '', band, onGo }: { card: CardView; q?: str
   );
 }
 
+/** The cost row of a card (shown in the title bar): a number row called Points / pts in the player's language. */
+export function useIsCost() {
+  const t = useT();
+  const labels = new Set([t('cards.row.points'), t('pile.pts'), 'points', 'pts'].map((x) => x.trim().toLowerCase()));
+  return (x: Pick<InfoLine, 'l' | 't'>) => x.t === 'n' && labels.has(x.l.trim().toLowerCase());
+}
+
 /**
  * Rows of a card: type (123 / Aa), label, value; move up / down, remove; add a number, a text or a
- * section. Sections (owner request 2026-11-28) are titled bands the player creates; each row picks
- * the section it goes in, or moves across them with the arrows.
+ * section. Every row sits in a section the player names (owner requests 2026-11-28 and 2026-12-01):
+ * rows of older cards are shown under "Profile" and "Weapons & rules" sections that can be renamed,
+ * and a row belongs to the section above it (the arrows move it across sections). Phones get one
+ * stacked row: type, label and tools on top, the value full width below.
  */
-export function InfoEditor({ lines, onChange, suggestions = [] }: { lines: InfoLine[]; onChange: (l: InfoLine[]) => void; suggestions?: string[] }) {
+export function InfoEditor({ lines: raw, onChange, suggestions = [] }: { lines: InfoLine[]; onChange: (l: InfoLine[]) => void; suggestions?: string[] }) {
   const t = useT();
+  const isCost = useIsCost();
+  const lines = withSections(raw, { stats: t('cards.sec.profile'), texts: t('cards.sec.rules') }, (x) => isCost(x) || isRefRow(x));
   const set = (i: number, x: InfoLine) => onChange(lines.map((y, j) => (j === i ? x : y)));
   const listId = useMemo(() => `labels-${Math.random().toString(36).slice(2, 8)}`, []);
   const secListId = `${listId}-s`;
   const add = (type: 'n' | 't') => onChange([...lines, { l: type === 'n' ? '' : t('cards.rule'), t: type, v: type === 'n' ? 0 : '' }]);
   const swap = (i: number, j: number) => onChange(lines.map((y, k) => (k === i ? lines[j] : k === j ? lines[i] : y)));
-  const titles = lines.filter(isSection).map((x) => x.l);
-  const sectionOf = (i: number) => lines.slice(0, i).filter(isSection).length - 1;
-  const presets = ['cards.sec.profile', 'cards.sec.ranged', 'cards.sec.melee', 'cards.sec.abilities', 'cards.sec.wargear', 'cards.sec.keywords'] as const;
+  const inSection = (i: number) => lines.slice(0, i).some(isSection);
+  const presets = ['cards.sec.profile', 'cards.sec.rules', 'cards.sec.ranged', 'cards.sec.melee', 'cards.sec.abilities', 'cards.sec.wargear', 'cards.sec.keywords'] as const;
+  const tools = (i: number, removeLabel: string) => (
+    <span className="info-tools">
+      <IconButton icon="up" label={t('colours.layerUp')} disabled={i === 0} onClick={() => swap(i, i - 1)} />
+      <IconButton icon="down" label={t('colours.layerDown')} disabled={i === lines.length - 1} onClick={() => swap(i, i + 1)} />
+      <IconButton icon="trash" label={removeLabel} onClick={() => onChange(lines.filter((_, j) => j !== i))} />
+    </span>
+  );
   return (
     <div className="info-editor">
       <datalist id={listId}>{suggestions.map((s) => <option key={s} value={s} />)}</datalist>
@@ -270,46 +286,32 @@ export function InfoEditor({ lines, onChange, suggestions = [] }: { lines: InfoL
           <span className="info-type s" aria-hidden="true"><Icon name="layers" size={14} /></span>
           <input className="text-input" list={secListId} value={x.l} maxLength={LABEL_MAX} aria-label={t('cards.sectionTitle')} placeholder={t('cards.sectionTitle')}
             onChange={(e) => set(i, { ...x, l: e.target.value })} />
-          <span className="info-tools">
-            <IconButton icon="up" label={t('colours.layerUp')} size={14} disabled={i === 0} onClick={() => swap(i, i - 1)} />
-            <IconButton icon="down" label={t('colours.layerDown')} size={14} disabled={i === lines.length - 1} onClick={() => swap(i, i + 1)} />
-            <IconButton icon="trash" label={t('cards.removeSection')} size={14} onClick={() => onChange(lines.filter((_, j) => j !== i))} />
-          </span>
+          {tools(i, t('cards.removeSection'))}
         </div>
       ) : (
-        <div key={i} className={`info-row ${titles.length ? 'in-sections' : ''}`}>
+        <div key={i} className={`info-row ${inSection(i) ? 'in-sections' : ''}`}>
           <button type="button" className={`info-type ${x.t}`} onClick={() => set(i, toggleType(x))}
             aria-label={t(x.t === 'n' ? 'cards.typeNumber' : 'cards.typeText')} title={t('cards.toggleType')}>
             {x.t === 'n' ? '123' : 'Aa'}
           </button>
-          <input className="text-input" list={listId} value={x.l} maxLength={LABEL_MAX} aria-label={t('cards.label')} placeholder={t('cards.label')}
+          <input className="text-input info-label" list={listId} value={x.l} maxLength={LABEL_MAX} aria-label={t('cards.label')} placeholder={t('cards.label')}
             onChange={(e) => set(i, { ...x, l: e.target.value })} />
           {x.t === 'n' ? (
             <input className="num-input info-num" type="number" step="any" value={Number.isFinite(Number(x.v)) ? x.v : 0} aria-label={t('cards.value')}
               onChange={(e) => set(i, { ...x, v: e.target.value === '' ? 0 : Number(e.target.value) })} />
           ) : (
-            <textarea className="text-input info-text" rows={1} value={String(x.v)} maxLength={TEXT_MAX} aria-label={t('cards.value')} placeholder={t('cards.textPlaceholder')}
+            <textarea className="text-input info-text" rows={2} value={String(x.v)} maxLength={TEXT_MAX} aria-label={t('cards.value')} placeholder={t('cards.textPlaceholder')}
               onChange={(e) => set(i, { ...x, v: e.target.value })} />
           )}
-          <span className="info-tools">
-            {titles.length > 0 && (
-              <select className="select info-sec" value={sectionOf(i)} aria-label={t('cards.section')} onChange={(e) => onChange(moveToSection(lines, i, +e.target.value))}>
-                <option value={-1}>{t('cards.noSection')}</option>
-                {titles.map((title, s) => <option key={s} value={s}>{title || '—'}</option>)}
-              </select>
-            )}
-            <IconButton icon="up" label={t('colours.layerUp')} size={14} disabled={i === 0} onClick={() => swap(i, i - 1)} />
-            <IconButton icon="down" label={t('colours.layerDown')} size={14} disabled={i === lines.length - 1} onClick={() => swap(i, i + 1)} />
-            <IconButton icon="trash" label={t('common.delete')} size={14} onClick={() => onChange(lines.filter((_, j) => j !== i))} />
-          </span>
+          {tools(i, t('common.delete'))}
         </div>
       ))}
-      <div className="field-row wrap">
+      <div className="field-row wrap info-add">
         <button type="button" className="btn small" disabled={lines.length >= MAX_LINES} onClick={() => add('n')}><Icon name="plus" size={14} /> {t('cards.addNumber')}</button>
         <button type="button" className="btn small ghost" disabled={lines.length >= MAX_LINES} onClick={() => add('t')}><Icon name="plus" size={14} /> {t('cards.addText')}</button>
         <button type="button" className="btn small ghost" disabled={lines.length >= MAX_LINES} onClick={() => onChange([...lines, sectionRow('')])}><Icon name="layers" size={14} /> {t('cards.addSection')}</button>
       </div>
-      {titles.length === 0 && <p className="hint small">{t('cards.sectionHint')}</p>}
+      <p className="hint small">{t('cards.sectionHint')}</p>
     </div>
   );
 }

@@ -2821,7 +2821,7 @@ export const zh: Record<MessageKey, string> = {
   "cards.sectionTitle": "分区标题",
   "cards.noSection": "无分区",
   "cards.removeSection": "删除分区（其中的行保留）",
-  "cards.sectionHint": "添加分区即可创建自己的可折叠栏目（例如“射击武器”），再为每一行选择所属分区。",
+  "cards.sectionHint": "每个分区都是卡片上可折叠的栏目，可随意重命名。每一行属于其上方的分区，用箭头可把它移到另一个分区。",
   "cards.sec.ranged": "射击武器",
   "cards.sec.melee": "近战武器",
   "cards.sec.abilities": "能力",

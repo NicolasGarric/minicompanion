@@ -2821,7 +2821,7 @@ export const pt: Record<MessageKey, string> = {
   "cards.sectionTitle": "Título da seção",
   "cards.noSection": "Sem seção",
   "cards.removeSection": "Remover a seção (as linhas ficam)",
-  "cards.sectionHint": "Adicione uma seção para criar suas próprias faixas recolhíveis (ex.: Armas de tiro) e escolha a seção de cada linha.",
+  "cards.sectionHint": "Cada seção é uma faixa recolhível do card: renomeie como quiser. Uma linha pertence à seção acima dela; as setas a levam de uma seção para outra.",
   "cards.sec.ranged": "Armas de tiro",
   "cards.sec.melee": "Armas corpo a corpo",
   "cards.sec.abilities": "Habilidades",

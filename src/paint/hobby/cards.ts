@@ -37,14 +37,28 @@ export function splitSections<T extends Pick<InfoLine, 'l' | 't' | 'v'>>(rows: T
   return { lead, sections };
 }
 
-/** Moves row `i` to the end of section `s` (index among the sections), or before the first section when s < 0. */
-export function moveToSection<T extends Pick<InfoLine, 'l' | 't' | 'v'>>(rows: T[], i: number, s: number): T[] {
-  const row = rows[i];
-  const rest = rows.filter((_, j) => j !== i);
-  const heads = rest.map((x, j) => (isSection(x) ? j : -1)).filter((j) => j >= 0);
-  const at = s < 0 ? (heads[0] ?? rest.length) : (heads[s + 1] ?? rest.length);
-  return [...rest.slice(0, at), row, ...rest.slice(at)];
+/**
+ * Every row in a section the player can rename (owner request 2026-12-01): rows before the first
+ * section (shown on the card under the default bands) are put under two real sections, numbers
+ * first, then texts, titled like the default bands. Rows `keep` says (cost, reference links) stay on
+ * top. Returns the same array when there is nothing to move, so an untouched card is not rewritten.
+ */
+export function withSections<T extends Pick<InfoLine, 'l' | 't' | 'v'>>(rows: T[], titles: { stats: string; texts: string }, keep: (x: T) => boolean = () => false): T[] {
+  const first = rows.findIndex(isSection);
+  const lead = first < 0 ? rows : rows.slice(0, first);
+  const loose = lead.filter((x) => !keep(x));
+  if (!loose.length) return rows;
+  const nums = loose.filter((x) => x.t === 'n');
+  const texts = loose.filter((x) => x.t === 't');
+  const head = (title: string) => sectionRow(title) as unknown as T;
+  return [
+    ...lead.filter(keep),
+    ...(nums.length ? [head(titles.stats), ...nums] : []),
+    ...(texts.length ? [head(titles.texts), ...texts] : []),
+    ...(first < 0 ? [] : rows.slice(first)),
+  ];
 }
+
 export const MAX_CARDS = 60;
 export const LABEL_MAX = 30;
 export const TEXT_MAX = 500;
@@ -190,6 +204,9 @@ const key = (x: InfoLine) => `${x.t}:${x.l.trim().toLowerCase()}`;
  * a new text counts as changed). Used for the history under a campaign card and the tinted rows.
  */
 export function diffInfo(before: InfoLine[], after: InfoLine[]): InfoChange[] {
+  // Section titles only arrange the card: they are not changes of the unit
+  before = before.filter((x) => !isSection(x));
+  after = after.filter((x) => !isSection(x));
   const out: InfoChange[] = [];
   const left = new Map<string, InfoLine[]>();
   for (const x of before) left.set(key(x), [...(left.get(key(x)) ?? []), x]);

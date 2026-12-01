@@ -2821,7 +2821,7 @@ export const es: Record<MessageKey, string> = {
   "cards.sectionTitle": "Título de la sección",
   "cards.noSection": "Sin sección",
   "cards.removeSection": "Quitar la sección (sus líneas se quedan)",
-  "cards.sectionHint": "Añade una sección para crear tus propias bandas plegables (p. ej. Armas a distancia) y elige la sección de cada línea.",
+  "cards.sectionHint": "Cada sección es una banda plegable de la carta: cámbiale el nombre como quieras. Una línea pertenece a la sección que tiene encima; las flechas la pasan de una sección a otra.",
   "cards.sec.ranged": "Armas a distancia",
   "cards.sec.melee": "Armas cuerpo a cuerpo",
   "cards.sec.abilities": "Habilidades",
