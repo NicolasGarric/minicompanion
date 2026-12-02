@@ -106,10 +106,11 @@ kbd { background: var(--surface-2); border: 1px solid var(--border); border-radi
 /* position: relative keeps the hidden checkbox inside its scrolling panel (it used to stretch the page). */
 .toggle { position: relative; display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; font-size: 0.8125rem; }
 .toggle input { position: absolute; opacity: 0; pointer-events: none; }
-.toggle .track { width: 2.1rem; height: 1.2rem; border-radius: 1rem; background: var(--border); position: relative; flex: none; transition: background 0.15s; }
-.toggle .thumb { position: absolute; top: 0.15rem; left: 0.15rem; width: 0.9rem; height: 0.9rem; border-radius: 50%; background: #fff; transition: transform 0.15s; }
-.toggle input:checked + .track { background: var(--accent); }
-.toggle input:checked + .track .thumb { transform: translateX(0.9rem); }
+.toggle .track { width: 2.5rem; height: 1.4rem; border-radius: 999px; border: 2px solid var(--ink2); background: var(--surface); position: relative; flex: none; transition: background 0.15s; }
+.toggle .thumb { position: absolute; top: 50%; left: 0.15rem; width: 0.95rem; height: 0.95rem; border-radius: 50%; background: var(--ink2); transform: translateY(-50%); transition: transform 0.15s, background 0.15s; }
+.toggle input:checked + .track { background: var(--ink2); }
+.toggle input:checked + .track .thumb { background: var(--ink3); transform: translate(1.05rem, -50%); }
+.toggle input:focus-visible + .track { outline: 3px solid var(--ink1); outline-offset: 2px; }
 .toggle input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
 .check { display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; }
 
@@ -184,7 +185,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--border); border-radi
 .upload { display: grid; gap: 0.6rem; justify-items: start; }
 .upload.drag { outline: 2px dashed var(--accent); outline-offset: 0.5rem; border-radius: var(--radius); }
 .rights { display: flex; gap: 0.5rem; align-items: flex-start; font-size: 0.875rem; cursor: pointer; }
-.rights input { margin-top: 0.25rem; accent-color: var(--accent); width: 1.1rem; height: 1.1rem; flex: none; }
+.rights input { margin-top: 0.1rem; flex: none; }
 
 /* ---------- Home ---------- */
 .hero { padding: 1rem 0 0.5rem; }
@@ -2128,3 +2129,35 @@ p.pile-sync { display: block; }
 .icon-btn.tiny:disabled { opacity: 0.3; cursor: default; }
 .info-colsets { max-width: 100%; }
 .share-qr { display: grid; gap: 0.4rem; margin-block: 0.5rem; }
+
+/* Every checkbox of the site is a switch (owner request 2026-12-02), in the riso inks: navy outline and
+   knob, navy track with the yellow knob when on. The Toggle component (.toggle) has the same look. */
+input[type='checkbox'] {
+  appearance: none; -webkit-appearance: none; flex: none; box-sizing: border-box;
+  width: 2.5rem; height: 1.4rem; margin: 0; padding: 0; border: 2px solid var(--ink2); border-radius: 999px;
+  background: var(--surface); position: relative; cursor: pointer; vertical-align: middle; transition: background 0.15s;
+}
+input[type='checkbox']::before {
+  content: ''; position: absolute; top: 50%; left: 0.15rem; width: 0.95rem; height: 0.95rem; border-radius: 50%;
+  background: var(--ink2); transform: translateY(-50%); transition: transform 0.15s, background 0.15s;
+}
+input[type='checkbox']:checked { background: var(--ink2); }
+input[type='checkbox']:checked::before { background: var(--ink3); transform: translate(1.05rem, -50%); }
+input[type='checkbox']:focus-visible { outline: 3px solid var(--ink1); outline-offset: 2px; }
+input[type='checkbox']:disabled { opacity: 0.45; cursor: default; }
+.toggle input[type='checkbox'] { position: absolute; opacity: 0; pointer-events: none; }
+/* Foldable blocks of the card editor (2026-12-02) */
+.info-row.section { cursor: pointer; }
+.info-row.section input, .info-row.section select, .info-row.section button { cursor: auto; }
+.info-fold { border: 0; cursor: pointer !important; display: inline-flex; align-items: center; justify-content: center; gap: 0.15rem; color: var(--surface); background: var(--ink2); }
+.info-fold svg { transform: rotate(180deg); transition: transform 0.15s; }
+.info-row.section.folded .info-fold svg { transform: none; }
+.info-fold small { font-size: 0.7rem; font-weight: 700; }
+.info-fold-all { display: flex; gap: 0.4rem; justify-content: flex-end; }
+.fold-block > summary { display: flex; align-items: center; gap: 0.6rem; cursor: pointer; list-style: none; }
+.fold-block > summary::-webkit-details-marker { display: none; }
+.fold-block > summary h3 { margin: 0; }
+.fold-block > summary::after { content: ''; width: 0.6rem; height: 0.6rem; border-right: 3px solid var(--ink2); border-bottom: 3px solid var(--ink2); transform: rotate(45deg); margin-left: auto; transition: transform 0.15s; }
+.fold-block[open] > summary::after { transform: rotate(-135deg); }
+.fold-block[open] > summary { margin-bottom: 0.5rem; }
+.info-row.section.folded .info-cols { display: none; }

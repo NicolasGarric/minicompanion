@@ -3132,4 +3132,9 @@ export const ja: Record<MessageKey, string> = {
   "share.qrGallery": "写真を表示するには、ギャラリーに保存（仕上げ）して「プロフィールに表示」をオンに。",
   "share.qrAccount": "アカウント",
   "share.qrSignin": "ログインするとQRコードをプロフィールとギャラリーに向けられます。今は配色を開きます。",
+  "cards.fold": "セクションを閉じる",
+  "cards.unfold": "セクションを開く",
+  "cards.foldAll": "すべて閉じる",
+  "cards.unfoldAll": "すべて開く",
+  "hide.hiddenN": "非表示 {n}",
 };

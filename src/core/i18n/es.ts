@@ -3113,4 +3113,9 @@ export const es: Record<MessageKey, string> = {
   "share.qrGallery": "Para que la foto aparezca, guárdala en tu galería (paso Terminar) con «Mostrar en mi perfil».",
   "share.qrAccount": "Mi cuenta",
   "share.qrSignin": "Con sesión iniciada, el código QR puede llevar a tu perfil y galería; aquí abre el esquema.",
+  "cards.fold": "Plegar la sección",
+  "cards.unfold": "Desplegar la sección",
+  "cards.foldAll": "Plegar todo",
+  "cards.unfoldAll": "Desplegar todo",
+  "hide.hiddenN": "{n} ocultos",
 };

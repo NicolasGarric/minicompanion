@@ -691,6 +691,21 @@ export function InfoEditor({ lines: raw, onChange, suggestions = [], plain = fal
     });
     setSection(i, sectionRow(x.l, 'table', cols), rows);
   };
+  // Folded sections of the editor (owner request 2026-12-02: long cards stay readable), by section order
+  const [folded, setFolded] = useState<Set<number>>(() => new Set());
+  const ordinal: number[] = [];
+  {
+    let n = -1;
+    for (const y of lines) ordinal.push(isSection(y) ? ++n : n);
+  }
+  const sectionCount = ordinal.length ? Math.max(-1, ...ordinal) + 1 : 0;
+  const fold = (n: number) => setFolded((f) => {
+    const next = new Set(f);
+    if (next.has(n)) next.delete(n);
+    else next.add(n);
+    return next;
+  });
+  const rowsIn = (i: number) => sectionEnd(i) - i - 1;
   const colSets = [...new Map(knownCols.filter((c) => c.some(Boolean)).map((c) => [c.join('|'), c])).values()].slice(0, 12);
   const presets = ['cards.sec.profile', 'cards.sec.rules', 'cards.sec.ranged', 'cards.sec.melee', 'cards.sec.abilities', 'cards.sec.wargear', 'cards.sec.keywords'] as const;
   const tools = (i: number, removeLabel: string) => (
@@ -704,9 +719,20 @@ export function InfoEditor({ lines: raw, onChange, suggestions = [], plain = fal
     <div className="info-editor">
       <datalist id={listId}>{suggestions.map((s) => <option key={s} value={s} />)}</datalist>
       <datalist id={secListId}>{presets.map((key) => <option key={key} value={t(key)} />)}</datalist>
-      {lines.map((x, i) => isRefRow(x) ? null : isSection(x) ? (
-        <div key={i} className="info-row section">
-          <span className="info-type s" aria-hidden="true"><Icon name="layers" size={14} /></span>
+      {!plain && sectionCount > 1 && (
+        <div className="info-fold-all">
+          <button type="button" className="btn small ghost" onClick={() => setFolded(new Set(Array.from({ length: sectionCount }, (_, n) => n)))}>{t('cards.foldAll')}</button>
+          <button type="button" className="btn small ghost" disabled={!folded.size} onClick={() => setFolded(new Set())}>{t('cards.unfoldAll')}</button>
+        </div>
+      )}
+      {lines.map((x, i) => isRefRow(x) ? null : !isSection(x) && ordinal[i] >= 0 && folded.has(ordinal[i]) ? null : isSection(x) ? (
+        <div key={i} className={`info-row section ${folded.has(ordinal[i]) ? 'folded' : ''}`}
+          onClick={(e) => { if (e.target === e.currentTarget) fold(ordinal[i]); }}>
+          <button type="button" className="info-type s info-fold" aria-expanded={!folded.has(ordinal[i])}
+            aria-label={t(folded.has(ordinal[i]) ? 'cards.unfold' : 'cards.fold')} title={t(folded.has(ordinal[i]) ? 'cards.unfold' : 'cards.fold')} onClick={() => fold(ordinal[i])}>
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+            {folded.has(ordinal[i]) && <small>{rowsIn(i)}</small>}
+          </button>
           <input className="text-input" list={secListId} value={x.l} maxLength={LABEL_MAX} aria-label={t('cards.sectionTitle')} placeholder={t('cards.sectionTitle')}
             onChange={(e) => set(i, { ...x, l: e.target.value })} />
           {!plain && (

@@ -3113,4 +3113,9 @@ export const zh: Record<MessageKey, string> = {
   "share.qrGallery": "要让照片显示在那里，请保存到作品集（完成步骤）并开启“在我的主页显示”。",
   "share.qrAccount": "我的账户",
   "share.qrSignin": "登录后二维码可指向你的主页和作品集；现在它打开此配色。",
+  "cards.fold": "折叠此部分",
+  "cards.unfold": "展开此部分",
+  "cards.foldAll": "全部折叠",
+  "cards.unfoldAll": "全部展开",
+  "hide.hiddenN": "已隐藏 {n}",
 };

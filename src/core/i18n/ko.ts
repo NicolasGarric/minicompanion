@@ -3113,4 +3113,9 @@ export const ko: Record<MessageKey, string> = {
   "share.qrGallery": "사진이 보이게 하려면 갤러리에 저장(마무리 단계)하고 “내 프로필에 표시”를 켜세요.",
   "share.qrAccount": "내 계정",
   "share.qrSignin": "로그인하면 QR 코드가 프로필과 갤러리로 연결됩니다. 지금은 배색을 엽니다.",
+  "cards.fold": "섹션 접기",
+  "cards.unfold": "섹션 펼치기",
+  "cards.foldAll": "모두 접기",
+  "cards.unfoldAll": "모두 펼치기",
+  "hide.hiddenN": "{n}개 숨김",
 };

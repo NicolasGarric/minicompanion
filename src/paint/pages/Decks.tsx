@@ -240,11 +240,11 @@ function EditCardModal({ armies, deck, entryKey, cards, onClose }: { armies: Arm
   return (
     <Modal title={unit.name} onClose={onClose} wide>
       <EntryChoices deck={deck} armies={armies} entryKey={entryKey} cards={cards} />
-      <section className="card-section list-rows">
-        <h3>{t('entries.thisList')}</h3>
+      <details className="card-section list-rows fold-block" open>
+        <summary><h3>{t('entries.thisList')}</h3></summary>
         <p className="hint">{t('entries.thisListHint')}</p>
         <InfoEditor lines={entry?.rows ?? []} onChange={setRows} plain />
-      </section>
+      </details>
       <ShowInList rows={mergeEntryRows(unit.info ?? [], entry?.rows ?? [])} hide={entry?.hide ?? []} onChange={(hide) => save({ hide })} />
       <p className="hint small entries-shared">{t('entries.sharedCard')}</p>
       <UnitCardEditor army={army} unit={unit} urls={urls} basics />
@@ -283,12 +283,12 @@ function ShowInList({ rows, hide, onChange }: { rows: InfoLine[]; hide: string[]
   });
   if (!items.length) return null;
   return (
-    <section className="card-section show-in-list">
-      <h3>{t('hide.title')}</h3>
+    <details className="card-section show-in-list fold-block">
+      <summary><h3>{t('hide.title')}</h3>{hide.length > 0 && <span className="rules-badge">{t('hide.hiddenN', { n: hide.length })}</span>}</summary>
       <p className="hint">{t('hide.hint')}</p>
       <div className="show-list">{items}</div>
       {hide.length > 0 && <button type="button" className="btn small ghost" onClick={() => onChange([])}>{t('hide.showAll', { n: hide.length })}</button>}
-    </section>
+    </details>
   );
 }
 

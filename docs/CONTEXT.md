@@ -874,3 +874,9 @@ npm run build      # type-check + production build
     (where gallery images marked "Show on my profile" are visible) when signed in, or to the scheme link; the share dialog
     has "QR code on the card", a profile / scheme choice and a warning when the profile is private. Not on the compare card.
     Checked headless (demo figure, square + story).
+68. **Switches, foldable editor (2026-12-02, owner request)**, no migration: every checkbox of the site is drawn as a
+    switch in the riso inks (global `input[type='checkbox']` rule; navy outline and knob, navy track + yellow knob when on;
+    the `.toggle` component matches it). Edit the card (list Build tab): "Show in this list" is a foldable block, closed by
+    default with the count of hidden items; "In this list only" folds too; the card editor's sections fold by a click on
+    their band or arrow (rows and table columns hidden, row count shown), with "Fold all / Unfold all". Checked headless
+    (1280 and 390 px, no overflow).

@@ -3138,6 +3138,11 @@ export const en = {
   "share.qrGallery": "For the photo to show there, use “Save to my gallery” and keep “Show on my profile” ticked in My account.",
   "share.qrAccount": "My account",
   "share.qrSignin": "Signed in, the QR code can lead to your profile and gallery; here it opens the scheme.",
+  "cards.fold": "Fold the section",
+  "cards.unfold": "Unfold the section",
+  "cards.foldAll": "Fold all",
+  "cards.unfoldAll": "Unfold all",
+  "hide.hiddenN": "{n} hidden",
 } as const;
 
 export type MessageKey = keyof typeof en;
