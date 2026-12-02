@@ -2318,3 +2318,39 @@ input[type='checkbox']:disabled { opacity: 0.45; cursor: default; }
 .blk-col .text-input { width: 100% !important; min-width: 0 !important; box-sizing: border-box; height: 2rem; font-size: 0.85rem; }
 .blk-col-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .blk-col-tools .icon-btn.tiny { width: 100%; padding: 0.1rem 0; text-align: center; }
+
+/* Block display options (2026-12-02) */
+.blk-options { border: 1px solid var(--border); background: var(--paper); padding: 0.35rem 0.55rem; }
+.blk-options summary { cursor: pointer; font-weight: 600; font-size: 0.85rem; color: var(--ink2); display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+.blk-options summary small { font-weight: 400; color: var(--muted); }
+.blk-options-body { display: grid; gap: 0.6rem; padding-top: 0.5rem; }
+.blk-options-toggles { display: flex; flex-wrap: wrap; gap: 0.5rem 1.2rem; }
+.blk-tones { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.blk-tone { border: 2px solid var(--ink2); border-radius: 999px; padding: 0.25rem 0.7rem; font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+.blk-tone.tone-army { background: var(--ink2); color: #fff; }
+.blk-tone.tone-ink { background: #1d2a5b; color: #fff; }
+.blk-tone.tone-pink { background: var(--ink1); color: #fff; }
+.blk-tone.tone-yellow { background: var(--ink3); color: var(--ink2); }
+.blk-tone.tone-alert { background: var(--danger); color: #fff; }
+.blk-tone.on { outline: 3px solid var(--ink1); outline-offset: 2px; }
+.blk-tone.tone-pink.on { outline-color: var(--ink2); }
+/* Band colours on the cards */
+.ucard-sec.tone-ink .ucard-sec-band, .sheet-block.tone-ink .sheet-table thead th { background: #1d2a5b; color: #fff; }
+.ucard-sec.tone-pink .ucard-sec-band, .sheet-block.tone-pink .sheet-table thead th { background: var(--ink1); color: #fff; }
+.ucard-sec.tone-yellow .ucard-sec-band, .sheet-block.tone-yellow .sheet-table thead th { background: var(--ink3); color: var(--ink2); }
+.sheet-block.tone-alert .sheet-table thead th { background: var(--danger); color: #fff; }
+.ucard-sec.no-band .ucard-sec-body { padding-top: 0.4rem; }
+/* Tables: name above the values, notes, compact */
+.sheet-table-wrap.stacked .stack-name th { position: static; text-align: left; border-bottom: 0; padding-bottom: 0.1rem; background: transparent; box-shadow: none; }
+.sheet-table-wrap.stacked .stack-values td { padding-top: 0.15rem; }
+.sheet-table-wrap.stacked tbody tr.stack-name:nth-child(4n+3) th, .sheet-table-wrap.stacked tbody tr.stack-values:nth-child(4n) td { background: color-mix(in srgb, var(--army, var(--ink2)) 7%, var(--surface)); }
+.sheet-table-wrap.stacked tbody tr:nth-child(even) th, .sheet-table-wrap.stacked tbody tr:nth-child(even) td { background: inherit; }
+.sheet-table thead .sheet-th-sub { background: color-mix(in srgb, var(--army, var(--ink2)) 85%, #000); }
+.sheet-table thead .sheet-th-blank { background: var(--army, var(--ink2)); }
+.sheet-table-wrap.compact .sheet-table tbody th, .sheet-table-wrap.compact .sheet-table td { padding-block: 0.2rem; font-size: 0.9rem; }
+.table-note { margin: 0.4rem 0.9rem; white-space: pre-wrap; font-size: 0.9rem; }
+.ucard-grid-wrap .sheet-table-wrap { margin-top: 0; }
+.sheet-statline.compact .sheet-box b { min-height: 2rem; min-width: 2.4rem; font-size: 1.05rem; }
+.stats-compact .ucard-stat b { font-size: 1.05rem; }
+.ucard-chips.filled .chip, .sheet-kw p.filled .chip { background: var(--ink2); color: var(--surface); border-color: var(--ink2); }
+.sheet-table .table-notes td { text-align: left; white-space: pre-wrap; font-weight: 400; font-size: 0.9rem; background: var(--surface) !important; padding: 0.45rem 0.5rem; }

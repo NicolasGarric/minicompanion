@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type
 import { k, useT } from '../../core/i18n';
 import { Icon, IconButton } from '../../core/ui/ui';
 import { isRefRow } from '../../core/lib/refLinks';
-import { chipsOf, convertSection, shapeOf, tableCells, tableColumns, tableValue, LABEL_MAX, MAX_LINES, STAT_SHAPES, TEXT_MAX, type InfoLine, type SectionKind, type StatShape } from '../hobby/cards';
+import { chipsOf, convertSection, isNote, NOTE_ABOVE, NOTE_BELOW, shapeOf, tableCells, tableColumns, tableValue, LABEL_MAX, MAX_LINES, STAT_SHAPES, TEXT_MAX, type BlockOptions, type InfoLine, type SectionKind, type StatShape } from '../hobby/cards';
 import { BLOCK_KINDS, blankBlock, copyBlock, fromBlocks, moveItem, pasteEntries, pasteRows, pasteValues, tierLabel, tierParts, toBlocks, typedValue, type Block } from '../hobby/blocks';
 import { MODULES, MODULE_GROUPS, moduleSize, type CardModule } from '../hobby/modules';
 import { InfoEditor, useIsCost } from './UnitCard';
@@ -198,7 +198,7 @@ function StatsEditor({ b, setBlock }: { b: Block; setBlock: (b: Block) => void }
 
 function TableEditor({ b, setBlock }: { b: Block; setBlock: (b: Block) => void }) {
   const t = useT();
-  const rows = b.rows.filter((x) => x.t === 't');
+  const rows = b.rows.filter((x) => x.t === 't' && !isNote(x));
   const n = Math.max(b.cols.length, ...rows.map((x) => tableCells(x.v).cells.length), 1);
   const cols = [...b.cols, ...Array.from({ length: Math.max(0, n - b.cols.length) }, () => '')];
   const setCols = (change: Parameters<typeof tableColumns>[2]) => {
@@ -241,7 +241,7 @@ function TableEditor({ b, setBlock }: { b: Block; setBlock: (b: Block) => void }
           </div>
           <div className="blk-tbody" ref={r.box}>
             {b.rows.map((x, i) => {
-              if (x.t !== 't') return null;
+              if (x.t !== 't' || isNote(x)) return null;
               const c = tableCells(x.v).cells;
               return (
                 <div key={i} data-drag className={`blk-tr ${r.itemClass(i)}`}>
@@ -270,7 +270,7 @@ function TableEditor({ b, setBlock }: { b: Block; setBlock: (b: Block) => void }
       <PasteBox multiline label={t('blocks.pasteRows')} hint={t('blocks.pasteRowsHint', { n })} onApply={(text) => {
         const added = pasteRows(text, n).map((p): InfoLine => ({ l: p.name.slice(0, LABEL_MAX) || '—', t: 't', v: tableValue(Array.from({ length: n }, (_, j) => p.cells[j] ?? '')) + (p.chips.length ? `\n${p.chips.join(' ')}` : '') }));
         // Empty rows (a module's placeholder) give way to the pasted ones
-        setBlock({ ...b, rows: [...b.rows.filter((y) => tableCells(y.v).cells.some((c) => c.trim()) || tableCells(y.v).chips.length), ...added] });
+        setBlock({ ...b, rows: [...b.rows.filter((y) => isNote(y) || tableCells(y.v).cells.some((c) => c.trim()) || tableCells(y.v).chips.length), ...added] });
       }} />
     </>
   );
@@ -301,6 +301,77 @@ function ListEditor({ b, setBlock, render, addRow, addLabel, paste }: {
       </div>
       {paste && <PasteBox multiline label={paste.label} hint={paste.hint} onApply={(text) => setBlock({ ...b, rows: [...b.rows.filter((y) => String(y.v).trim()), ...paste.rows(text)] })} />}
     </>
+  );
+}
+
+const TONES: NonNullable<BlockOptions['tone'] | 'army'>[] = ['army', 'ink', 'pink', 'yellow', 'alert'];
+
+/** Display options of a block (owner request 2026-12-02: more ways to shape each element). */
+function BlockOptionsEditor({ b, setBlock }: { b: Block; setBlock: (b: Block) => void }) {
+  const t = useT();
+  const o = b.opts ?? {};
+  const set = (patch: BlockOptions) => {
+    const next = { ...o, ...patch };
+    for (const key of Object.keys(next) as (keyof BlockOptions)[]) if (next[key] === undefined || next[key] === false) delete next[key];
+    setBlock({ ...b, opts: next });
+  };
+  const note = (where: typeof NOTE_ABOVE | typeof NOTE_BELOW) => b.rows.filter((x) => x.l === where).map((x) => String(x.v)).join('\n');
+  const setNote = (where: typeof NOTE_ABOVE | typeof NOTE_BELOW, text: string) => {
+    const rest = b.rows.filter((x) => x.l !== where);
+    const row: InfoLine[] = text.trim() ? [{ l: where, t: 't', v: text.slice(0, TEXT_MAX) }] : [];
+    setBlock({ ...b, rows: where === NOTE_ABOVE ? [...row, ...rest] : [...rest, ...row] });
+  };
+  const toggle = (key: 'hideTitle' | 'noHeader' | 'compact' | 'filled', label: string) => (
+    <label className="check"><input type="checkbox" checked={!!o[key]} onChange={(e) => set({ [key]: e.target.checked })} /> {label}</label>
+  );
+  const active = [o.tone && t(k(`blocks.tone.${o.tone}`)), o.hideTitle && t('blocks.opt.hideTitle'), o.layout === 'stack' && t('blocks.opt.stack'), o.noHeader && t('blocks.opt.noHeader'),
+    o.compact && t('blocks.opt.compact'), o.text && t(k(`blocks.opt.text.${o.text}`)), o.filled && t('blocks.opt.filled'), (note(NOTE_ABOVE) || note(NOTE_BELOW)) && t('blocks.opt.notes')].filter(Boolean);
+  return (
+    <details className="blk-options">
+      <summary><Icon name="palette" size={14} /> {t('blocks.options')}{active.length ? <small> · {active.join(' · ')}</small> : null}</summary>
+      <div className="blk-options-body">
+        <div className="field">
+          <span>{t('blocks.opt.tone')}</span>
+          <div className="blk-tones" role="radiogroup" aria-label={t('blocks.opt.tone')}>
+            {TONES.map((tone) => (
+              <button key={tone} type="button" role="radio" aria-checked={(o.tone ?? 'army') === tone} className={`blk-tone tone-${tone} ${(o.tone ?? 'army') === tone ? 'on' : ''}`}
+                onClick={() => set({ tone: tone === 'army' ? undefined : tone })}>{t(k(`blocks.tone.${tone}`))}</button>
+            ))}
+          </div>
+        </div>
+        <div className="blk-options-toggles">
+          {toggle('hideTitle', t('blocks.opt.hideTitle'))}
+          {(b.kind === 'table' || b.kind === 'stats') && toggle('compact', t('blocks.opt.compact'))}
+          {b.kind === 'table' && toggle('noHeader', t('blocks.opt.noHeader'))}
+          {(b.kind === 'chips') && toggle('filled', t('blocks.opt.filled'))}
+        </div>
+        {b.kind === 'table' && (
+          <>
+            <div className="field">
+              <span>{t('blocks.opt.layout')}</span>
+              <div className="segmented view-switch">
+                <button type="button" className={o.layout !== 'stack' ? 'on' : ''} onClick={() => set({ layout: undefined })}>{t('blocks.opt.side')}</button>
+                <button type="button" className={o.layout === 'stack' ? 'on' : ''} onClick={() => set({ layout: 'stack' })}>{t('blocks.opt.stack')}</button>
+              </div>
+            </div>
+            <label className="field"><span>{t('blocks.opt.above')}</span>
+              <textarea className="text-input" rows={2} value={note(NOTE_ABOVE)} onChange={(e) => setNote(NOTE_ABOVE, e.target.value)} /></label>
+            <label className="field"><span>{t('blocks.opt.below')}</span>
+              <textarea className="text-input" rows={2} value={note(NOTE_BELOW)} onChange={(e) => setNote(NOTE_BELOW, e.target.value)} /></label>
+          </>
+        )}
+        {b.kind === 'text' && (
+          <div className="field">
+            <span>{t('blocks.opt.textStyle')}</span>
+            <div className="segmented view-switch">
+              <button type="button" className={!o.text ? 'on' : ''} onClick={() => set({ text: undefined })}>{t('blocks.opt.text.auto')}</button>
+              <button type="button" className={o.text === 'bars' ? 'on' : ''} onClick={() => set({ text: 'bars' })}>{t('blocks.opt.text.bars')}</button>
+              <button type="button" className={o.text === 'inline' ? 'on' : ''} onClick={() => set({ text: 'inline' })}>{t('blocks.opt.text.inline')}</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -496,7 +567,7 @@ export function CardBlocksEditor({ lines, onChange, unitName = '', templates = [
   const changeKind = (i: number, kind: SectionKind) => {
     const b = blocks[i];
     const c = convertSection(b.rows, b.kind, kind, b.cols, unitName);
-    setBlock(i, { ...b, kind, cols: kind === 'table' ? (c.cols.length ? c.cols : ['', '', '']) : [], shapes: kind === 'stats' ? b.shapes : {}, rows: c.rows });
+    setBlock(i, { ...b, kind, cols: kind === 'table' ? (c.cols.length ? c.cols : ['', '', '']) : [], shapes: kind === 'stats' ? b.shapes : {}, rows: c.rows.filter((x) => kind === 'table' || !isNote(x)) });
   };
   const summary = (b: Block) => t('blocks.rowsN', { n: b.rows.length });
 
@@ -545,6 +616,7 @@ export function CardBlocksEditor({ lines, onChange, unitName = '', templates = [
                       {BLOCK_KINDS.map((kind) => <option key={kind} value={kind}>{t(k(`cards.kind.${kind}`))}</option>)}
                     </select></label>
                 </div>
+                <BlockOptionsEditor b={b} setBlock={(x) => setBlock(i, x)} />
                 <BlockBody b={b} setBlock={(x) => setBlock(i, x)} unitNames={unitNames} listId={`${listId}-${i}`} />
               </div>
             )}

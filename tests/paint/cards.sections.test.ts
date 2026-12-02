@@ -68,3 +68,20 @@ test('box shapes of a stats band are the player choice, stored in the band marke
   assert.equal(shapeOf(info.shapes, 'INV'), 'box', 'the player can undo the shield');
   assert.equal(shapeOf(sectionInfo({ v: '§section:stats:x=nonsense' }).shapes, 'x'), 'box');
 });
+
+test('block options live at the end of the marker, older markers read as before', async () => {
+  const { sectionRow, sectionInfo, statsRow, isSection, writeOptions, readOptions } = await import('../../src/paint/hobby/cards.ts');
+  const t = sectionRow('Weapons', 'table', ['Range', 'A'], { layout: 'stack', tone: 'alert', noHeader: true });
+  assert.equal(t.v, '§section:table:Range|A~tone=alert,layout=stack,noHeader=1');
+  assert.deepEqual(sectionInfo(t), { kind: 'table', cols: ['Range', 'A'], shapes: {}, opts: { tone: 'alert', layout: 'stack', noHeader: true } });
+  const text = sectionRow('Rules', 'text', [], { text: 'inline', hideTitle: true });
+  assert.equal(text.v, '§section:text~hideTitle=1,text=inline');
+  assert.ok(isSection(text));
+  assert.equal(sectionRow('Rules').v, '§section', 'no option: the older marker');
+  const st = statsRow('Profile', { w: 'heart' }, { compact: true });
+  assert.deepEqual(sectionInfo(st).opts, { compact: true });
+  assert.deepEqual(sectionInfo(st).shapes, { w: 'heart' });
+  assert.deepEqual(readOptions('tone=purple,layout=stack,bogus=1,filled=0'), { layout: 'stack' });
+  assert.equal(writeOptions({}), '');
+  assert.deepEqual(sectionInfo(sectionRow('A~B', 'table', ['x:y', 'p~q'])).cols, ['x y', 'p q'], 'columns cannot break the marker');
+});

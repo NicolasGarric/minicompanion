@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePrefs } from '../../core/prefs';
 import { k, useT } from '../../core/i18n';
 import { Icon, IconButton } from '../../core/ui/ui';
 import { supabase } from '../../core/auth/supabase';
 import { thumbOf } from '../../core/lib/photoPaths';
-import { chipsOf, convertSection, shapeOf, statsRow, STAT_SHAPES, tableColumns, cleanInfo, isSection, legacyInfo, searchCards, sectionInfo, sectionRow, splitSections, tableCells, tableValue, toggleType, withSections, MAX_LINES, LABEL_MAX, TEXT_MAX, SECTION_KINDS, type Groups, type InfoLine, type SectionKind, type StatShape } from '../hobby/cards';
+import { chipsOf, convertSection, isNote, NOTE_ABOVE, NOTE_BELOW, shapeOf, statsRow, STAT_SHAPES, tableColumns, cleanInfo, type BlockOptions, isSection, legacyInfo, searchCards, sectionInfo, sectionRow, splitSections, tableCells, tableValue, toggleType, withSections, MAX_LINES, LABEL_MAX, TEXT_MAX, SECTION_KINDS, type Groups, type InfoLine, type SectionKind, type StatShape } from '../hobby/cards';
 import { hasParts, ruleText, type RuleItem } from '../hobby/rules';
 import { GlossChip, GlossText, useGlossary } from './Glossary';
 import { ROLE_INK } from '../hobby/deck';
@@ -111,11 +111,13 @@ export function Hl({ text, q }: { text: string; q: string }) {
 }
 
 /** One foldable section of a unit card: full-width band, title on the left, chevron on the right. */
-export function CardSection({ id, title, children, damaged }: { id: string; title: string; children: ReactNode; damaged?: boolean }) {
+export function CardSection({ id, title, children, damaged, tone, hideTitle }: { id: string; title: string; children: ReactNode; damaged?: boolean; tone?: BlockOptions['tone']; hideTitle?: boolean }) {
   const closed = usePrefs((s) => s.cardClosed.includes(id));
   const toggle = usePrefs((s) => s.toggleCardSection);
+  // Block options (2026-12-02): band colour chosen by the player, or no band at all
+  if (hideTitle) return <section className="ucard-sec no-band"><div className="ucard-sec-body">{children}</div></section>;
   return (
-    <section className={`ucard-sec ${closed ? 'closed' : ''} ${damaged ? 'damaged' : ''}`}>
+    <section className={`ucard-sec ${closed ? 'closed' : ''} ${damaged || tone === 'alert' ? 'damaged' : ''} ${tone && tone !== 'alert' ? `tone-${tone}` : ''}`}>
       <button type="button" className="ucard-sec-band" aria-expanded={!closed} onClick={() => toggle(id)}>
         <span>{title}</span>
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
@@ -194,48 +196,97 @@ function StatBand({ rows, q, shapes = {} }: { rows: Row[]; q: string; shapes?: R
 }
 
 /** A table: columns named by the player, a row per item (name, cells, ability chips). */
-function TableBlock({ cols, rows, q }: { cols: string[]; rows: Row[]; q: string }) {
-  const n = Math.max(cols.length, ...rows.map((x) => tableCells(x.v).cells.length));
+function TableBlock({ cols, rows, q, opts = {} }: { cols: string[]; rows: Row[]; q: string; opts?: BlockOptions }) {
+  return <TableView cols={cols} rows={rows} q={q} opts={opts} />;
+}
+
+/**
+ * A table with its options (owner request 2026-12-02): notes above / below, the item name on its own
+ * line above its values ("stack", more room for long names and abilities), header row hidden, compact
+ * rows. With `title`, the coloured band holds the title (it folds the table) and the column names.
+ */
+function TableView({ cols, rows: all, q, opts = {}, title, closed, onToggle }: {
+  cols: string[]; rows: Row[]; q: string; opts?: BlockOptions; title?: string; closed?: boolean; onToggle?: () => void;
+}) {
+  const above = all.filter((x) => x.l === NOTE_ABOVE);
+  const below = all.filter((x) => x.l === NOTE_BELOW);
+  const rows = all.filter((x) => x.t === 't' && !isNote(x));
+  const n = Math.max(cols.length, ...rows.map((x) => tableCells(x.v).cells.length), 1);
+  const stack = opts.layout === 'stack';
+  const band = title !== undefined && !opts.hideTitle;
+  const name = (x: Row, c: ReturnType<typeof tableCells>) => (
+    <>
+      <span className="sheet-wname"><Hl text={x.l} q={q} /></span>
+      {c.chips.map((k2) => <GlossChip key={k2} text={k2} className="sheet-kw" />)}
+      {c.note && <small className="muted"> <GlossText text={c.note} /></small>}
+    </>
+  );
+  const head = !opts.noHeader && cols.some(Boolean);
   return (
-    <div className="ucard-grid-wrap">
-      <table className="ucard-table">
-        {cols.length > 0 && (
-          <thead><tr><th />{Array.from({ length: n }, (_, i) => <th key={i}>{cols[i] ?? ''}</th>)}</tr></thead>
-        )}
-        <tbody>
-          {rows.map((x, i) => {
-            const c = tableCells(x.v);
-            return (
-              <tr key={i} className={x.changed ? 'changed' : ''}>
-                <th scope="row">
-                  <span className="ucard-tname"><Hl text={x.l} q={q} /></span>
-                  {c.chips.length > 0 && <span className="ucard-chips">{c.chips.map((k) => <GlossChip key={k} text={k} />)}</span>}
-                  {c.note && <small className="muted"><GlossText text={c.note} /></small>}
+    <div className={`sheet-table-wrap ${opts.compact ? 'compact' : ''} ${stack ? 'stacked' : ''}`}>
+      <table className="sheet-table">
+        {(band || head) && (
+          <thead>
+            {band && stack && (
+              <tr><th className="sheet-th-title" colSpan={n}><button type="button" aria-expanded={!closed} onClick={onToggle}>{title || '—'}</button></th></tr>
+            )}
+            <tr>
+              {!stack && (
+                <th className={band ? 'sheet-th-title' : 'sheet-th-blank'}>
+                  {band && <button type="button" aria-expanded={!closed} onClick={onToggle}>{title || '—'}</button>}
                 </th>
-                {Array.from({ length: n }, (_, j) => <td key={j}>{c.cells[j] ?? ''}</td>)}
-              </tr>
-            );
-          })}
-        </tbody>
+              )}
+              {head && Array.from({ length: n }, (_, i) => <th key={i} className={stack ? 'sheet-th-sub' : ''}>{cols[i] ?? ''}</th>)}
+            </tr>
+          </thead>
+        )}
+        {!closed && above.length > 0 && (
+          <tbody className="table-notes">
+            {above.map((x, i) => <tr key={i}><td colSpan={stack ? n : n + 1}><GlossText text={String(x.v)} render={(s2) => <Hl text={s2} q={q} />} /></td></tr>)}
+          </tbody>
+        )}
+        {!closed && (
+          <tbody>
+            {rows.map((x, i) => {
+              const c = tableCells(x.v);
+              return stack ? (
+                <Fragment key={i}>
+                  <tr className={`stack-name ${x.changed ? 'changed' : ''}`}><th scope="row" colSpan={n}>{name(x, c)}</th></tr>
+                  <tr className={`stack-values ${x.changed ? 'changed' : ''}`}>{Array.from({ length: n }, (_, j) => <td key={j}>{c.cells[j] ?? ''}</td>)}</tr>
+                </Fragment>
+              ) : (
+                <tr key={i} className={x.changed ? 'changed' : ''}>
+                  <th scope="row">{name(x, c)}</th>
+                  {Array.from({ length: n }, (_, j) => <td key={j}>{c.cells[j] ?? ''}</td>)}
+                </tr>
+              );
+            })}
+          </tbody>
+        )}
+        {!closed && below.length > 0 && (
+          <tbody className="table-notes">
+            {below.map((x, i) => <tr key={i}><td colSpan={stack ? n : n + 1}><GlossText text={String(x.v)} render={(s2) => <Hl text={s2} q={q} />} /></td></tr>)}
+          </tbody>
+        )}
       </table>
     </div>
   );
 }
 
 /** The body of a section, by its kind (older sections: numbers as a grid, texts as name bars). */
-function SectionBody({ kind, cols, rows, q, onName, shapes }: { kind: SectionKind; cols: string[]; rows: Row[]; q: string; onName?: (name: string) => void; shapes?: Record<string, StatShape> }) {
+function SectionBody({ kind, cols, rows, q, onName, shapes, opts = {} }: { kind: SectionKind; cols: string[]; rows: Row[]; q: string; onName?: (name: string) => void; shapes?: Record<string, StatShape>; opts?: BlockOptions }) {
   const t = useT();
   const nums = rows.filter((x) => x.t === 'n');
   const texts = rows.filter((x) => x.t === 't');
-  if (kind === 'stats') return <StatBand rows={rows} q={q} shapes={shapes} />;
-  if (kind === 'table') return <><TableBlock cols={cols} rows={texts} q={q} />{nums.length > 0 && <StatGrid stats={nums} lost={[]} q={q} />}</>;
+  if (kind === 'stats') return <div className={opts.compact ? 'stats-compact' : ''}><StatBand rows={rows} q={q} shapes={shapes} /></div>;
+  if (kind === 'table') return <><TableBlock cols={cols} rows={texts} q={q} opts={opts} />{nums.length > 0 && <StatGrid stats={nums} lost={[]} q={q} />}</>;
   if (kind === 'chips' || kind === 'leads') {
     return (
       <ul className="ucard-items">
         {rows.map((x, i) => (
           <li key={i}>
             <small className="ucard-chiplabel">{kind === 'leads' ? t(/support|soutien/i.test(x.l) ? 'sheet.support' : 'sheet.leader') : x.l}</small>
-            <p className="ucard-chips">
+            <p className={`ucard-chips ${opts.filled ? 'filled' : ''}`}>
               {chipsOf(x.v).map((c) => kind === 'leads'
                 ? <button key={c} type="button" className="chip small on" onClick={() => onName?.(c)} disabled={!onName}>{c}</button>
                 : <GlossChip key={c} text={c} />)}
@@ -251,7 +302,7 @@ function SectionBody({ kind, cols, rows, q, onName, shapes }: { kind: SectionKin
   return (
     <>
       {nums.length > 0 && <StatGrid stats={nums} lost={[]} q={q} />}
-      {texts.length > 0 && <TextItems texts={texts} lost={[]} q={q} />}
+      {texts.length > 0 && (opts.text === 'inline' ? <SheetText rows={texts} q={q} /> : <TextItems texts={texts} lost={[]} q={q} />)}
     </>
   );
 }
@@ -348,8 +399,8 @@ export function UnitCard({ card, q = '', band, onGo, onName }: { card: CardView;
         </CardSection>
       )}
       {sections.map((sec, i) => (
-        <CardSection key={`${i}${sec.title}`} id={`u:${sec.title.toLowerCase()}`} title={sec.title || '—'} damaged={isDamaged(sec.title)}>
-          {sec.rows.length === 0 ? <p className="hint ucard-empty">{t('cards.noInfo')}</p> : <SectionBody kind={sec.kind} cols={sec.cols} rows={sec.rows} q={q} onName={onName} shapes={sec.shapes} />}
+        <CardSection key={`${i}${sec.title}`} id={`u:${sec.title.toLowerCase()}`} title={sec.title || '—'} damaged={!sec.opts.tone && isDamaged(sec.title)} tone={sec.opts.tone} hideTitle={sec.opts.hideTitle}>
+          {sec.rows.length === 0 ? <p className="hint ucard-empty">{t('cards.noInfo')}</p> : <SectionBody kind={sec.kind} cols={sec.cols} rows={sec.rows} q={q} onName={onName} shapes={sec.shapes} opts={sec.opts} />}
         </CardSection>
       ))}
       {!!card.ledBy?.length && (
@@ -414,7 +465,7 @@ const LEFT = /wargear|option|équipement|composition|ausrüstung|equipo|equipagg
 function SheetStats({ sec, many, q }: { sec: Sec; many: boolean; q: string }) {
   const model = sec.title.replace(/^[^–-]*[–-]\s*/, '');
   return (
-    <div className="sheet-statline">
+    <div className={`sheet-statline ${sec.opts.compact ? 'compact' : ''}`}>
       {many && <span className="sheet-model">{model !== sec.title ? model : sec.title}</span>}
       <div className="sheet-boxes">
         {sec.rows.map((x, i) => (
@@ -432,37 +483,9 @@ function SheetStats({ sec, many, q }: { sec: Sec; many: boolean; q: string }) {
 function SheetTable({ sec, id, q }: { sec: Sec; id: string; q: string }) {
   const closed = usePrefs((st) => st.cardClosed.includes(id));
   const toggle = usePrefs((st) => st.toggleCardSection);
-  const rows = sec.rows.filter((x) => x.t === 't');
-  const n = Math.max(sec.cols.length, ...rows.map((x) => tableCells(x.v).cells.length));
   return (
-    <div className="sheet-table-wrap">
-      <table className="sheet-table">
-        <thead>
-          <tr>
-            <th className="sheet-th-title">
-              <button type="button" aria-expanded={!closed} onClick={() => toggle(id)}>{sec.title || '—'}</button>
-            </th>
-            {Array.from({ length: n }, (_, i) => <th key={i}>{sec.cols[i] ?? ''}</th>)}
-          </tr>
-        </thead>
-        {!closed && (
-          <tbody>
-            {rows.map((x, i) => {
-              const c = tableCells(x.v);
-              return (
-                <tr key={i} className={x.changed ? 'changed' : ''}>
-                  <th scope="row">
-                    <span className="sheet-wname"><Hl text={x.l} q={q} /></span>
-                    {c.chips.map((k2) => <GlossChip key={k2} text={k2} className="sheet-kw" />)}
-                    {c.note && <small className="muted"> <GlossText text={c.note} /></small>}
-                  </th>
-                  {Array.from({ length: n }, (_, j) => <td key={j}>{c.cells[j] ?? ''}</td>)}
-                </tr>
-              );
-            })}
-          </tbody>
-        )}
-      </table>
+    <div className={`sheet-block tone-${sec.opts.tone ?? 'army'}`}>
+      <TableView cols={sec.cols} rows={sec.rows} q={q} opts={sec.opts} title={sec.title} closed={closed && !sec.opts.hideTitle} onToggle={() => toggle(id)} />
     </div>
   );
 }
@@ -510,7 +533,10 @@ function SheetCard({ card, q, band, onGo, onName, cost, lead, sections, refs }: 
   const leadStats = lead.filter((x) => x.t === 'n');
   const leadTexts = lead.filter((x) => x.t === 't');
   const secId = (x: Sec) => `u:${x.title.toLowerCase()}`;
-  const body = (x: Sec) => (x.kind === 'text' ? <SheetText rows={x.rows} q={q} /> : <SectionBody kind={x.kind} cols={x.cols} rows={x.rows} q={q} onName={onName} shapes={x.shapes} />);
+  const body = (x: Sec) => (x.kind === 'text' && x.opts.text !== 'bars' ? <SheetText rows={x.rows} q={q} /> : <SectionBody kind={x.kind} cols={x.cols} rows={x.rows} q={q} onName={onName} shapes={x.shapes} opts={x.opts} />);
+  const sectionOf = (x: Sec, i: number) => (
+    <CardSection key={i} id={secId(x)} title={x.title || '—'} damaged={!x.opts.tone && isDamaged(x.title)} tone={x.opts.tone} hideTitle={x.opts.hideTitle}>{body(x)}</CardSection>
+  );
   return (
     <article className="ucard sheet" style={{ ['--army' as string]: card.colour, ['--role' as string]: ROLE_INK[card.role] }}>
       {band && <div className="ucard-band"><span>{band[0]}</span><b>{band[1]}</b></div>}
@@ -536,7 +562,7 @@ function SheetCard({ card, q, band, onGo, onName, cost, lead, sections, refs }: 
       </header>
       {(statSecs.length > 0 || leadStats.length > 0) && (
         <div className="sheet-stats">
-          {statSecs.map((x, i) => <SheetStats key={i} sec={x} many={statSecs.length > 1} q={q} />)}
+          {statSecs.map((x, i) => <SheetStats key={i} sec={x} many={statSecs.length > 1 && !x.opts.hideTitle} q={q} />)}
           {leadStats.length > 0 && <StatGrid stats={leadStats} lost={[]} q={q} />}
         </div>
       )}
@@ -544,11 +570,11 @@ function SheetCard({ card, q, band, onGo, onName, cost, lead, sections, refs }: 
       <div className="sheet-cols">
         <div className="sheet-col">
           {tables.map((x, i) => <SheetTable key={i} sec={x} id={secId(x)} q={q} />)}
-          {left.map((x, i) => <CardSection key={i} id={secId(x)} title={x.title || '—'}>{body(x)}</CardSection>)}
+          {left.map(sectionOf)}
         </div>
         <div className="sheet-col">
           {leadTexts.length > 0 && <CardSection id="rules" title={t('cards.sec.rules')}><SheetText rows={leadTexts} q={q} /></CardSection>}
-          {right.map((x, i) => <CardSection key={i} id={secId(x)} title={x.title || '—'} damaged={isDamaged(x.title)}>{body(x)}</CardSection>)}
+          {right.map(sectionOf)}
           {!!card.ledBy?.length && (
             <CardSection id="ledby" title={t('sheet.ledBy')}>
               <p className="ucard-chips sheet-pad">{card.ledBy.map((n) => <button key={n} type="button" className="chip small on" onClick={() => onName?.(n)} disabled={!onName}>{n}</button>)}</p>
@@ -573,8 +599,8 @@ function SheetCard({ card, q, band, onGo, onName, cost, lead, sections, refs }: 
       </div>
       {chips.length > 0 && (
         <footer className="sheet-kw">
-          {chips.flatMap((x) => x.rows).map((x, i) => (
-            <p key={i}><b>{x.l}:</b> {chipsOf(x.v).map((c) => <GlossChip key={c} text={c} />)}</p>
+          {chips.flatMap((sec) => sec.rows.map((x) => ({ x, filled: !!sec.opts.filled }))).map(({ x, filled }, i) => (
+            <p key={i} className={filled ? 'filled' : ''}><b>{x.l}:</b> {chipsOf(x.v).map((c) => <GlossChip key={c} text={c} />)}</p>
           ))}
         </footer>
       )}

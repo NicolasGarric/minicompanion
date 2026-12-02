@@ -5,7 +5,7 @@
  * the cards already use (section marker + rows, see cards.ts), so nothing changes in the database,
  * the decks, the campaign copies or the imports. Pure helpers, unit-tested with plain Node.
  */
-import { isSection, sectionInfo, sectionRow, splitSections, statsRow, type InfoLine, type SectionKind, type StatShape } from './cards.ts';
+import { isSection, sectionInfo, sectionRow, splitSections, statsRow, type BlockOptions, type InfoLine, type SectionKind, type StatShape } from './cards.ts';
 
 export interface Block {
   title: string;
@@ -15,6 +15,8 @@ export interface Block {
   /** Box shapes of a stats band, by label (lower case) */
   shapes: Record<string, StatShape>;
   rows: InfoLine[];
+  /** Display options (band colour, hidden title, table layout…) */
+  opts?: BlockOptions;
 }
 
 /** Kinds offered in "Add a block", in this order (free text is a text block too). */
@@ -33,12 +35,12 @@ export function toBlocks(lines: InfoLine[], keep: (x: InfoLine) => boolean, loos
   const texts = loose.filter((x) => x.t === 't');
   if (nums.length) blocks.push({ title: looseTitles.stats, kind: 'stats', cols: [], shapes: {}, rows: nums });
   if (texts.length) blocks.push({ title: looseTitles.texts, kind: 'text', cols: [], shapes: {}, rows: texts });
-  for (const s of sections) blocks.push({ title: s.title, kind: s.kind, cols: s.cols, shapes: s.shapes, rows: s.rows });
+  for (const s of sections) blocks.push({ title: s.title, kind: s.kind, cols: s.cols, shapes: s.shapes, rows: s.rows, ...(Object.keys(s.opts).length ? { opts: s.opts } : null) });
   return { lead: kept, blocks };
 }
 
 /** The marker row of a block (kind, columns, shapes). */
-export const blockHead = (b: Block): InfoLine => (b.kind === 'stats' ? statsRow(b.title, b.shapes) : sectionRow(b.title, b.kind, b.cols));
+export const blockHead = (b: Block): InfoLine => (b.kind === 'stats' ? statsRow(b.title, b.shapes, b.opts) : sectionRow(b.title, b.kind, b.cols, b.opts));
 
 /** Rows of the card again: the lead rows, then every block (marker + rows). */
 export const fromBlocks = (lead: InfoLine[], blocks: Block[]): InfoLine[] => [...lead, ...blocks.flatMap((b) => [blockHead(b), ...b.rows])];
@@ -70,7 +72,7 @@ export function blankBlock(kind: SectionKind, title: string, labels: { leader: s
  * kind, columns, box shapes and labels, values cleared (a table keeps its columns but no rows).
  */
 export function copyBlock(b: Block, content: boolean): Block {
-  if (content) return { ...b, cols: [...b.cols], shapes: { ...b.shapes }, rows: b.rows.map((x) => ({ ...x })) };
+  if (content) return { ...b, cols: [...b.cols], shapes: { ...b.shapes }, ...(b.opts ? { opts: { ...b.opts } } : null), rows: b.rows.map((x) => ({ ...x })) };
   const empty = (x: InfoLine): InfoLine => (x.t === 'n' ? { l: x.l, t: 'n', v: 0 } : { l: x.l, t: 't', v: '' });
   return {
     ...b, cols: [...b.cols], shapes: { ...b.shapes },
@@ -88,7 +90,7 @@ export function blockTemplates(cards: { name: string; info?: InfoLine[] }[], ski
       const key = `${s.title.toLowerCase()}|${s.kind}|${s.cols.join('|')}`;
       if (seen.has(key) || !s.title.trim()) continue;
       seen.add(key);
-      out.push({ unit: c.name, block: { title: s.title, kind: s.kind, cols: s.cols, shapes: s.shapes, rows: s.rows } });
+      out.push({ unit: c.name, block: { title: s.title, kind: s.kind, cols: s.cols, shapes: s.shapes, rows: s.rows, ...(Object.keys(s.opts).length ? { opts: s.opts } : null) } });
     }
   }
   return out.slice(0, 60);

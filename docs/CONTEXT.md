@@ -925,3 +925,12 @@ npm run build      # type-check + production build
       + Column); the table header shows the names aligned with the cells.
     - Cards lab: "Module gallery" with every module previewed as a card and "Add to this card". Checked headless at 1280,
       820 and 390 px (empty card → hero sheet, pasted profile and weapons, gallery add; no overflow, no error).
+73. **Block display options (2026-12-02, owner request: text lines above / below a table, the weapon name and its abilities
+    on their own line, more customisation)**, no migration: options are written at the end of the section marker after
+    "~" (`BlockOptions`, `readOptions` / `writeOptions` in `cards.ts`, tests; text blocks with options use
+    `§section:text~…`, still found by `is_section_row`). Options: band colour (army, navy, pink, yellow, alert — the
+    automatic red of "Damaged" titles is now only the default), no band, compact (tables, stats), tables: item name above
+    its values (`layout=stack`), column names hidden, a text above and a text below the table (rows labelled `¶above` /
+    `¶below`, shown as full-width rows under the band); texts: automatic / name in a bar / "Name: text"; chips: filled.
+    One table renderer (`TableView`) for the classic and the datasheet cards. Editor: "Display options" per block
+    (summary of the active ones). Checked headless at 1280 and 390 px.

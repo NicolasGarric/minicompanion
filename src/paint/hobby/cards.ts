@@ -42,16 +42,69 @@ export const isSection = (x: Pick<InfoLine, 't' | 'v'>) => x.t === 't' && typeof
 export const SECTION_KINDS = ['text', 'stats', 'table', 'chips', 'costs', 'leads'] as const;
 export type SectionKind = (typeof SECTION_KINDS)[number];
 
-export const sectionRow = (title: string, kind: SectionKind = 'text', cols: string[] = []): InfoLine => ({
-  l: title,
-  t: 't',
+/**
+ * Display options of a block (owner request 2026-12-02: more ways to shape each block), written at the
+ * end of the section marker after "~" ("§section:table:Range|A~layout=stack,tone=alert"). Every option
+ * is optional; a marker without them reads as before.
+ */
+export interface BlockOptions {
+  /** Colour of the band: the army's ink (default), navy, pink, yellow, or alert red */
+  tone?: 'ink' | 'pink' | 'yellow' | 'alert';
+  /** No band: the block shows its content only */
+  hideTitle?: boolean;
+  /** Table: the item name (and its abilities) on its own full-width line above its values */
+  layout?: 'stack';
+  /** Table: no row of column names */
+  noHeader?: boolean;
+  /** Tables and stats: smaller rows / boxes */
+  compact?: boolean;
+  /** Texts: "Name: text" on one line, or the name in a bar above its text */
+  text?: 'inline' | 'bars';
+  /** Chips: filled */
+  filled?: boolean;
+}
+const OPTION_KEYS: Record<keyof BlockOptions, readonly string[] | 'flag'> = {
+  tone: ['ink', 'pink', 'yellow', 'alert'], hideTitle: 'flag', layout: ['stack'], noHeader: 'flag', compact: 'flag', text: ['inline', 'bars'], filled: 'flag',
+};
+
+export function readOptions(raw: string): BlockOptions {
+  const out: Record<string, string | boolean> = {};
+  for (const pair of raw.split(',')) {
+    const [key, value = '1'] = pair.split('=');
+    const allowed = OPTION_KEYS[key as keyof BlockOptions];
+    if (!allowed) continue;
+    if (allowed === 'flag') { if (value === '1') out[key] = true; }
+    else if (allowed.includes(value)) out[key] = value;
+  }
+  return out as BlockOptions;
+}
+
+export function writeOptions(o: BlockOptions = {}): string {
+  const pairs = (Object.keys(OPTION_KEYS) as (keyof BlockOptions)[])
+    .filter((key) => o[key] !== undefined && o[key] !== false)
+    .map((key) => (OPTION_KEYS[key] === 'flag' ? `${key}=1` : `${key}=${o[key]}`));
+  return pairs.length ? `~${pairs.join(',')}` : '';
+}
+
+const clean = (s: string) => s.replace(/[|\n:~=,]/g, ' ').trim();
+
+export const sectionRow = (title: string, kind: SectionKind = 'text', cols: string[] = [], opts?: BlockOptions): InfoLine => {
+  const o = writeOptions(opts);
   // Table columns keep their place, even unnamed ones (the player names them one by one)
-  v: kind === 'text' ? SECTION_V : `${SECTION_V}:${kind}${kind === 'table' ? `:${cols.map((c) => c.replace(/[|\n:]/g, ' ').trim().slice(0, 20)).join('|')}` : ''}`,
-});
+  const body = kind === 'table' ? `:table:${cols.map((c) => clean(c).slice(0, 20)).join('|')}` : kind === 'text' ? (o ? ':text' : '') : `:${kind}`;
+  return { l: title, t: 't', v: `${SECTION_V}${body}${o}` };
+};
+
+/** Note lines of a table, above or below it (labels used as markers, never shown) */
+export const NOTE_ABOVE = '¶above';
+export const NOTE_BELOW = '¶below';
+export const isNote = (x: Pick<InfoLine, 'l'>) => x.l === NOTE_ABOVE || x.l === NOTE_BELOW;
 
 /** Kind and table columns of a section marker. */
-export function sectionInfo(x: Pick<InfoLine, 'v'>): { kind: SectionKind; cols: string[]; shapes: Record<string, StatShape> } {
-  const parts = String(x.v).split(':');
+export function sectionInfo(x: Pick<InfoLine, 'v'>): { kind: SectionKind; cols: string[]; shapes: Record<string, StatShape>; opts: BlockOptions } {
+  const [body, optRaw = ''] = String(x.v).split('~');
+  const opts = readOptions(optRaw);
+  const parts = body.split(':');
   const kind = (SECTION_KINDS as readonly string[]).includes(parts[1] ?? '') ? (parts[1] as SectionKind) : 'text';
   const raw = parts.slice(2).join(':');
   const shapes: Record<string, StatShape> = {};
@@ -61,7 +114,7 @@ export function sectionInfo(x: Pick<InfoLine, 'v'>): { kind: SectionKind; cols: 
       if (label && (STAT_SHAPES as readonly string[]).includes(shape)) shapes[label.trim().toLowerCase()] = shape as StatShape;
     }
   }
-  return { kind, cols: kind === 'table' && raw !== '' ? raw.split('|').map((c) => c.trim()) : [], shapes };
+  return { kind, cols: kind === 'table' && raw !== '' ? raw.split('|').map((c) => c.trim()) : [], shapes, opts };
 }
 
 /**
@@ -78,12 +131,12 @@ export function shapeOf(shapes: Record<string, StatShape>, label: string): StatS
 }
 
 /** The marker of a stats band with these shapes (defaults are not written). */
-export function statsRow(title: string, shapes: Record<string, StatShape>): InfoLine {
+export function statsRow(title: string, shapes: Record<string, StatShape>, opts?: BlockOptions): InfoLine {
   const pairs = Object.entries(shapes)
     .filter(([label, shape]) => shape !== (INVUL_LABEL.test(label) ? 'shield' : 'box'))
-    .map(([label, shape]) => `${label.replace(/[|=:\n]/g, ' ').trim().slice(0, 30)}=${shape}`)
+    .map(([label, shape]) => `${clean(label).slice(0, 30)}=${shape}`)
     .slice(0, 20);
-  return { l: title, t: 't', v: `${SECTION_V}:stats${pairs.length ? `:${pairs.join('|')}` : ''}` };
+  return { l: title, t: 't', v: `${SECTION_V}:stats${pairs.length ? `:${pairs.join('|')}` : ''}${writeOptions(opts)}` };
 }
 
 export interface CardSectionOf<T> {
@@ -93,6 +146,7 @@ export interface CardSectionOf<T> {
   cols: string[];
   /** Box shapes of a stats band, by label (lower case) */
   shapes: Record<string, StatShape>;
+  opts: BlockOptions;
   /** The marker row itself (keeps the kind when the section is copied) */
   head: T;
 }
