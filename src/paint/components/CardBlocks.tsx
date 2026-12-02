@@ -3,7 +3,8 @@ import { k, useT } from '../../core/i18n';
 import { Icon, IconButton } from '../../core/ui/ui';
 import { isRefRow } from '../../core/lib/refLinks';
 import { chipsOf, convertSection, shapeOf, tableCells, tableColumns, tableValue, LABEL_MAX, MAX_LINES, STAT_SHAPES, TEXT_MAX, type InfoLine, type SectionKind, type StatShape } from '../hobby/cards';
-import { BLOCK_KINDS, blankBlock, copyBlock, fromBlocks, moveItem, tierLabel, tierParts, toBlocks, typedValue, type Block } from '../hobby/blocks';
+import { BLOCK_KINDS, blankBlock, copyBlock, fromBlocks, moveItem, pasteEntries, pasteRows, pasteValues, tierLabel, tierParts, toBlocks, typedValue, type Block } from '../hobby/blocks';
+import { MODULES, MODULE_GROUPS, moduleSize, type CardModule } from '../hobby/modules';
 import { InfoEditor, useIsCost } from './UnitCard';
 
 /**
@@ -109,15 +110,41 @@ function ChipInput({ value, onChange, list, placeholder }: { value: string; onCh
 
 /* ---------- Editors by kind ---------- */
 
-function RowTools({ i, n, onMove, onRemove, handle }: { i: number; n: number; onMove: (from: number, to: number) => void; onRemove: () => void; handle: ReturnType<ReturnType<typeof useReorder>['handle']> }) {
+function RowTools({ i, n, onMove, onRemove, onCopy, handle }: { i: number; n: number; onMove: (from: number, to: number) => void; onRemove: () => void; onCopy?: () => void; handle: ReturnType<ReturnType<typeof useReorder>['handle']> }) {
   const t = useT();
   return (
     <span className="blk-row-tools">
       <DragHandle {...handle} label={t('blocks.drag')} />
       <IconButton icon="up" size={13} label={t('colours.layerUp')} disabled={i === 0} onClick={() => onMove(i, i - 1)} />
       <IconButton icon="down" size={13} label={t('colours.layerDown')} disabled={i === n - 1} onClick={() => onMove(i, i + 1)} />
+      {onCopy && <IconButton icon="copy" size={13} label={t('blocks.copyRow')} onClick={onCopy} />}
       <IconButton icon="trash" size={13} label={t('blocks.removeRow')} onClick={onRemove} />
     </span>
+  );
+}
+
+/** A quick entry box: paste or type several values / lines, then one click fills the block. */
+function PasteBox({ label, hint, multiline, onApply }: { label: string; hint: string; multiline?: boolean; onApply: (text: string) => void }) {
+  const t = useT();
+  const [text, setText] = useState('');
+  const apply = () => {
+    if (!text.trim()) return;
+    onApply(text);
+    setText('');
+  };
+  return (
+    <details className="blk-paste">
+      <summary><Icon name="copy" size={13} /> {label}</summary>
+      <p className="hint small">{hint}</p>
+      <div className="blk-paste-row">
+        {multiline ? (
+          <textarea className="text-input mono" rows={4} value={text} onChange={(e) => setText(e.target.value)} />
+        ) : (
+          <input className="text-input mono" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), apply())} />
+        )}
+        <button type="button" className="btn small" disabled={!text.trim()} onClick={apply}>{t('blocks.fill')}</button>
+      </div>
+    </details>
   );
 }
 
@@ -155,9 +182,16 @@ function StatsEditor({ b, setBlock }: { b: Block; setBlock: (b: Block) => void }
         ))}
         <div className={`blk-end ${r.endClass}`} />
       </div>
-      <button type="button" className="btn small" onClick={() => setBlock({ ...b, rows: [...b.rows, { l: `#${b.rows.length + 1}`, t: 't', v: '' }] })}>
-        <Icon name="plus" size={13} /> {t('blocks.addStat')}
-      </button>
+      <div className="blk-actions">
+        <button type="button" className="btn small" onClick={() => setBlock({ ...b, rows: [...b.rows, { l: `#${b.rows.length + 1}`, t: 't', v: '' }] })}>
+          <Icon name="plus" size={13} /> {t('blocks.addStat')}
+        </button>
+      </div>
+      <PasteBox label={t('blocks.pasteValues')} hint={t('blocks.pasteValuesHint')} onApply={(text) => {
+        const values = pasteValues(text);
+        const rows = values.map((v, i) => typedValue(b.rows[i]?.l ?? `#${i + 1}`, v));
+        setBlock({ ...b, rows: [...rows, ...b.rows.slice(values.length)] });
+      }} />
     </>
   );
 }
@@ -182,25 +216,28 @@ function TableEditor({ b, setBlock }: { b: Block; setBlock: (b: Block) => void }
   const r = useReorder(move);
   return (
     <>
+      <div className="blk-cols" role="group" aria-label={t('cards.cols')}>
+        <span className="blk-cols-title">{t('cards.cols')}</span>
+        {cols.map((c, j) => (
+          <span key={j} className="blk-col">
+            <input className="text-input" value={c} maxLength={20} placeholder={`#${j + 1}`} aria-label={t('cards.colName', { n: j + 1 })}
+              onChange={(e) => setBlock({ ...b, cols: cols.map((y, m) => (m === j ? e.target.value : y)) })} />
+            <span className="blk-col-tools">
+              <button type="button" className="icon-btn tiny" disabled={j === 0} aria-label={t('cards.colLeft')} onClick={() => setCols({ move: j, to: j - 1 })}>‹</button>
+              <button type="button" className="icon-btn tiny" disabled={j === n - 1} aria-label={t('cards.colRight')} onClick={() => setCols({ move: j, to: j + 1 })}>›</button>
+              <button type="button" className="icon-btn tiny" disabled={n <= 1} aria-label={t('cards.colRemove')} onClick={() => setCols({ remove: j })}>×</button>
+            </span>
+          </span>
+        ))}
+        <button type="button" className="btn small ghost" disabled={n >= 12} onClick={() => setCols({ add: '' })}><Icon name="plus" size={13} /> {t('cards.colAdd')}</button>
+      </div>
       <div className="blk-table-wrap">
         <div className="blk-table" style={{ ['--cols' as string]: n }}>
           <div className="blk-thead">
             <span className="blk-th-name">{t('blocks.name')}</span>
-            {cols.map((c, j) => (
-              <span key={j} className="blk-th">
-                <input className="text-input" value={c} maxLength={20} placeholder={`#${j + 1}`} aria-label={t('cards.colName', { n: j + 1 })}
-                  onChange={(e) => setBlock({ ...b, cols: cols.map((y, m) => (m === j ? e.target.value : y)) })} />
-                <span className="blk-th-tools">
-                  <button type="button" className="icon-btn tiny" disabled={j === 0} aria-label={t('cards.colLeft')} onClick={() => setCols({ move: j, to: j - 1 })}>‹</button>
-                  <button type="button" className="icon-btn tiny" disabled={j === n - 1} aria-label={t('cards.colRight')} onClick={() => setCols({ move: j, to: j + 1 })}>›</button>
-                  <button type="button" className="icon-btn tiny" disabled={n <= 1} aria-label={t('cards.colRemove')} onClick={() => setCols({ remove: j })}>×</button>
-                </span>
-              </span>
-            ))}
+            {cols.map((c, j) => <span key={j} className="blk-th">{c || `#${j + 1}`}</span>)}
             <span className="blk-th-abil">{t('blocks.abilities')}</span>
-            <span className="blk-th-add">
-              <button type="button" className="btn small ghost" disabled={n >= 12} onClick={() => setCols({ add: '' })}><Icon name="plus" size={13} /> {t('cards.colAdd')}</button>
-            </span>
+            <span />
           </div>
           <div className="blk-tbody" ref={r.box}>
             {b.rows.map((x, i) => {
@@ -216,7 +253,8 @@ function TableEditor({ b, setBlock }: { b: Block; setBlock: (b: Block) => void }
                   ))}
                   <input className="text-input blk-td-abil" value={tail(x)} placeholder={t('cards.chipsPlaceholder')} aria-label={t('blocks.abilities')}
                     onChange={(e) => setBlock({ ...b, rows: b.rows.map((y, m) => (m === i ? { ...x, v: tableValue(Array.from({ length: n }, (_, q) => c[q] ?? '')) + (e.target.value ? `\n${e.target.value}` : '') } : y)) })} />
-                  <RowTools i={i} n={b.rows.length} onMove={move} onRemove={() => setBlock({ ...b, rows: b.rows.filter((_, m) => m !== i) })} handle={r.handle(i)} />
+                  <RowTools i={i} n={b.rows.length} onMove={move} onRemove={() => setBlock({ ...b, rows: b.rows.filter((_, m) => m !== i) })}
+                    onCopy={() => setBlock({ ...b, rows: [...b.rows.slice(0, i + 1), { ...x }, ...b.rows.slice(i + 1)] })} handle={r.handle(i)} />
                 </div>
               );
             })}
@@ -224,16 +262,25 @@ function TableEditor({ b, setBlock }: { b: Block; setBlock: (b: Block) => void }
           </div>
         </div>
       </div>
-      <button type="button" className="btn small" onClick={() => setBlock({ ...b, rows: [...b.rows, { l: '', t: 't', v: tableValue(cols.map(() => '')) }] })}>
-        <Icon name="plus" size={13} /> {t('blocks.addRow')}
-      </button>
+      <div className="blk-actions">
+        <button type="button" className="btn small" onClick={() => setBlock({ ...b, rows: [...b.rows, { l: '', t: 't', v: tableValue(cols.map(() => '')) }] })}>
+          <Icon name="plus" size={13} /> {t('blocks.addRow')}
+        </button>
+      </div>
+      <PasteBox multiline label={t('blocks.pasteRows')} hint={t('blocks.pasteRowsHint', { n })} onApply={(text) => {
+        const added = pasteRows(text, n).map((p): InfoLine => ({ l: p.name.slice(0, LABEL_MAX) || '—', t: 't', v: tableValue(Array.from({ length: n }, (_, j) => p.cells[j] ?? '')) + (p.chips.length ? `\n${p.chips.join(' ')}` : '') }));
+        // Empty rows (a module's placeholder) give way to the pasted ones
+        setBlock({ ...b, rows: [...b.rows.filter((y) => tableCells(y.v).cells.some((c) => c.trim()) || tableCells(y.v).chips.length), ...added] });
+      }} />
     </>
   );
 }
 
-function ListEditor({ b, setBlock, render, addRow, addLabel }: {
+function ListEditor({ b, setBlock, render, addRow, addLabel, paste }: {
   b: Block; setBlock: (b: Block) => void; addLabel: string; addRow: () => InfoLine;
   render: (x: InfoLine, set: (x: InfoLine) => void) => ReactNode;
+  /** Quick entry of several rows at once */
+  paste?: { label: string; hint: string; rows: (text: string) => InfoLine[] };
 }) {
   const move = (from: number, to: number) => setBlock({ ...b, rows: moveItem(b.rows, from, to) });
   const r = useReorder(move);
@@ -243,12 +290,16 @@ function ListEditor({ b, setBlock, render, addRow, addLabel }: {
         {b.rows.map((x, i) => (
           <div key={i} data-drag className={`blk-item ${r.itemClass(i)}`}>
             <div className="blk-item-body">{render(x, (y) => setBlock({ ...b, rows: b.rows.map((z, j) => (j === i ? y : z)) }))}</div>
-            <RowTools i={i} n={b.rows.length} onMove={move} onRemove={() => setBlock({ ...b, rows: b.rows.filter((_, j) => j !== i) })} handle={r.handle(i)} />
+            <RowTools i={i} n={b.rows.length} onMove={move} onRemove={() => setBlock({ ...b, rows: b.rows.filter((_, j) => j !== i) })}
+              onCopy={() => setBlock({ ...b, rows: [...b.rows.slice(0, i + 1), { ...x }, ...b.rows.slice(i + 1)] })} handle={r.handle(i)} />
           </div>
         ))}
         <div className={`blk-end ${r.endClass}`} />
       </div>
-      <button type="button" className="btn small" onClick={() => setBlock({ ...b, rows: [...b.rows, addRow()] })}><Icon name="plus" size={13} /> {addLabel}</button>
+      <div className="blk-actions">
+        <button type="button" className="btn small" onClick={() => setBlock({ ...b, rows: [...b.rows, addRow()] })}><Icon name="plus" size={13} /> {addLabel}</button>
+      </div>
+      {paste && <PasteBox multiline label={paste.label} hint={paste.hint} onApply={(text) => setBlock({ ...b, rows: [...b.rows.filter((y) => String(y.v).trim()), ...paste.rows(text)] })} />}
     </>
   );
 }
@@ -304,6 +355,7 @@ function BlockBody({ b, setBlock, unitNames, listId }: { b: Block; setBlock: (b:
   }
   return (
     <ListEditor b={b} setBlock={setBlock} addLabel={t('blocks.addEntry')} addRow={() => ({ l: t('cards.rule'), t: 't', v: '' })}
+      paste={{ label: t('blocks.pasteEntries'), hint: t('blocks.pasteEntriesHint'), rows: (text) => pasteEntries(text).map(([l, v]) => ({ l: l.slice(0, LABEL_MAX), t: 't' as const, v: v.slice(0, TEXT_MAX) })) }}
       render={(x, set) => (
         <>
           <input className="text-input blk-item-label" value={x.l} maxLength={LABEL_MAX} placeholder={t('blocks.name')} aria-label={t('blocks.name')} onChange={(e) => set({ ...x, l: e.target.value })} />
@@ -318,44 +370,86 @@ function BlockBody({ b, setBlock, unitNames, listId }: { b: Block; setBlock: (b:
   );
 }
 
-/* ---------- Add a block ---------- */
+/* ---------- Add a block: modules (patterns), empty blocks, blocks of my other cards ---------- */
 
-function AddBlock({ onAdd, templates, onClose }: { onAdd: (b: Block) => void; templates: { unit: string; block: Block }[]; onClose: () => void }) {
+/** Labels of the modules' content in the player's language. */
+export function useModuleLabel() {
   const t = useT();
+  return (key: string) => t(k(key));
+}
+
+export function AddBlock({ onAdd, templates, onClose, room = MAX_LINES }: {
+  onAdd: (b: Block[]) => void; templates: { unit: string; block: Block }[]; onClose: () => void;
+  /** Rows still free on the card */
+  room?: number;
+}) {
+  const t = useT();
+  const L = useModuleLabel();
   const [q, setQ] = useState('');
+  const [tab, setTab] = useState<'modules' | 'empty' | 'mine'>('modules');
   const labels = { leader: t('sheet.leader'), keywords: t('cards.sec.keywords'), rule: t('cards.rule'), tier: t('blocks.tierDefault') };
-  const shown = templates.filter((x) => !q.trim() || `${x.unit} ${x.block.title}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const words = q.trim().toLowerCase();
+  const modName = (m: CardModule) => t(k(`mod.${m.id}.name`));
+  const modDesc = (m: CardModule) => t(k(`mod.${m.id}.desc`));
+  const mods = MODULES.filter((m) => !words || `${modName(m)} ${modDesc(m)}`.toLowerCase().includes(words));
+  const shown = templates.filter((x) => !words || `${x.unit} ${x.block.title}`.toLowerCase().includes(words));
   return (
     <div className="blk-add-panel" role="dialog" aria-label={t('blocks.add')}>
       <div className="blk-add-head">
         <strong>{t('blocks.add')}</strong>
         <IconButton icon="x" label={t('common.close')} onClick={onClose} />
       </div>
-      <p className="hint small">{t('blocks.emptyBlocks')}</p>
-      <div className="blk-kinds">
-        {BLOCK_KINDS.map((kind) => (
-          <button key={kind} type="button" className="blk-kind" onClick={() => onAdd(blankBlock(kind, t(k(`blocks.title.${kind}`)), labels))}>
-            <Icon name={KIND_ICON[kind]} size={18} />
-            <b>{t(k(`cards.kind.${kind}`))}</b>
-            <small>{t(k(`blocks.desc.${kind}`))}</small>
-          </button>
-        ))}
+      <div className="segmented view-switch blk-add-tabs" role="tablist">
+        <button role="tab" aria-selected={tab === 'modules'} className={tab === 'modules' ? 'on' : ''} onClick={() => setTab('modules')}>{t('blocks.tabModules')}</button>
+        <button role="tab" aria-selected={tab === 'empty'} className={tab === 'empty' ? 'on' : ''} onClick={() => setTab('empty')}>{t('blocks.emptyBlocks')}</button>
+        {templates.length > 0 && <button role="tab" aria-selected={tab === 'mine'} className={tab === 'mine' ? 'on' : ''} onClick={() => setTab('mine')}>{t('blocks.fromCards')}</button>}
       </div>
-      {templates.length > 0 && (
-        <>
-          <p className="hint small">{t('blocks.fromCards')}</p>
-          {templates.length > 6 && <input type="search" className="text-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('blocks.search')} aria-label={t('blocks.search')} />}
-          <ul className="blk-templates">
-            {shown.slice(0, 30).map((x, i) => (
-              <li key={i}>
-                <Icon name={KIND_ICON[x.block.kind]} size={15} />
-                <span><b>{x.block.title}</b> <small className="muted">{x.unit} · {t(k(`cards.kind.${x.block.kind}`))}{x.block.kind === 'table' && x.block.cols.length ? ` · ${x.block.cols.filter(Boolean).join(' ')}` : ''}</small></span>
-                <button type="button" className="btn small ghost" onClick={() => onAdd(copyBlock(x.block, false))}>{t('blocks.structure')}</button>
-                <button type="button" className="btn small" onClick={() => onAdd(copyBlock(x.block, true))}>{t('blocks.copy')}</button>
-              </li>
-            ))}
-          </ul>
-        </>
+      {tab !== 'empty' && <input type="search" className="text-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('blocks.search')} aria-label={t('blocks.search')} />}
+      {tab === 'modules' && MODULE_GROUPS.map((g) => {
+        const list = mods.filter((m) => m.group === g);
+        if (!list.length) return null;
+        return (
+          <div key={g} className="blk-mod-group">
+            <p className="blk-group-title">{t(k(`mod.group.${g}`))}</p>
+            <div className="blk-kinds">
+              {list.map((m) => {
+                const blocks = m.build(L);
+                const tooBig = moduleSize(blocks) > room;
+                return (
+                  <button key={m.id} type="button" className="blk-kind" disabled={tooBig} onClick={() => onAdd(blocks)} title={tooBig ? t('blocks.full') : undefined}>
+                    <Icon name={m.icon} size={18} />
+                    <b>{modName(m)}</b>
+                    <small>{modDesc(m)}</small>
+                    {blocks.length > 1 && <small className="blk-kind-count">{t('blocks.blocksN', { n: blocks.length })}</small>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+      {tab === 'empty' && (
+        <div className="blk-kinds">
+          {BLOCK_KINDS.map((kind) => (
+            <button key={kind} type="button" className="blk-kind" onClick={() => onAdd([blankBlock(kind, t(k(`blocks.title.${kind}`)), labels)])}>
+              <Icon name={KIND_ICON[kind]} size={18} />
+              <b>{t(k(`cards.kind.${kind}`))}</b>
+              <small>{t(k(`blocks.desc.${kind}`))}</small>
+            </button>
+          ))}
+        </div>
+      )}
+      {tab === 'mine' && (
+        <ul className="blk-templates">
+          {shown.slice(0, 40).map((x, i) => (
+            <li key={i}>
+              <Icon name={KIND_ICON[x.block.kind]} size={15} />
+              <span><b>{x.block.title}</b> <small className="muted">{x.unit} · {t(k(`cards.kind.${x.block.kind}`))}{x.block.kind === 'table' && x.block.cols.length ? ` · ${x.block.cols.filter(Boolean).join(' ')}` : ''}</small></span>
+              <button type="button" className="btn small ghost" onClick={() => onAdd([copyBlock(x.block, false)])}>{t('blocks.structure')}</button>
+              <button type="button" className="btn small" onClick={() => onAdd([copyBlock(x.block, true)])}>{t('blocks.copy')}</button>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
@@ -374,7 +468,8 @@ export function CardBlocksEditor({ lines, onChange, unitName = '', templates = [
   const isCost = useIsCost();
   const [advanced, setAdvanced] = useState(false);
   const [open, setOpen] = useState<Set<number>>(() => new Set());
-  const [adding, setAdding] = useState<number | null>(null);
+  // An empty card opens on the module library: the quickest start
+  const [adding, setAdding] = useState<number | null>(() => (lines.some((x) => !isRefRow(x) && x.t === 't' && String(x.v).startsWith('§section')) || lines.length > 1 ? null : 0));
   const listId = useMemo(() => `units-${Math.random().toString(36).slice(2, 8)}`, []);
   const { lead, blocks } = toBlocks(lines, (x) => isCost(x) || isRefRow(x), { stats: t('cards.sec.profile'), texts: t('cards.sec.rules') });
   const total = lines.length;
@@ -391,10 +486,11 @@ export function CardBlocksEditor({ lines, onChange, unitName = '', templates = [
     else n.add(i);
     return n;
   });
-  const insert = (at: number, b: Block) => {
-    if (total + 1 + b.rows.length > MAX_LINES) return;
-    save([...blocks.slice(0, at), b, ...blocks.slice(at)]);
-    setOpen(new Set([...[...open].map((n) => (n >= at ? n + 1 : n)), at]));
+  const insert = (at: number, add: Block[]) => {
+    if (!add.length || total + moduleSize(add) > MAX_LINES) return;
+    save([...blocks.slice(0, at), ...add, ...blocks.slice(at)]);
+    // The new blocks open (a whole sheet: only the first one)
+    setOpen(new Set([...[...open].map((n) => (n >= at ? n + add.length : n)), at]));
     setAdding(null);
   };
   const changeKind = (i: number, kind: SectionKind) => {
@@ -435,7 +531,7 @@ export function CardBlocksEditor({ lines, onChange, unitName = '', templates = [
               <span className="blk-tools">
                 <IconButton icon="up" size={14} label={t('colours.layerUp')} disabled={i === 0} onClick={() => move(i, i - 1)} />
                 <IconButton icon="down" size={14} label={t('colours.layerDown')} disabled={i === blocks.length - 1} onClick={() => move(i, i + 1)} />
-                <IconButton icon="copy" size={14} label={t('blocks.duplicate')} onClick={() => insert(i + 1, copyBlock(b, true))} />
+                <IconButton icon="copy" size={14} label={t('blocks.duplicate')} onClick={() => insert(i + 1, [copyBlock(b, true)])} />
                 <IconButton icon="trash" size={14} label={t('blocks.delete')} onClick={() => save(blocks.filter((_, j) => j !== i))} />
               </span>
             </header>
@@ -452,7 +548,7 @@ export function CardBlocksEditor({ lines, onChange, unitName = '', templates = [
                 <BlockBody b={b} setBlock={(x) => setBlock(i, x)} unitNames={unitNames} listId={`${listId}-${i}`} />
               </div>
             )}
-            {i < blocks.length - 1 && adding === i + 1 && <AddBlock templates={templates} onAdd={(x) => insert(i + 1, x)} onClose={() => setAdding(null)} />}
+            {i < blocks.length - 1 && adding === i + 1 && <AddBlock templates={templates} room={MAX_LINES - total} onAdd={(x) => insert(i + 1, x)} onClose={() => setAdding(null)} />}
             {i < blocks.length - 1 && (
               <button type="button" className="blk-insert" onClick={() => setAdding(adding === i + 1 ? null : i + 1)} aria-label={t('blocks.insertHere')} title={t('blocks.insertHere')}>
                 <Icon name="plus" size={12} /> <span>{t('blocks.insertHere')}</span>
@@ -462,14 +558,14 @@ export function CardBlocksEditor({ lines, onChange, unitName = '', templates = [
         ))}
         <div className={`blk-end ${r.endClass}`} />
       </div>
-      {adding === blocks.length && blocks.length === 0 ? <AddBlock templates={templates} onAdd={(x) => insert(0, x)} onClose={() => setAdding(null)} /> : null}
+      {adding === blocks.length && blocks.length === 0 ? <AddBlock templates={templates} room={MAX_LINES - total} onAdd={(x) => insert(0, x)} onClose={() => setAdding(null)} /> : null}
       <div className="field-row wrap">
         <button type="button" className="btn primary" disabled={total >= MAX_LINES} onClick={() => setAdding(adding === blocks.length ? null : blocks.length)}>
           <Icon name="plus" size={15} /> {t('blocks.add')}
         </button>
         <button type="button" className="link-button" onClick={() => setAdvanced(true)}>{t('blocks.advanced')}</button>
       </div>
-      {adding === blocks.length && blocks.length > 0 && <AddBlock templates={templates} onAdd={(x) => insert(blocks.length, x)} onClose={() => setAdding(null)} />}
+      {adding === blocks.length && blocks.length > 0 && <AddBlock templates={templates} room={MAX_LINES - total} onAdd={(x) => insert(blocks.length, x)} onClose={() => setAdding(null)} />}
     </div>
   );
 }

@@ -3,9 +3,12 @@ import { useT } from '../../core/i18n';
 import { setPageMeta } from '../../core/seo';
 import { Icon } from '../../core/ui/ui';
 import { sectionRow, statsRow, type InfoLine } from '../../paint/hobby/cards';
-import { blockTemplates } from '../../paint/hobby/blocks';
+import { blockTemplates, fromBlocks } from '../../paint/hobby/blocks';
+import { MODULES, MODULE_GROUPS, moduleSize } from '../../paint/hobby/modules';
+import { MAX_LINES } from '../../paint/hobby/cards';
+import { k } from '../../core/i18n';
 import type { Role } from '../../paint/hobby/deckCodec';
-import { CardBlocksEditor } from '../../paint/components/CardBlocks';
+import { CardBlocksEditor, useModuleLabel } from '../../paint/components/CardBlocks';
 import { GlossaryProvider } from '../../paint/components/Glossary';
 import { UnitCard, type CardView } from '../../paint/components/UnitCard';
 
@@ -82,6 +85,8 @@ const EXAMPLES: Example[] = [
 
 export function CardsLab() {
   const t = useT();
+  const L = useModuleLabel();
+  const [added, setAdded] = useState<string | null>(null);
   const [cards, setCards] = useState<Record<string, InfoLine[]>>(() => Object.fromEntries(EXAMPLES.map((e) => [e.id, e.info])));
   const [pick, setPick] = useState(EXAMPLES[0].id);
   const [wide, setWide] = useState(false);
@@ -125,6 +130,36 @@ export function CardsLab() {
             <UnitCard card={card} />
           </section>
         </div>
+        <section className="lab-modules">
+          <h2>{t('lab.modules')}</h2>
+          <p className="hint">{t('lab.modulesLead')}</p>
+          {added && <p className="notice small" role="status"><Icon name="check" size={14} /> {t('lab.added', { name: added, card: ex.name })}</p>}
+          {MODULE_GROUPS.map((g) => (
+            <div key={g} className="lab-mod-group">
+              <h3>{t(k(`mod.group.${g}`))}</h3>
+              <div className="lab-mod-grid">
+                {MODULES.filter((m) => m.group === g).map((m) => {
+                  const blocks = m.build(L);
+                  const name = t(k(`mod.${m.id}.name`));
+                  const view: CardView = { id: m.id, name, role: 'other', colour: '#1d2a5b', rows: fromBlocks([], blocks).filter((x) => x.l.trim()) };
+                  return (
+                    <article key={m.id} className="lab-mod">
+                      <header>
+                        <b>{name}</b>
+                        <small className="muted">{t(k(`mod.${m.id}.desc`))}</small>
+                      </header>
+                      <div className="lab-mod-preview"><UnitCard card={view} /></div>
+                      <button type="button" className="btn small" disabled={lines.length + moduleSize(blocks) > MAX_LINES}
+                        onClick={() => { setCards({ ...cards, [pick]: [...lines, ...fromBlocks([], blocks)] }); setAdded(name); }}>
+                        <Icon name="plus" size={13} /> {t('lab.addToCard')}
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </section>
       </GlossaryProvider>
     </div>
   );

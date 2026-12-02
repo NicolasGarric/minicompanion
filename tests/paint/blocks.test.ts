@@ -59,3 +59,15 @@ test('values are typed, cost tiers read and written', () => {
   assert.equal(tierLabel('10 models', 4), '10 models (4th+)');
   assert.equal(tierLabel('1 model', 1), '1 model');
 });
+
+test('quick entry: values, table rows and abilities pasted', async () => {
+  const { pasteValues, pasteRows, pasteEntries } = await import('../../src/paint/hobby/blocks.ts');
+  assert.deepEqual(pasteValues('6" 4 3+ 5  6+ 1'), ['6"', '4', '3+', '5', '6+', '1']);
+  assert.deepEqual(pasteValues('6" | 4 | 3+'), ['6"', '4', '3+']);
+  assert.deepEqual(pasteRows('Mist lance 24" 3 2+ 6 -2 2 [PIERCING 1]\nBlade Melee 3 3+ 4 0 1', 6), [
+    { name: 'Mist lance', cells: ['24"', '3', '2+', '6', '-2', '2'], chips: ['[PIERCING 1]'] },
+    { name: 'Blade', cells: ['Melee', '3', '3+', '4', '0', '1'], chips: [] },
+  ]);
+  assert.deepEqual(pasteRows('Big gun | 36" | D6', 3), [{ name: 'Big gun', cells: ['36"', 'D6'], chips: [] }]);
+  assert.deepEqual(pasteEntries('Fog walk: moves through walls.\nand mist.\nBrave: never flees'), [['Fog walk', 'moves through walls. and mist.'], ['Brave', 'never flees']]);
+});

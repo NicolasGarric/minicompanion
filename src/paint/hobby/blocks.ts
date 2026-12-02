@@ -109,3 +109,46 @@ export const tierLabel = (name: string, from: number) => (from > 1 ? `${name.tri
 
 export const isMarker = (x: InfoLine) => isSection(x);
 export { sectionInfo };
+
+/* ---------- Quick entry: paste what the player has (owner request 2026-12-02: simpler, faster) ---------- */
+
+/** "6\" 4 3+ 5 6+ 1" or "6\"|4|3+" or tab separated → the values in order. */
+export function pasteValues(text: string): string[] {
+  const s = text.trim();
+  if (!s) return [];
+  const sep = /[|\t;]/.test(s) ? /\s*[|\t;]\s*/ : /\s+/;
+  return s.split(sep).map((x) => x.trim()).filter(Boolean);
+}
+
+/**
+ * Table rows pasted one per line: the last `n` values are the cells, what comes before is the name;
+ * [BRACKETED] abilities anywhere on the line are kept apart. "Mist lance 24\" 3 2+ 6 -2 2 [PIERCING 1]".
+ * With | or tabs, the first part is the name and the next ones the cells.
+ */
+export function pasteRows(text: string, n: number): { name: string; cells: string[]; chips: string[] }[] {
+  return text.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+    const chips = [...line.matchAll(/\[[^\]]{1,60}\]/g)].map((m) => m[0]);
+    const rest = line.replace(/\[[^\]]{1,60}\]/g, ' ').trim();
+    if (/[|\t]/.test(rest)) {
+      const [name, ...cells] = rest.split(/\s*[|\t]\s*/);
+      return { name: name.trim(), cells: cells.slice(0, Math.max(n, 1)), chips };
+    }
+    const words = rest.split(/\s+/);
+    const cells = n > 0 ? words.slice(-n) : [];
+    return { name: words.slice(0, Math.max(0, words.length - cells.length)).join(' '), cells, chips };
+  }).filter((r) => r.name || r.cells.length);
+}
+
+/** Abilities pasted one per line, "Name: text" (a line without a colon continues the one above). */
+export function pasteEntries(text: string): [string, string][] {
+  const out: [string, string][] = [];
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    const m = /^([^:]{1,80}):\s*(.*)$/.exec(line);
+    if (m) out.push([m[1].trim(), m[2].trim()]);
+    else if (out.length) out[out.length - 1][1] = `${out[out.length - 1][1]} ${line}`.trim();
+    else out.push([line.slice(0, 80), '']);
+  }
+  return out;
+}

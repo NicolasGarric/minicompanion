@@ -908,3 +908,20 @@ npm run build      # type-check + production build
       tiers, walker with damaged profile, two-profile unit, older free rows card, empty card), the block editor beside
       the live card, reset per example, wide preview switch, example glossary; nothing is saved. Checked headless 1280 /
       390 px (blocks, table, drag to the top, library, chips, conversion of the older card; no overflow, no error).
+72. **Modules (patterns) and quick entry (2026-12-02, owner: "keep the first look; what I wanted is the module
+    architecture, simpler and efficient functions, many modules for stat sheets; check the visual, responsive")**, no
+    migration. First look kept (yellow bands, visible "insert a block" bar under each block; the CMS-like restyle removed).
+    - `src/paint/hobby/modules.ts` (tests): 27 modules in 5 groups, each inserting one or several ready blocks with
+      neutral labels in the player's language (`mod.c.*`, no game named): whole sheets (hero, squad, vehicle, monster,
+      quick), characteristics (profile, profile + special save as a shield, several profiles, profile as a table, free),
+      weapons and tables (ranged, melee, both, weapon with modes, free table), rules (abilities, core abilities as
+      chips, wargear abilities, aura, damaged profile), organisation (keywords, single / by size / rising costs,
+      composition and options, can lead, transport).
+    - "Add a block" = tabs Modules (search, groups, block count, disabled when the card is full) / Empty blocks / From my
+      other cards. An empty card opens on the modules.
+    - Quick entry (`pasteValues`, `pasteRows`, `pasteEntries` in `blocks.ts`, tests): a profile filled from one line
+      (`6" 4 3+ 5 6+ 1`), weapons pasted one per line (name, values, [abilities]; empty placeholder rows give way),
+      abilities pasted as "Name: text"; rows duplicate. Table columns are managed in a row above the table (name, ‹ › ×,
+      + Column); the table header shows the names aligned with the cells.
+    - Cards lab: "Module gallery" with every module previewed as a card and "Add to this card". Checked headless at 1280,
+      820 and 390 px (empty card → hero sheet, pasted profile and weapons, gallery add; no overflow, no error).
