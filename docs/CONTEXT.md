@@ -867,3 +867,10 @@ npm run build      # type-check + production build
     plain sections after the 11th edition import: the tab was still running the code from before the deploy (the live
     bundle has the new import); reload the page and import the file again ("Replace the whole datasheet"), or convert
     sections by hand with the kind select.
+67. **Share card: palette and QR code (2026-12-02, owner request)**, no migration: the square and story cards list the
+    miniature's colours (`paletteLines` in `recipe.ts`): swatch, zone, paint chosen or the closest paint of the catalogue
+    ("≈"), effect dots and the colour code; colours read from the photo are listed too (before, the panel stayed empty for a
+    photo of an already painted miniature). A QR code (existing `qrcode` dependency) leads to the player's profile `/u/handle`
+    (where gallery images marked "Show on my profile" are visible) when signed in, or to the scheme link; the share dialog
+    has "QR code on the card", a profile / scheme choice and a warning when the profile is private. Not on the compare card.
+    Checked headless (demo figure, square + story).

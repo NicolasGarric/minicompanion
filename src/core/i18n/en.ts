@@ -3128,6 +3128,16 @@ export const en = {
   "cards.colRight": "Move the column right",
   "cards.colRemove": "Remove the column",
   "cards.colsFrom": "Use the columns of another table…",
+  "card.palette": "Palette",
+  "card.qrProfile": "Scan: my profile and gallery (@{handle})",
+  "card.qrScheme": "Scan: open this scheme",
+  "share.qr": "QR code on the card",
+  "share.qrProfile": "To my profile",
+  "share.qrScheme": "To this scheme",
+  "share.qrPrivate": "Your profile is private: the QR code leads to a hidden page until you make it public.",
+  "share.qrGallery": "For the photo to show there, use “Save to my gallery” and keep “Show on my profile” ticked in My account.",
+  "share.qrAccount": "My account",
+  "share.qrSignin": "Signed in, the QR code can lead to your profile and gallery; here it opens the scheme.",
 } as const;
 
 export type MessageKey = keyof typeof en;

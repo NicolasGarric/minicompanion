@@ -5,6 +5,7 @@ import { generateCard, schemeLink, type CardFormat } from '../lib/share';
 import { download, slug } from '../../core/lib/image';
 import { track } from '../../core/analytics';
 import { Icon, Modal, Segmented } from '../../core/ui/ui';
+import { useSession } from '../../core/auth/session';
 
 /** "My scheme" card: story / square image + public link. */
 export function ShareDialog() {
@@ -19,6 +20,11 @@ export function ShareDialog() {
   const [blob, setBlob] = useState<Blob | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [link, setLink] = useState('');
+  // QR code on the card (owner request 2026-12-02): the player's profile (gallery) or the scheme link
+  const profile = useSession((s) => s.profile);
+  const [qrOn, setQrOn] = useState(true);
+  const [qrTo, setQrTo] = useState<'profile' | 'scheme'>(profile ? 'profile' : 'scheme');
+  const target = profile && qrTo === 'profile' ? 'profile' : 'scheme';
 
   useEffect(() => {
     let cancelled = false;
@@ -26,7 +32,10 @@ export function ShareDialog() {
     setPreview(null);
     (async () => {
       const l = await schemeLink(projectName, zones);
-      const b = await generateCard({ format, name: projectName, zones, primer, library, lang, link: l });
+      const qr = !qrOn || format === 'compare' ? undefined : target === 'profile' && profile
+        ? { url: `${location.origin}/u/${profile.handle}`, caption: t('card.qrProfile', { handle: profile.handle }) }
+        : { url: l, caption: t('card.qrScheme') };
+      const b = await generateCard({ format, name: projectName, zones, primer, library, lang, link: l, qr });
       if (cancelled) return;
       url = URL.createObjectURL(b);
       setLink(l);
@@ -38,7 +47,8 @@ export function ShareDialog() {
       cancelled = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [format, lang, projectName, zones, primer, library]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [format, lang, projectName, zones, primer, library, qrOn, target, profile?.handle]);
 
   const file = () => new File([blob!], `${slug(projectName)}-${format}.png`, { type: 'image/png' });
   const canShareFile = !!blob && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file()] });
@@ -77,6 +87,22 @@ export function ShareDialog() {
         <div className={`share-preview ${format}`}>
           {preview ? <img src={preview} alt={t('share.previewAlt')} /> : <span className="spinner" />}
         </div>
+        {format !== 'compare' && (
+          <div className="share-qr">
+            <label className="check"><input type="checkbox" checked={qrOn} onChange={(e) => setQrOn(e.target.checked)} /> {t('share.qr')}</label>
+            {qrOn && profile && (
+              <Segmented<'profile' | 'scheme'> value={target} onChange={setQrTo}
+                options={[{ value: 'profile', label: t('share.qrProfile') }, { value: 'scheme', label: t('share.qrScheme') }]} />
+            )}
+            {qrOn && target === 'profile' && profile && (
+              <p className="hint small">
+                {profile.is_public === false ? <>{t('share.qrPrivate')} </> : null}
+                {t('share.qrGallery')} <a href="/account">{t('share.qrAccount')}</a>
+              </p>
+            )}
+            {qrOn && !profile && <p className="hint small">{t('share.qrSignin')}</p>}
+          </div>
+        )}
         <div className="share-actions">
           <button
             className="btn primary"

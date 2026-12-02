@@ -1,5 +1,6 @@
 import type { Primer, Zone } from '../types';
-import { paintById } from '../store';
+import { allPaints, paintById } from '../store';
+import { nearestPaints } from '../../core/lib/color';
 import { isUnpaintedColour } from '../engine/engine';
 import type { Library } from '../storage/db';
 import { k, translate, type Lang } from '../../core/i18n';
@@ -61,4 +62,50 @@ export function recipeToText(title: string, lines: RecipeLine[], lang?: Lang): s
   lines.forEach((l) => l.steps.forEach((s) => s.brand !== t('recipe.customMix') && pots.add(`${s.name} (${s.brand})`)));
   out.push(...[...pots].sort().map((p) => `- ${p}`), '', `_${t('legal.short')}_`);
   return out.join('\n');
+}
+
+export interface PaletteLine {
+  zone: string;
+  hex: string;
+  /** Paint chosen for the zone, or the closest paint of the catalogue ("≈") when the colour comes from the photo */
+  paint?: string;
+  near?: boolean;
+  /** Colours of the effects (wash, drybrush, highlight) */
+  dots: string[];
+}
+
+/**
+ * The colours of the miniature for the share card (owner request 2026-12-02): every painted zone with
+ * its paint, and every colour read from the photo with the closest paint, each with its colour code.
+ * Background zones are left out; the same colour is listed once.
+ */
+export function paletteLines(zones: Zone[], lib: Library, lang?: Lang, primer: Primer | null = null): PaletteLine[] {
+  const t = (key: string) => translate(k(key), undefined, lang);
+  const out: PaletteLine[] = [];
+  const seen = new Set<string>();
+  const paints = allPaints(lib);
+  const named = (id?: string) => {
+    const p = paintById(id, lib);
+    return p ? `${p.name} · ${p.brand === 'Custom' ? t('brand.Custom') : p.brand}` : undefined;
+  };
+  if (primer?.kind === 'paint') {
+    out.push({ zone: t('primer.title'), hex: primer.hex.toUpperCase(), paint: named(primer.paintId), dots: [] });
+    seen.add(primer.hex.toUpperCase());
+  }
+  for (const z of zones) {
+    if (!z.visible || z.isBackground) continue;
+    const hex = z.base.hex.toUpperCase();
+    if (seen.has(hex)) continue;
+    seen.add(hex);
+    const chosen = named(z.base.paintId);
+    const near = chosen ? undefined : nearestPaints(hex, paints, 1)[0]?.paint;
+    out.push({
+      zone: z.name,
+      hex,
+      paint: chosen ?? (near ? `${near.name} · ${near.brand === 'Custom' ? t('brand.Custom') : near.brand}` : undefined),
+      near: !chosen && !!near,
+      dots: [z.wash.enabled && z.wash.hex, z.drybrush.enabled && z.drybrush.hex, z.highlight.enabled && z.highlight.hex].filter((x): x is string => !!x),
+    });
+  }
+  return out;
 }

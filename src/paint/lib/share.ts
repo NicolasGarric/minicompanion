@@ -4,7 +4,8 @@ import type { Library } from '../storage/db';
 import { engine } from '../engine/engine';
 import { renderOffscreen } from './render';
 import { translate, type Lang } from '../../core/i18n';
-import { buildRecipe } from './recipe';
+import { paletteLines } from './recipe';
+import QRCode from 'qrcode';
 
 import { APP_NAME } from '../../core/brand';
 import { DISPLAY, drawCover, fitText, FONT, wrap } from '../../core/lib/card';
@@ -149,8 +150,10 @@ export async function generateCard(opts: {
   library: Library;
   lang: Lang;
   link: string;
+  /** QR code printed on the card (owner request 2026-12-02): the player's profile, or the scheme link */
+  qr?: { url: string; caption: string };
 }): Promise<Blob> {
-  const { format, name, zones, primer, library, lang } = opts;
+  const { format, name, zones, primer, library, lang, qr } = opts;
   const t = (key: Parameters<typeof translate>[0], vars?: Record<string, string | number>) => translate(key, vars, lang);
   await Promise.allSettled([document.fonts.load(`700 64px ${FONT}`), document.fonts.load(`400 28px ${FONT}`), document.fonts.load(`400 52px ${DISPLAY}`)]);
 
@@ -211,42 +214,71 @@ export async function generateCard(opts: {
     ctx.font = `500 22px ${FONT}`;
     ctx.fillText(t('card.reference'), ix + 12, iy + inset - 12);
 
-    // Swatches + paint names
-    const lines = buildRecipe(zones, library, lang, primer);
-    // Rows must end above the footer rule (story: H-200, square: H-150).
-    const maxRows = story ? 6 : 7;
-    const rowH = story ? 76 : 96;
-    let y = list.y;
-    for (const l of lines.slice(0, maxRows)) {
-      const base = l.steps[0];
-      ctx.fillStyle = base.hex;
+    // Palette of the miniature: swatch, zone, paint (chosen, or ≈ closest), colour code
+    const lines = paletteLines(zones, library, lang, primer);
+    const qrSize = story ? 230 : 210;
+    // QR code: under the palette (square), right of it (story)
+    const qrBox = qr ? (story ? { x: W - pad - qrSize, y: list.y + 40 } : { x: list.x, y: 870 - qrSize - 34 }) : null;
+    const listW = qrBox && story ? list.w - qrSize - 40 : list.w;
+    ctx.fillStyle = '#ff4f7b';
+    ctx.font = `700 ${story ? 26 : 22}px ${FONT}`;
+    ctx.fillText(t('card.palette'), list.x, list.y + (story ? 4 : 14));
+    const top = list.y + (story ? 30 : 40);
+    const bottom = qrBox && !story ? qrBox.y - 24 : story ? H - 230 : 870;
+    const rowH = story ? 76 : 70;
+    const maxRows = Math.max(1, Math.floor((bottom - top) / rowH));
+    let y = top;
+    for (const l of lines.slice(0, lines.length > maxRows ? maxRows - 1 : maxRows)) {
+      ctx.fillStyle = l.hex;
       ctx.beginPath();
-      ctx.roundRect(list.x, y, 56, 56, 12);
+      ctx.roundRect(list.x, y, 52, 52, 12);
       ctx.fill();
       ctx.strokeStyle = 'rgba(29,42,91,0.35)';
       ctx.lineWidth = 2;
       ctx.stroke();
-      // Effect dots (wash / drybrush / highlight)
-      l.steps.slice(1).forEach((s, i) => {
-        ctx.fillStyle = s.hex;
+      l.dots.forEach((hex, i) => {
+        ctx.fillStyle = hex;
         ctx.beginPath();
-        ctx.arc(list.x + 70 + i * 22, y + 46, 9, 0, Math.PI * 2);
+        ctx.arc(list.x + 64 + i * 18, y + 44, 7, 0, Math.PI * 2);
         ctx.fill();
       });
-      const tx = list.x + (story ? 150 : 140);
-      const tw = list.w - (tx - list.x);
-      ctx.fillStyle = '#3e4a7a';
-      ctx.font = `500 ${story ? 24 : 22}px ${FONT}`;
-      ctx.fillText(fitText(ctx, l.zone, tw), tx, y + 22);
+      const tx = list.x + (l.dots.length ? 64 + l.dots.length * 18 + 4 : 68);
+      const tw = listW - (tx - list.x);
+      ctx.font = `700 ${story ? 22 : 19}px ${FONT}`;
+      const code = l.hex;
+      const cw = ctx.measureText(code).width;
       ctx.fillStyle = '#1d2a5b';
-      ctx.font = `600 ${story ? 30 : 26}px ${FONT}`;
-      ctx.fillText(fitText(ctx, base.brand ? `${base.name} · ${base.brand}` : base.name, tw), tx, y + 56);
+      ctx.fillText(code, list.x + listW - cw, y + 20);
+      ctx.fillStyle = '#3e4a7a';
+      ctx.font = `500 ${story ? 22 : 19}px ${FONT}`;
+      ctx.fillText(fitText(ctx, l.zone, tw - cw - 12), tx, y + 20);
+      ctx.fillStyle = '#1d2a5b';
+      ctx.font = `600 ${story ? 26 : 22}px ${FONT}`;
+      ctx.fillText(fitText(ctx, l.paint ? `${l.near ? '≈ ' : ''}${l.paint}` : code, tw), tx, y + 48);
       y += rowH;
     }
     if (lines.length > maxRows) {
       ctx.fillStyle = '#3e4a7a';
-      ctx.font = `500 24px ${FONT}`;
-      ctx.fillText(t('card.more', { count: lines.length - maxRows }), list.x, y + 24);
+      ctx.font = `500 22px ${FONT}`;
+      ctx.fillText(t('card.more', { count: lines.length - (maxRows - 1) }), list.x, y + 24);
+    }
+    if (qr && qrBox) {
+      const q = document.createElement('canvas');
+      await QRCode.toCanvas(q, qr.url, { margin: 1, width: qrSize, errorCorrectionLevel: qr.url.length > 120 ? 'L' : 'M', color: { dark: '#1d2a5b', light: '#fffaf0' } });
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(qrBox.x - 8, qrBox.y - 8, qrSize + 16, qrSize + 16, 14);
+      ctx.fillStyle = '#fffaf0';
+      ctx.fill();
+      ctx.strokeStyle = '#1d2a5b';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+      ctx.drawImage(q, qrBox.x, qrBox.y, qrSize, qrSize);
+      ctx.fillStyle = '#1d2a5b';
+      ctx.font = `600 ${story ? 22 : 19}px ${FONT}`;
+      if (story) wrap(ctx, qr.caption, qrBox.x - 8, qrBox.y + qrSize + 40, qrSize + 16, 28);
+      else wrap(ctx, qr.caption, qrBox.x + qrSize + 24, qrBox.y + 30, list.w - qrSize - 24, 26);
     }
   }
 
