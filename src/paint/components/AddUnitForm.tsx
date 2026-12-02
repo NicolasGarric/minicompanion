@@ -3,7 +3,8 @@ import { k, useT } from '../../core/i18n';
 import { Icon } from '../../core/ui/ui';
 import { cleanInfo, type InfoLine } from '../hobby/cards';
 import { ROLES, STAGES, useHobby, type Army, type Role, type Stage, type Unit } from '../hobby/store';
-import { InfoEditor } from './UnitCard';
+import { CardBlocksEditor } from './CardBlocks';
+import { blockTemplates } from '../hobby/blocks';
 
 /** Name of the cost of an army: its own (Points, Power, Crowns…) or the "Points" label. */
 export function useCostLabel() {
@@ -95,7 +96,7 @@ export function AddUnitForm({ army, onAdded }: { army: Army; onAdded?: (id: stri
       <button type="button" className="link-button" aria-expanded={open} onClick={() => setOpen(!open)}>
         {t(open ? 'mini.hideCard' : 'mini.showCard')}{f.info.length ? ` (${f.info.length})` : ''}
       </button>
-      {open && <InfoEditor lines={f.info} onChange={(info) => set({ info })} />}
+      {open && <CardBlocksEditor lines={f.info} onChange={(info) => set({ info })} unitName={f.name} templates={blockTemplates(armies.flatMap((a) => a.units))} unitNames={[...new Set(armies.flatMap((a) => a.units.map((u) => u.name)))]} />}
       <div className="nav-row">
         <button className="btn primary" disabled={!f.name.trim()}><Icon name="plus" size={16} /> {t('pile.addUnit')}</button>
       </div>

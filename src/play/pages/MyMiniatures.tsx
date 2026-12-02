@@ -41,6 +41,7 @@ export function MyMiniatures() {
           <h1>{t('mini.title')}</h1>
           <p className="lead">{t('mini.lead')}</p>
         </div>
+        <a className="btn ghost" href="/play/cards-lab"><Icon name="grid" size={15} /> {t('lab.link')}</a>
       </div>
       <PileSyncBanner />
       <div className="field-row wrap">

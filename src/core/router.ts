@@ -26,6 +26,7 @@ export type RouteName =
   | 'play.quick'
   | 'play.mine'
   | 'play.miniatures'
+  | 'play.cardsLab'
   | 'play.lists'
   | 'play.list'
   | 'play.new'
@@ -98,6 +99,7 @@ const ROUTES: { pattern: string; name: RouteName; section: Section }[] = [
   { pattern: 'play/quick', name: 'play.quick', section: 'play' },
   { pattern: 'play/mine', name: 'play.mine', section: 'play' },
   { pattern: 'play/miniatures', name: 'play.miniatures', section: 'play' },
+  { pattern: 'play/cards-lab', name: 'play.cardsLab', section: 'play' },
   { pattern: 'play/lists', name: 'play.lists', section: 'play' },
   { pattern: 'play/list/:id', name: 'play.list', section: 'play' },
   { pattern: 'play/new', name: 'play.new', section: 'play' },

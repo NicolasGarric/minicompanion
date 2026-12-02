@@ -39,6 +39,7 @@ import { SharedDeck } from './paint/components/DeckCards';
 import { TableGen } from './play/pages/TableGen';
 import { RulesLinks } from './play/pages/RulesLinks';
 import { MyMiniatures } from './play/pages/MyMiniatures';
+import { CardsLab } from './play/pages/CardsLab';
 import { SignOutPage } from './core/auth/SignOutPage';
 import { CommunityLists } from './play/pages/CommunityLists';
 import { CommunityList } from './play/pages/CommunityList';
@@ -117,6 +118,7 @@ function Page({ route }: { route: Route }) {
     case 'play.tablegen': return <TableGen />;
     case 'play.rules': return <RulesLinks />;
     case 'play.miniatures': return <MyMiniatures />;
+    case 'play.cardsLab': return <CardsLab />;
     case 'play.lists': return <CommunityLists />;
     case 'play.list': return <CommunityList id={route.params.id ?? ''} />;
     case 'play.campaigns': return <Campaigns />;

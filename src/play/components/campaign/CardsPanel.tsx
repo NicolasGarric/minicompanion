@@ -4,7 +4,8 @@ import { supabase } from '../../../core/auth/supabase';
 import { Icon } from '../../../core/ui/ui';
 import { cleanInfo, diffInfo, markRows, sumOf, type Groups, type InfoChange, type InfoLine } from '../../../paint/hobby/cards';
 import { useHobby } from '../../../paint/hobby/store';
-import { InfoEditor, SwipeDeck, pileUrl, type CardView } from '../../../paint/components/UnitCard';
+import { SwipeDeck, pileUrl, type CardView } from '../../../paint/components/UnitCard';
+import { CardBlocksEditor } from '../../../paint/components/CardBlocks';
 import { usePointsLabels } from '../../../paint/pages/Decks';
 import { campaignError, type Board, type CampId, type LogRow, type Member } from '../../lib/narrative';
 import type { Role } from '../../../paint/hobby/deckCodec';
@@ -179,7 +180,7 @@ function Evolve({ cards, busy, onSave }: { cards: CCard[]; busy: boolean; onSave
       </label>
       {card && (
         <>
-          <InfoEditor lines={lines} onChange={setLines} />
+          <CardBlocksEditor lines={lines} onChange={setLines} unitName={card.name} />
           <label className="field">
             <span>{t('cards.evolveWhy')}</span>
             <input className="text-input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('cards.evolveWhyPlaceholder')} />

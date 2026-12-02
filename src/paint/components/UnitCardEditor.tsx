@@ -1,8 +1,9 @@
 import { k, useT } from '../../core/i18n';
-import { isRefRow } from '../../core/lib/refLinks';
-import { cleanInfo, isSection, sectionInfo, type InfoLine } from '../hobby/cards';
+import { cleanInfo, type InfoLine } from '../hobby/cards';
 import { ROLES, cardPhotoOf, useHobby, type Army, type Role, type Unit } from '../hobby/store';
-import { CardRefsEditor, InfoEditor, UnitCard, useInfoOf, type CardView } from './UnitCard';
+import { CardRefsEditor, UnitCard, useInfoOf, type CardView } from './UnitCard';
+import { CardBlocksEditor } from './CardBlocks';
+import { blockTemplates } from '../hobby/blocks';
 import { useCostLabel, useCostLabels } from './AddUnitForm';
 
 const sameLabel = (x: InfoLine, labels: string[]) => x.t === 'n' && labels.some((l) => l.trim().toLowerCase() === x.l.trim().toLowerCase());
@@ -25,9 +26,9 @@ export function UnitCardEditor({ army, unit, urls, basics = false }: { army: Arm
   const all = armies.flatMap((a) => a.units);
   const linkedHere = all.some((u) => u.linkedTo === unit.id);
   const targets = all.filter((u) => u.id !== unit.id && !u.linkedTo);
-  const labels = [...new Set(all.flatMap((u) => u.info ?? []).filter((x) => !isRefRow(x)).map((x) => x.l.trim()).filter(Boolean))].slice(0, 60);
-  // Columns of the tables already on the player's cards, to start a new table the same way
-  const knownCols = all.flatMap((u) => (u.info ?? []).filter(isSection).map(sectionInfo).filter((s) => s.kind === 'table').map((s) => s.cols));
+  // Blocks of the player's other cards, to start a block from (block editor, 2026-12-02)
+  const templates = blockTemplates(all.filter((u) => u.id !== unit.id));
+  const unitNames = [...new Set(all.filter((u) => u.id !== unit.id).map((u) => u.name))];
   const ph = cardPhotoOf(unit);
   const target = all.find((u) => u.id === unit.linkedTo);
   const costRow = lines.find((x) => sameLabel(x, costLabels));
@@ -83,7 +84,7 @@ export function UnitCardEditor({ army, unit, urls, basics = false }: { army: Arm
           </label>
           <div className="field">
             <span>{t('cards.info')}</span>
-            <InfoEditor lines={lines} suggestions={labels} onChange={(info) => set({ info })} unitName={unit.name} knownCols={knownCols} />
+            <CardBlocksEditor lines={lines} onChange={(info) => set({ info })} unitName={unit.name} templates={templates} unitNames={unitNames} />
           </div>
           <div className="field">
             <span>{t('refs.title')}</span>

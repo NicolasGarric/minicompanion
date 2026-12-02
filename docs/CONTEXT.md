@@ -890,3 +890,21 @@ npm run build      # type-check + production build
     `§section:stats:label=shape|…` (`statsRow`, `shapeOf` in `cards.ts`, tests; defaults not written, renaming a box keeps
     its shape); boxes keep the player's order (the shield was moved to the end before). Other automatic look left: a section
     titled "Damaged…" / "Endommagé…" shows in red.
+71. **Block editor for unit cards + cards lab (2026-12-02, owner request "much easier, like a CMS block editor")**, no
+    migration. Owner answers: list of blocks + live preview; empty neutral blocks + blocks of my other cards; drag and drop
+    + arrows; scope question unanswered → unit cards first (rules and lists may follow).
+    - `src/paint/hobby/blocks.ts` (tests): a card = lead rows (cost, links) + blocks (title, kind, columns, box shapes,
+      rows) stored as before; `toBlocks` / `fromBlocks`, `blankBlock`, `copyBlock` (full or structure only),
+      `blockTemplates` (blocks of the player's other cards), `moveItem`, `typedValue`, cost tier helpers.
+    - `CardBlocks.tsx` (`CardBlocksEditor`): blocks fold (kind icon, title, kind and count), toolbar (drag handle ⠿,
+      up / down, duplicate, delete), round "+" between blocks and "Add a block" (library: 6 neutral kinds with a short
+      description, then "From my other cards" with "Structure only" / "Copy"); forms per kind: characteristic tiles
+      (label, value, shape), a real table (named columns with ‹ › ×, name, cells, abilities, rows draggable), entries
+      (name + text), chips typed with Enter, cost tiers (size, from copy n°, cost), leads (leader / support + unit name
+      suggestions); changing a block's kind converts its rows. Drag and drop with pointer events (mouse + touch, no
+      dependency). "Advanced mode (rows)" keeps the old `InfoEditor`. Used in the card editor (list Build tab, My pile),
+      the add-unit form and campaign card evolution; list rows ("In this list only") keep the plain editor.
+    - `/play/cards-lab` (link on Play › My miniatures, noindex): 6 example cards with invented data (hero, squad with cost
+      tiers, walker with damaged profile, two-profile unit, older free rows card, empty card), the block editor beside
+      the live card, reset per example, wide preview switch, example glossary; nothing is saved. Checked headless 1280 /
+      390 px (blocks, table, drag to the top, library, chips, conversion of the older card; no overflow, no error).
