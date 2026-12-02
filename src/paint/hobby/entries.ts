@@ -8,7 +8,7 @@
  * unit has the unit id as key (so lists made before keep working); a second use gets a new uuid with
  * `u` = the unit id. `entries` keeps the rows of each key (missing = no list rows).
  */
-import { cleanInfo, isSection, sectionRow, splitSections, MAX_CARDS, MAX_LINES, type Groups, type InfoLine } from './cards.ts';
+import { cleanInfo, isSection, splitSections, MAX_CARDS, MAX_LINES, type Groups, type InfoLine } from './cards.ts';
 
 export interface Entry {
   /** The unit when the key is not the unit id itself (second use of a unit in the list) */
@@ -16,8 +16,16 @@ export interface Entry {
   rows: InfoLine[];
   /** Rows and sections of the card hidden in this list (owner request 2026-12-01), see `hideKey` */
   hide?: string[];
+  /** List choices (migration 36): enhancement or upgrade taken (rule name), cost tier (label of a costs row), warlord */
+  enh?: string;
+  tier?: string;
+  warlord?: boolean;
 }
 export type Entries = Record<string, Entry>;
+
+/** Hidden keys per entry and their length (migration 36: 120 keys of 170 characters, were 80 of 70) */
+export const HIDE_MAX = 120;
+export const HIDE_KEY_MAX = 170;
 
 /** Unit of an entry key. */
 export const unitOf = (key: string, entries?: Entries) => entries?.[key]?.u ?? key;
@@ -43,8 +51,8 @@ export function mergeEntryRows(card: InfoLine[], rows: InfoLine[]): InfoLine[] {
   return [
     ...r.lead,
     ...c.lead.filter((x) => !r.lead.some((y) => same(x, y))),
-    ...c.sections.filter((s) => !titles.has(norm(s.title))).flatMap((s) => [sectionRow(s.title), ...s.rows]),
-    ...r.sections.flatMap((s) => [sectionRow(s.title), ...s.rows]),
+    ...c.sections.filter((s) => !titles.has(norm(s.title))).flatMap((s) => [s.head, ...s.rows]),
+    ...r.sections.flatMap((s) => [s.head, ...s.rows]),
   ];
 }
 
@@ -88,8 +96,13 @@ export function cleanEntries(g: Groups, entries: Entries | undefined): Entries {
     if (!keys.has(k) || !e || typeof e !== 'object') continue;
     const rows = cleanInfo(Array.isArray(e.rows) ? e.rows : []).slice(0, MAX_LINES);
     const u = typeof e.u === 'string' && e.u !== k ? e.u : undefined;
-    const hide = [...new Set((Array.isArray(e.hide) ? e.hide : []).filter((h): h is string => typeof h === 'string' && !!h).map((h) => h.slice(0, 70)))].slice(0, 80);
-    if (u || rows.length || hide.length) out[k] = { ...(u ? { u } : null), rows, ...(hide.length ? { hide } : null) };
+    const hide = [...new Set((Array.isArray(e.hide) ? e.hide : []).filter((h): h is string => typeof h === 'string' && !!h).map((h) => h.slice(0, HIDE_KEY_MAX)))].slice(0, HIDE_MAX);
+    const enh = typeof e.enh === 'string' && e.enh.trim() ? e.enh.trim().slice(0, 80) : undefined;
+    const tier = typeof e.tier === 'string' && e.tier.trim() ? e.tier.trim().slice(0, 80) : undefined;
+    const warlord = e.warlord === true ? true : undefined;
+    if (u || rows.length || hide.length || enh || tier || warlord) {
+      out[k] = { ...(u ? { u } : null), rows, ...(hide.length ? { hide } : null), ...(enh ? { enh } : null), ...(tier ? { tier } : null), ...(warlord ? { warlord } : null) };
+    }
   }
   return out;
 }
@@ -122,3 +135,25 @@ export function applyHide(rows: InfoLine[], hide?: string[]): InfoLine[] {
 
 /** The card of an entry as the list shows it: list rows on top, hidden rows and sections taken out. */
 export const entryCard = (card: InfoLine[], e?: Entry) => applyHide(mergeEntryRows(card, e?.rows ?? []), e?.hide);
+
+/**
+ * Attaches an entry to another one's group (a leader joins the unit it leads), or takes it out of its
+ * group when `target` is null. The group keeps the bodyguard first.
+ */
+export function attachEntry(g: Groups, key: string, target: string | null): Groups {
+  if (key === target) return g;
+  const without = g.map((grp) => grp.filter((k) => k !== key)).filter((grp) => grp.length);
+  if (!target) {
+    const at = g.findIndex((grp) => grp.includes(key));
+    if (at < 0 || g[at].length === 1) return g;
+    const out = without.slice();
+    const pos = out.findIndex((grp) => grp.includes(g[at].find((k) => k !== key)!));
+    out.splice(pos + 1, 0, [key]);
+    return out;
+  }
+  const ti = without.findIndex((grp) => grp.includes(target));
+  if (ti < 0) return g;
+  const out = without.slice();
+  out[ti] = [...out[ti], key];
+  return out;
+}

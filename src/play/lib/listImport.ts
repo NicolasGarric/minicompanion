@@ -7,6 +7,10 @@
  * Formats (owner decision 2026-11-28, other apps later when the owner has samples): the official app
  * export ("Name (90 Points)", • / ◦ bullets, CHARACTERS / BATTLELINE… sections, "Attached unit") and a
  * free format (one unit per line with points anywhere). Pure, no imports: unit-tested with plain Node.
+ *
+ * Newer official exports (owner sample 2026-12-02) nest by indentation: "• 1x Theyn" followed by deeper
+ * "• 1x weapon" lines is a model with its wargear; the header names the detachments with their points
+ * ("Name (3 Detachment Points)"), a force disposition line and the battle size ("Size (2000 points)").
  */
 
 export type ImportRole = 'leader' | 'troop' | 'elite' | 'support' | 'other';
@@ -36,6 +40,11 @@ export interface ImportedList {
   total: number | null;
   limit: number | null;
   units: ImportedUnit[];
+  /** Detachments named in the header, with their points when given */
+  detachments?: { name: string; dp?: number }[];
+  /** Battle size ("Strike Force") and force disposition named in the header */
+  size?: string | null;
+  disposition?: string | null;
 }
 
 const PTS = String.raw`(\d{1,3}(?:[.,\s]\d{3})+|\d{1,5})\s*(?:pts?|points?|pt|ポイント)\b`;
@@ -78,14 +87,25 @@ export function detectFormat(text: string): ImportFormat {
   return 'free';
 }
 
+const DP = /^(.*?)\s*\(\s*(\d{1,2})\s*(?:detachment points?|dp)\s*\)\s*$/i;
+
 /** Header lines: list name + total (first line with points), faction, battle size limit. */
 function preamble(lines: string[], isUnit: (l: string) => boolean, isSection: (l: string) => boolean) {
   let name: string | null = null, faction: string | null = null, total: number | null = null, limit: number | null = null;
+  let size: string | null = null;
+  const detachments: { name: string; dp?: number }[] = [];
+  const others: string[] = [];
   let i = 0;
   for (; i < lines.length; i++) {
     const l = lines[i];
     // The first line is the list header unless a unit starts right away (its bullets follow)
-    if (isSection(l) || (isUnit(l) && (i > 0 || /^\s*[•◦]/.test(lines[1] ?? '')))) break;
+    // A unit line is followed by its bullets; a header line with points (battle size) is not
+    if (isSection(l) || (isUnit(l) && /^\s*[•◦]/.test(lines[i + 1] ?? ''))) break;
+    const d = DP.exec(l.trim());
+    if (d) {
+      detachments.push({ name: clean(d[1]).slice(0, 60), dp: Number(d[2]) });
+      continue;
+    }
     const p = new RegExp(PTS, 'i').exec(l);
     const text = clean(l.replace(new RegExp(PTS, 'gi'), ' ').replace(/[[\](){}+]+/g, ' ').replace(/\b(limit|army roster)\b/gi, ' '));
     if (p && name === null && total === null) {
@@ -96,10 +116,18 @@ function preamble(lines: string[], isUnit: (l: string) => boolean, isSection: (l
       if (paren && !faction) faction = clean(paren[1]).slice(0, 80);
     } else if (p && !/detachment|détachement/i.test(l)) {
       const v = toInt(p[1]);
-      if (total === null || v >= total) limit = v;
+      if (total === null || v >= total) {
+        limit = v;
+        if (text && text.length <= 40) size = text;
+      }
     } else if (!p && !faction && text && !/:/.test(l)) faction = text.slice(0, 80);
+    else if (!p && faction && text && !/:/.test(l) && text.length <= 60) others.push(text);
   }
-  return { name: name?.slice(0, 80) ?? null, faction, total, limit, start: i };
+  // Older exports name the detachment alone on a line; newer ones give its points and a disposition line
+  let disposition: string | null = null;
+  if (!detachments.length && others.length) detachments.push({ name: others.shift()! });
+  if (others.length) disposition = others[0];
+  return { name: name?.slice(0, 80) ?? null, faction, total, limit, size, disposition, detachments, start: i };
 }
 
 // --- Official app export --------------------------------------------------------------------------
@@ -109,7 +137,11 @@ const APP_SECTION = /^[A-Z][A-Z0-9 '&\-/]{2,}$/;
 function parseApp(lines: string[]): ImportedList {
   const pre = preamble(lines, (l) => APP_UNIT.test(l) && !/detachment|strike force|incursion|onslaught|combat patrol/i.test(l), (l) => APP_SECTION.test(l.trim()));
   const body = lines.slice(pre.start);
-  const deep = (raw: string) => /^\s*◦/.test(raw) || /^\s{2,}[•◦\-*]/.test(raw);
+  const indent = (raw: string) => (/^\s*/.exec(raw)?.[0].length ?? 0) + (/^\s*◦/.test(raw) ? 1 : 0);
+  const bullet = (raw: string) => /^\s*[•◦\-*]/.test(raw);
+  // Bullets of a unit start at its first bullet's indent; deeper lines belong to the line above
+  let base = -1;
+  const deep = (raw: string) => (base < 0 ? /^\s*◦/.test(raw) || /^\s{2,}[•◦\-*]/.test(raw) : !bullet(raw) || indent(raw) > base);
   const units: ImportedUnit[] = [];
   let role: ImportRole = 'other', group = -1, inAttached = false, cur: ImportedUnit | null = null, models = 0;
   const finish = () => {
@@ -122,6 +154,7 @@ function parseApp(lines: string[]): ImportedList {
     if (!l || /^exported with/i.test(l)) return;
     if (APP_SECTION.test(l)) {
       finish();
+      base = -1;
       inAttached = /attached/i.test(l);
       role = roleOf(l) ?? 'other';
       return;
@@ -135,6 +168,7 @@ function parseApp(lines: string[]): ImportedList {
     const u = APP_UNIT.exec(l);
     if (u && !/^[•◦]/.test(l)) {
       finish();
+      base = -1;
       cur = unit(u[1], toInt(u[2]), inAttached ? 'troop' : role);
       if (inAttached && group >= 0) cur.group = group;
       if (units.length < MAX_UNITS) units.push(cur);
@@ -142,7 +176,14 @@ function parseApp(lines: string[]): ImportedList {
     }
     if (!cur) return;
     const text = l.replace(/^[•◦\-*]\s*/, '');
-    if (deep(raw)) return addGear(cur, gearOf(text));
+    if (base < 0 && bullet(raw) && !/^\s*◦/.test(raw)) base = indent(raw);
+    if (deep(raw)) {
+      if (!/^\d{1,3}\s*[x×]/i.test(text)) {
+        const kv2 = /^([^:]{2,30}):\s*(.+)$/.exec(text);
+        return void cur.notes.push(kv2 ? [clean(kv2[1]), clean(kv2[2])] : [clean(text), '']);
+      }
+      return addGear(cur, gearOf(text));
+    }
     const kv = /^([^:]{2,30}):\s*(.+)$/.exec(text);
     if (kv && /attached as/i.test(kv[1])) {
       if (/leader|character/i.test(kv[2])) (cur.leader = true), (cur.role = 'leader');
@@ -151,12 +192,16 @@ function parseApp(lines: string[]): ImportedList {
     if (kv) return void cur.notes.push([clean(kv[1]), clean(kv[2])]);
     if (!/^\d{1,3}\s*[x×]/i.test(text)) return void cur.notes.push([clean(text), '']);
     const g = gearOf(text);
-    // A top line followed by ◦ lines is a group of models ("• 9x Einhyr Hearthguard"); otherwise wargear
-    if (g && body[i + 1] && deep(body[i + 1])) models += g.n;
+    // A top line followed by deeper bullets (or ◦ lines) is a group of models ("• 9x Einhyr Hearthguard"); otherwise wargear
+    const next = body[i + 1];
+    if (g && next && (/^\s*◦/.test(next) || (bullet(next) && indent(next) > base))) models += g.n;
     else addGear(cur, g);
   });
   finish();
-  return { format: 'app', name: pre.name, faction: pre.faction, total: pre.total, limit: pre.limit, units: fixGroups(units) };
+  return {
+    format: 'app', name: pre.name, faction: pre.faction, total: pre.total, limit: pre.limit, units: fixGroups(units),
+    detachments: pre.detachments, size: pre.size, disposition: pre.disposition,
+  };
 }
 
 /** Keeps only groups with a leader and another unit; the rest are plain units. */

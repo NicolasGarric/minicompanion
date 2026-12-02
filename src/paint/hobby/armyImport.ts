@@ -3,18 +3,29 @@
  * their own) brings an army's rules and the sections of its unit cards. Open to every game, the app
  * names no source. Pure helpers, unit-tested with plain Node.
  *
- * File: { format: "minicompanion-army", version: 1, name?, rules?: ArmyRules,
- *         units?: [{ name, sections: [{ title, rows: InfoLine[] }] }] }
+ * File: { format: "minicompanion-army", version: 1 | 2, name?, rules?: ArmyRules,
+ *         units?: [{ name, role?, sections: [{ title, kind?, cols?, rows: InfoLine[] }] }] }
+ * Version 2 (2026-12-02) adds structured sections (kind: stats, table with its columns, chips, costs,
+ * leads, see cards.ts) and structured rules (stratagems, enhancements with costs, detachment points,
+ * battle sizes, glossary, see rules.ts). Version 1 files still import as before.
  * Cards are matched by unit name (case, accents and spaces ignored). A matched card keeps its own rows
  * (cost, wargear, warlord…); each imported section replaces the section of the same title, or is added
  * at the end, so importing a newer file again updates the cards.
  */
-import { cleanInfo, isSection, sectionRow, splitSections, MAX_LINES, type InfoLine } from './cards.ts';
+import { cleanInfo, isSection, sectionRow, splitSections, LABEL_MAX, MAX_LINES, SECTION_KINDS, type InfoLine, type SectionKind } from './cards.ts';
 import { cleanRules, type ArmyRules } from './rules.ts';
 
+export interface FileSection {
+  title: string;
+  kind: SectionKind;
+  cols: string[];
+  rows: InfoLine[];
+}
 export interface FileUnit {
   name: string;
-  sections: { title: string; rows: InfoLine[] }[];
+  /** Role in the collection (leader, troop, elite, support, other) when the file gives one */
+  role?: string;
+  sections: FileSection[];
 }
 export interface ArmyFile {
   name: string;
@@ -34,23 +45,31 @@ export function parseArmyFile(text: string): ArmyFile {
     throw new Error('format');
   }
   if (!o || typeof o !== 'object' || (o as { format?: unknown }).format !== 'minicompanion-army') throw new Error('format');
-  const f = o as { name?: unknown; rules?: unknown; units?: unknown };
+  const f = o as { name?: unknown; rules?: unknown; units?: unknown; book?: unknown; edition?: unknown };
   const units: FileUnit[] = (Array.isArray(f.units) ? f.units : [])
     .map((u): FileUnit | null => {
       if (!u || typeof u !== 'object' || typeof u.name !== 'string' || !u.name.trim()) return null;
-      const sections = (Array.isArray(u.sections) ? u.sections : [])
-        .filter((s: unknown): s is { title: string; rows: unknown } => !!s && typeof s === 'object' && typeof (s as { title?: unknown }).title === 'string')
-        .map((s: { title: string; rows: unknown }) => ({
-          title: s.title.trim().slice(0, 30) || '—',
-          rows: cleanInfo((Array.isArray(s.rows) ? s.rows : []).filter((x: unknown) => !!x && typeof x === 'object' && !isSection(x as InfoLine)) as InfoLine[]),
-        }));
-      return { name: u.name.trim().slice(0, 60), sections };
+      const sections: FileSection[] = (Array.isArray(u.sections) ? u.sections : [])
+        .filter((s: unknown): s is { title: string; rows: unknown; kind?: unknown; cols?: unknown } => !!s && typeof s === 'object' && typeof (s as { title?: unknown }).title === 'string')
+        .map((s: { title: string; rows: unknown; kind?: unknown; cols?: unknown }) => {
+          const kind: SectionKind = (SECTION_KINDS as readonly string[]).includes(String(s.kind)) ? (s.kind as SectionKind) : 'text';
+          const cols = kind === 'table' && Array.isArray(s.cols) ? s.cols.filter((c): c is string => typeof c === 'string').map((c) => c.trim().slice(0, 20)).filter(Boolean).slice(0, 12) : [];
+          return {
+            title: s.title.trim().slice(0, LABEL_MAX) || '—',
+            kind,
+            cols,
+            rows: cleanInfo((Array.isArray(s.rows) ? s.rows : []).filter((x: unknown) => !!x && typeof x === 'object' && !isSection(x as InfoLine)) as InfoLine[]),
+          };
+        });
+      const role = typeof u.role === 'string' ? u.role : undefined;
+      return { name: u.name.trim().slice(0, 60), ...(role ? { role } : null), sections };
     })
     .filter((u): u is FileUnit => !!u)
     .slice(0, 300);
   return {
     name: typeof f.name === 'string' ? f.name.trim().slice(0, 60) : '',
-    ...(f.rules ? { rules: cleanRules(f.rules) } : null),
+    // The version of the rules the file names (e.g. "11th edition, version 1.2") is kept with them
+    ...(f.rules ? { rules: cleanRules({ ...(typeof f.book === 'string' ? { version: f.book } : null), ...(f.rules as object) }) } : null),
     units,
   };
 }
@@ -70,9 +89,12 @@ export function matchUnits<U extends { id: string; name: string }>(army: U[], fi
   return { matched, unmatched: file.filter((f) => !used.has(f)) };
 }
 
+/** The rows of a file unit as a card: each section with its marker (kind and columns kept). */
+export const fileCard = (from: FileUnit): InfoLine[] => cleanInfo(from.sections.flatMap((s) => [sectionRow(s.title, s.kind, s.cols), ...s.rows]));
+
 /**
  * The card rows after the import: the player's rows and sections stay, each imported section replaces
- * the one of the same title or comes at the end. `dropped` = rows that did not fit (40 rows per card).
+ * the one of the same title or comes at the end. `dropped` = rows that did not fit (80 rows per card).
  */
 export function mergeCard(rows: InfoLine[], from: FileUnit): { rows: InfoLine[]; dropped: number } {
   const titles = new Set(from.sections.map((s) => normName(s.title)));
@@ -80,8 +102,8 @@ export function mergeCard(rows: InfoLine[], from: FileUnit): { rows: InfoLine[];
   const kept = sections.filter((s) => !titles.has(normName(s.title)));
   const all: InfoLine[] = [
     ...lead,
-    ...kept.flatMap((s) => [sectionRow(s.title), ...s.rows]),
-    ...from.sections.flatMap((s) => [sectionRow(s.title), ...s.rows]),
+    ...kept.flatMap((s) => [s.head, ...s.rows]),
+    ...from.sections.flatMap((s) => [sectionRow(s.title, s.kind, s.cols), ...s.rows]),
   ];
   return { rows: cleanInfo(all), dropped: Math.max(0, all.length - MAX_LINES) };
 }
@@ -102,8 +124,8 @@ export function completeCard(mine: InfoLine[], other: InfoLine[]): InfoLine[] {
     ...a.sections.flatMap((s) => {
       const theirs = b.sections.find((t) => normName(t.title) === normName(s.title));
       const have = new Set(s.rows.map(key));
-      return [sectionRow(s.title), ...s.rows, ...(theirs?.rows.filter((x) => !have.has(key(x))) ?? [])];
+      return [s.head, ...s.rows, ...(theirs?.rows.filter((x) => !have.has(key(x))) ?? [])];
     }),
-    ...b.sections.filter((s) => !titles.has(normName(s.title))).flatMap((s) => [sectionRow(s.title), ...s.rows]),
+    ...b.sections.filter((s) => !titles.has(normName(s.title))).flatMap((s) => [s.head, ...s.rows]),
   ]);
 }

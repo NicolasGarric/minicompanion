@@ -63,6 +63,21 @@ export interface LocalDeck {
   detachments?: string[];
   /** List rows of each entry of `groups` (cost, warlord, enhancement, wargear) and second uses of a unit (migration 34) */
   entries?: Entries;
+  /** Battle size and force disposition the list is built for (migration 36) */
+  meta?: DeckMeta;
+}
+
+export interface DeckMeta {
+  size?: string;
+  disposition?: string;
+}
+
+/** Keeps what the database accepts (size 40, disposition 60 characters). */
+export function cleanMeta(m: unknown): DeckMeta {
+  const o = (m && typeof m === 'object' ? m : {}) as DeckMeta;
+  const size = typeof o.size === 'string' ? o.size.trim().slice(0, 40) : '';
+  const disposition = typeof o.disposition === 'string' ? o.disposition.trim().slice(0, 60) : '';
+  return { ...(size ? { size } : null), ...(disposition ? { disposition } : null) };
 }
 
 export interface Army {
@@ -144,7 +159,7 @@ interface HobbyState extends Stored {
   addSession: (s: Omit<Session, 'id'>) => void;
   removeSession: (id: string) => void;
   addDeck: (name: string, groups?: Groups) => string;
-  updateDeck: (id: string, patch: Partial<Pick<LocalDeck, 'name' | 'groups' | 'refs' | 'limit' | 'detachments' | 'entries'>>) => void;
+  updateDeck: (id: string, patch: Partial<Pick<LocalDeck, 'name' | 'groups' | 'refs' | 'limit' | 'detachments' | 'entries' | 'meta'>>) => void;
   removeDeck: (id: string) => void;
   /** Sync only: replace the whole pile and decks, or record what was pushed */
   replaceAll: (p: Pick<Stored, 'armies' | 'decks'>, sync: SyncState) => void;
@@ -263,7 +278,7 @@ export const useHobby = create<HobbyState>((set, get) => {
           if (!u) return keys.push(null);
           const key = used.has(u) ? newKey() : u;
           used.add(u);
-          entries[key] = { ...(key !== u ? { u } : null), rows: x.info(label) };
+          entries[key] = { ...(key !== u ? { u } : null), rows: x.info(label), ...x.choices };
           keys.push(key);
         });
         const groups: string[][] = [];
@@ -274,7 +289,11 @@ export const useHobby = create<HobbyState>((set, get) => {
         // Leaders whose unit is not in the list stand alone
         for (const [li] of lead) if (keys[li] && !groups.some((g) => g.includes(keys[li]!))) groups.push([keys[li]!]);
         deckId = hid();
-        deck = { id: deckId, name: p.listName.slice(0, 60) || '—', groups, entries: cleanEntries(groups, entries), createdAt: now, ...(p.limit ? { limit: p.limit } : null) };
+        const meta = cleanMeta(p.meta);
+        deck = {
+          id: deckId, name: p.listName.slice(0, 60) || '—', groups, entries: cleanEntries(groups, entries), createdAt: now, ...(p.limit ? { limit: p.limit } : null),
+          ...(p.detachments?.length ? { detachments: p.detachments.slice(0, 10) } : null), ...(Object.keys(meta).length ? { meta } : null),
+        };
       }
       save({
         armies: nextArmies,
@@ -380,10 +399,13 @@ export interface ImportPlan {
   armyName: string;
   costLabel: string;
   /** One line per imported unit; target = a unit of the collection, 'new' (created in the army) or 'skip' */
-  units: { name: string; role: Role; count: number; group?: number; leader?: boolean; target: string; info: (costLabel: string) => InfoLine[] }[];
+  units: { name: string; role: Role; count: number; group?: number; leader?: boolean; target: string; info: (costLabel: string) => InfoLine[]; choices?: { enh?: string; warlord?: boolean; tier?: string } }[];
   /** Name of the list to create, or null for no list */
   listName: string | null;
   limit: number | null;
+  /** Detachments the list plays (ids of the army's rules) and its battle size / disposition */
+  detachments?: string[];
+  meta?: DeckMeta;
 }
 
 /** Cost of a unit: its number row called like the army's cost (or Points), else the legacy points. */

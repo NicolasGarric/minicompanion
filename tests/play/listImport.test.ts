@@ -104,3 +104,66 @@ test('profiles in parentheses are never imported, only names', () => {
   const r = parseListText('Unit (50 Points)\n• 2x Rifle (24", A2, S4)');
   assert.deepEqual(r.units[0].gear, [{ n: 2, name: 'Rifle' }]);
 });
+
+// Invented list in the newer export layout (nesting by indentation, detachment points, disposition, size)
+const NESTED = `Night Watch  (590 points)
+
+Fog Wardens
+Mist Host (2 Detachment Points)
+Lamp Court (1 Detachment Points)
+Hold the Line
+Skirmish (1000 points)
+
+
+CHARACTERS
+
+Mist Captain (80 points)
+  • Warlord
+  • Enhancements: Veil Cloak
+  • 1x Mist lance
+    1x Lantern shield
+
+Lamp Keeper (65 points)
+  • 1x Lamp Keeper
+    • 1x Staff
+  • 2x Moth
+    • 2x Claws
+
+
+BATTLELINE
+
+Fog Guard (90 points)
+  • 1x Sergeant
+    • 1x Pistol
+      1x Blade
+  • 9x Fog Guard
+    • 9x Pistol
+      9x Rifle
+
+Stone Walker (355 points)
+  • 1x Stomp
+    2x Twin cannon
+
+Exported with App Version: v9.9`;
+
+test('newer export: models nested by indentation, header detachments, disposition and size', () => {
+  const r = parseListText(NESTED);
+  assert.equal(r.format, 'app');
+  assert.equal(r.name, 'Night Watch');
+  assert.equal(r.faction, 'Fog Wardens');
+  assert.equal(r.total, 590);
+  assert.equal(r.limit, 1000);
+  assert.deepEqual(r.detachments, [{ name: 'Mist Host', dp: 2 }, { name: 'Lamp Court', dp: 1 }]);
+  assert.equal(r.size, 'Skirmish');
+  assert.equal(r.disposition, 'Hold the Line');
+  const [cap, keeper, guard, walker] = r.units;
+  assert.deepEqual(cap.notes, [['Warlord', ''], ['Enhancements', 'Veil Cloak']]);
+  assert.deepEqual(cap.gear, [{ n: 1, name: 'Mist lance' }, { n: 1, name: 'Lantern shield' }]);
+  assert.equal(cap.count, 1);
+  assert.equal(keeper.count, 3);
+  assert.deepEqual(keeper.gear.map((g) => g.name), ['Staff', 'Claws']);
+  assert.equal(guard.count, 10);
+  assert.deepEqual(guard.gear, [{ n: 10, name: 'Pistol' }, { n: 1, name: 'Blade' }, { n: 9, name: 'Rifle' }]);
+  assert.equal(guard.role, 'troop');
+  assert.deepEqual(walker.gear, [{ n: 1, name: 'Stomp' }, { n: 2, name: 'Twin cannon' }]);
+});

@@ -41,10 +41,10 @@ test('the card keeps the player rows, imported sections replace those of the sam
   assert.deepEqual(mergeCard(out, f.units[0]).rows, out);
 });
 
-test('a card never goes over 40 rows', () => {
-  const big = { name: 'X', sections: [{ title: 'A', rows: Array.from({ length: 45 }, (_, i): InfoLine => ({ l: `r${i}`, t: 'n', v: i })) }] };
+test('a card never goes over 80 rows', () => {
+  const big = { name: 'X', sections: [{ title: 'A', kind: 'text' as const, cols: [], rows: Array.from({ length: 85 }, (_, i): InfoLine => ({ l: `r${i}`, t: 'n', v: i })) }] };
   const { rows, dropped } = mergeCard([], big);
-  assert.equal(rows.length, 40);
+  assert.equal(rows.length, 80);
   assert.equal(dropped, 6);
 });
 

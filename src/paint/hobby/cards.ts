@@ -15,7 +15,8 @@ export interface InfoLine {
 }
 export type Groups = string[][];
 
-export const MAX_LINES = 40;
+/** Rows per card (migration 36: 80, was 40) */
+export const MAX_LINES = 80;
 
 /**
  * Sections chosen by the player (owner request 2026-11-28): a section is a text row whose value is
@@ -23,19 +24,72 @@ export const MAX_LINES = 40;
  * as a plain text row, so the database checks, campaign copies and shared decks keep working as is.
  */
 export const SECTION_V = '§section';
-export const isSection = (x: Pick<InfoLine, 't' | 'v'>) => x.t === 't' && x.v === SECTION_V;
-export const sectionRow = (title: string): InfoLine => ({ l: title, t: 't', v: SECTION_V });
+export const isSection = (x: Pick<InfoLine, 't' | 'v'>) => x.t === 't' && typeof x.v === 'string' && (x.v === SECTION_V || x.v.startsWith(`${SECTION_V}:`));
+
+/**
+ * Structured blocks (owner decision 2026-12-02: free text stays, the player can make a section a
+ * structured block to rebuild a datasheet-like look). The kind lives in the section marker
+ * ("§section:table:Range|A|BS"), so rows stay plain "label : value" rows:
+ *   - text: name bars + text (default, older cards);
+ *   - stats: one band of boxes (label above, value below), numbers or texts such as 3+ or 6";
+ *   - table: columns named by the player; each text row = a name, its cells "a | b | c" and, on the
+ *     next line, ability chips such as [LETHAL HITS];
+ *   - chips: each text row = a label and comma separated chips (keywords);
+ *   - costs: number rows = cost tiers ("5 models : 100"); a label ending with "(3rd+)" is the cost of
+ *     the third copy of the unit onwards;
+ *   - leads: text rows "Leader" / "Support" = the units this one can lead, comma separated.
+ */
+export const SECTION_KINDS = ['text', 'stats', 'table', 'chips', 'costs', 'leads'] as const;
+export type SectionKind = (typeof SECTION_KINDS)[number];
+
+export const sectionRow = (title: string, kind: SectionKind = 'text', cols: string[] = []): InfoLine => ({
+  l: title,
+  t: 't',
+  v: kind === 'text' ? SECTION_V : `${SECTION_V}:${kind}${kind === 'table' ? `:${cols.map((c) => c.replace(/[|\n]/g, ' ').trim()).filter(Boolean).join('|')}` : ''}`,
+});
+
+/** Kind and table columns of a section marker. */
+export function sectionInfo(x: Pick<InfoLine, 'v'>): { kind: SectionKind; cols: string[] } {
+  const parts = String(x.v).split(':');
+  const kind = (SECTION_KINDS as readonly string[]).includes(parts[1] ?? '') ? (parts[1] as SectionKind) : 'text';
+  return { kind, cols: kind === 'table' ? parts.slice(2).join(':').split('|').map((c) => c.trim()).filter(Boolean) : [] };
+}
+
+export interface CardSectionOf<T> {
+  title: string;
+  rows: T[];
+  kind: SectionKind;
+  cols: string[];
+  /** The marker row itself (keeps the kind when the section is copied) */
+  head: T;
+}
 
 /** Rows before the first section, then each section with its rows (in the player's order). */
-export function splitSections<T extends Pick<InfoLine, 'l' | 't' | 'v'>>(rows: T[]): { lead: T[]; sections: { title: string; rows: T[] }[] } {
+export function splitSections<T extends Pick<InfoLine, 'l' | 't' | 'v'>>(rows: T[]): { lead: T[]; sections: CardSectionOf<T>[] } {
   const lead: T[] = [];
-  const sections: { title: string; rows: T[] }[] = [];
+  const sections: CardSectionOf<T>[] = [];
   for (const x of rows) {
-    if (isSection(x)) sections.push({ title: x.l.trim(), rows: [] });
+    if (isSection(x)) sections.push({ title: x.l.trim(), rows: [], ...sectionInfo(x), head: x });
     else (sections.length ? sections[sections.length - 1].rows : lead).push(x);
   }
   return { lead, sections };
 }
+
+/** A table row's value: its cells ("24\" | 4 | 2+"), then chips ([LETHAL HITS]) and a note on the next lines. */
+export function tableCells(v: string | number): { cells: string[]; chips: string[]; note: string } {
+  const [first, ...rest] = String(v).split('\n');
+  const more = rest.join('\n');
+  const chips = [...more.matchAll(/\[[^\]\n]{1,60}\]/g)].map((m) => m[0]);
+  return { cells: first.split('|').map((c) => c.trim()), chips, note: more.replace(/\[[^\]\n]{1,60}\]/g, ' ').replace(/[ \t]+/g, ' ').trim() };
+}
+
+export function tableValue(cells: string[], chips: string[] = [], note = ''): string {
+  const tail = [chips.map((c) => (/^\[.*\]$/.test(c.trim()) ? c.trim() : `[${c.trim().toUpperCase()}]`)).filter((c) => c !== '[]').join(' '), note.trim()].filter(Boolean).join('\n');
+  return cells.map((c) => c.replace(/[|\n]/g, ' ').trim()).join(' | ') + (tail ? `\n${tail}` : '');
+}
+
+/** Chips of a chips row ("Infantry, Character" → two chips). */
+export const chipsOf = (v: string | number) => String(v).split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
 
 /**
  * Every row in a section the player can rename (owner request 2026-12-01): rows before the first
@@ -60,8 +114,9 @@ export function withSections<T extends Pick<InfoLine, 'l' | 't' | 'v'>>(rows: T[
 }
 
 export const MAX_CARDS = 60;
-export const LABEL_MAX = 30;
-export const TEXT_MAX = 500;
+/** Label and text sizes (migration 36: 80 and 2000, were 30 and 500) */
+export const LABEL_MAX = 80;
+export const TEXT_MAX = 2000;
 
 /** Keeps a list the database accepts (same rules as card_info_ok). */
 export function cleanInfo(lines: InfoLine[]): InfoLine[] {

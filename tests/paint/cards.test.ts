@@ -9,11 +9,11 @@ const N = (l: string, v: number): InfoLine => ({ l, t: 'n', v });
 const T = (l: string, v: string): InfoLine => ({ l, t: 't', v });
 
 test('the info list keeps what the database accepts', () => {
-  const out = cleanInfo([N(' Endurance ', 8), T('', 'no label'), { l: 'Move', t: 'n', v: '6,5' as unknown as number }, T('Rule', 'x'.repeat(600))]);
+  const out = cleanInfo([N(' Endurance ', 8), T('', 'no label'), { l: 'Move', t: 'n', v: '6,5' as unknown as number }, T('Rule', 'x'.repeat(2100))]);
   assert.deepEqual(out.map((x) => x.l), ['Endurance', 'Move', 'Rule']);
   assert.equal(out[1].v, 6.5, 'a typed number is read');
-  assert.equal(String(out[2].v).length, 500);
-  assert.equal(cleanInfo(Array.from({ length: 50 }, (_, i) => N(`L${i}`, i))).length, 40);
+  assert.equal(String(out[2].v).length, 2000);
+  assert.equal(cleanInfo(Array.from({ length: 90 }, (_, i) => N(`L${i}`, i))).length, 80);
 });
 
 test('a row changes type without losing what was written', () => {

@@ -53,3 +53,13 @@ test('a list hides rows and whole sections of the card, the card keeps them', as
   assert.equal(card.length, 5);
   assert.deepEqual(cleanEntries([['a']], { a: { rows: [], hide: [hide[0], hide[0]] } }), { a: { rows: [], hide: [hide[0]] } });
 });
+
+test('a leader is attached to the unit it leads, and taken out again', async () => {
+  const { attachEntry } = await import('../../src/paint/hobby/entries.ts');
+  const g = [['a'], ['b'], ['c']];
+  assert.deepEqual(attachEntry(g, 'c', 'a'), [['a', 'c'], ['b']]);
+  assert.deepEqual(attachEntry([['a', 'c'], ['b']], 'c', null), [['a'], ['c'], ['b']]);
+  assert.deepEqual(attachEntry([['a', 'c'], ['b']], 'c', 'b'), [['a'], ['b', 'c']]);
+  assert.deepEqual(attachEntry(g, 'b', null), g);
+  assert.deepEqual(attachEntry(g, 'a', 'zz'), g);
+});

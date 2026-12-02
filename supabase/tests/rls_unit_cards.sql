@@ -58,8 +58,8 @@ select pg_temp.expect_error($q$insert into public.pile_units (army_id, name, inf
 select pg_temp.expect_error($q$insert into public.pile_units (army_id, name, info) values ((select army from fx), 'X', '[{"l": "", "t": "t", "v": "a"}]')$q$,
   '23514', 'a line needs a label');
 select pg_temp.expect_error($q$insert into public.pile_units (army_id, name, info) values ((select army from fx), 'X',
-  (select jsonb_agg(jsonb_build_object('l', 'L' || i, 't', 'n', 'v', i)) from generate_series(1, 41) i))$q$,
-  '23514', 'at most 40 lines');
+  (select jsonb_agg(jsonb_build_object('l', 'L' || i, 't', 'n', 'v', i)) from generate_series(1, 81) i))$q$,
+  '23514', 'at most 80 lines (migration 36)');
 select pg_temp.expect_error($q$insert into public.pile_units (army_id, name, photos) values ((select army from fx), 'X',
   jsonb_build_array(jsonb_build_object('p', pg_temp.photo(38, 1), 'at', 1)))$q$, 'not_your_photo', 'photos come from the owner''s folder');
 select pg_temp.expect_error($q$update public.pile_units set card_photo = pg_temp.photo(37, 9) where id = (select garde from fx)$q$,

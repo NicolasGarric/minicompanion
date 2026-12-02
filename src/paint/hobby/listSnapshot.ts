@@ -6,7 +6,7 @@
  */
 import { cleanInfo, type Groups, type InfoLine } from './cards.ts';
 import { cleanRules, type ArmyRules } from './rules.ts';
-import { entryCard, unitOf, type Entries } from './entries.ts';
+import { entryCard, unitOf, HIDE_MAX, type Entries } from './entries.ts';
 
 const ROLES = ['leader', 'troop', 'elite', 'support', 'other'] as const;
 type Role = (typeof ROLES)[number];
@@ -31,6 +31,10 @@ export interface SnapUnit {
   rows?: InfoLine[];
   /** Rows and sections of the card hidden in this list (see entries.ts `hideKey`) */
   hide?: string[];
+  /** List choices (2026-12-02): enhancement, cost tier, warlord */
+  enh?: string;
+  tier?: string;
+  warlord?: boolean;
   /** Same value for two entries of one unit of the publisher's collection */
   src?: string;
   link?: string;
@@ -69,6 +73,7 @@ export function buildSnapshot<U extends SrcUnit>(
     const { a, u } = byId.get(unitOf(k, deck.entries))!;
     const rows = deck.entries?.[k]?.rows ?? [];
     const hide = deck.entries?.[k]?.hide ?? [];
+    const e = deck.entries?.[k];
     const link = u.linkedTo ? firstKey.get(u.linkedTo) : undefined;
     return {
       k,
@@ -78,7 +83,10 @@ export function buildSnapshot<U extends SrcUnit>(
       count: u.count,
       info: cleanInfo(infoOf(u)),
       ...(rows.length ? { rows: cleanInfo(rows) } : null),
-      ...(hide.length ? { hide: hide.slice(0, 80) } : null),
+      ...(hide.length ? { hide: hide.slice(0, HIDE_MAX) } : null),
+      ...(e?.enh ? { enh: e.enh } : null),
+      ...(e?.tier ? { tier: e.tier } : null),
+      ...(e?.warlord ? { warlord: true } : null),
       src: u.id,
       ...(link ? { link } : null),
     };
@@ -121,7 +129,10 @@ export function readSnapshot(x: unknown): ListSnapshot {
       count: Number.isFinite(u.count) ? Math.max(1, Math.min(999, Math.round(u.count))) : 1,
       info: cleanInfo(Array.isArray(u.info) ? u.info : []),
       ...(Array.isArray(u.rows) && u.rows.length ? { rows: cleanInfo(u.rows) } : null),
-      ...(Array.isArray(u.hide) ? { hide: u.hide.filter((h): h is string => typeof h === 'string').slice(0, 80) } : null),
+      ...(Array.isArray(u.hide) ? { hide: u.hide.filter((h): h is string => typeof h === 'string').slice(0, HIDE_MAX) } : null),
+      ...(typeof u.enh === 'string' && u.enh.trim() ? { enh: u.enh.trim().slice(0, 80) } : null),
+      ...(typeof u.tier === 'string' && u.tier.trim() ? { tier: u.tier.trim().slice(0, 80) } : null),
+      ...(u.warlord === true ? { warlord: true } : null),
       ...(typeof u.src === 'string' ? { src: u.src.slice(0, 40) } : null),
       ...(typeof u.link === 'string' ? { link: u.link } : null),
     }));
