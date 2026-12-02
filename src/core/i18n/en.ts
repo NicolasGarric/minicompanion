@@ -3118,6 +3118,9 @@ export const en = {
   "warn.warlordNotCharacter": "{unit} is not a character",
   "warn.lead": "{name} cannot lead {unit}",
   "warn.leadTwo": "{unit}: more than one leader attached",
+  "import.army.modeFull": "Replace the whole datasheet (my cost and links stay)",
+  "import.army.relink": "Update my lists that use this army: size and cost of each unit, warlord and enhancement taken from their rows, battle size",
+  "import.army.listsDone": "{n} lists updated.",
 } as const;
 
 export type MessageKey = keyof typeof en;

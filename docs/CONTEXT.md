@@ -833,3 +833,21 @@ npm run build      # type-check + production build
       edition file (22 cards filled), Strike Force + Hearthband = 3 / 3 DP, Kâhl + Bastion Shield = 90 attached to Hearthkyn
       Warriors (one slide), second Hekaton costs 270, Hearthband + Hearthguard Covenant warns (4 / 3 DP, unique tag), glossary
       chip opens. Not checked against the live account (no session from here).
+65. **Datasheet cards + linking older lists (2026-12-02, owner request: "link the 11th edition data to my lists and
+    miniatures, new cards replacing the old ones, as close as possible to Wahapedia, same editor")**, no migration (36 was
+    checked as applied on the live database: `is_section_row` answers). Code pushed.
+    - Cards with structured blocks render as a datasheet (`SheetCard` in `UnitCard.tsx`): army-coloured name bar + cost,
+      characteristic boxes (one line per model profile, invulnerable save in a shield box), weapon tables whose coloured band
+      holds the title (folds) and the column names, ability chips under each weapon, abilities read inline ("CORE: chips",
+      "**Name:** text"), keyword footer; two columns when the card is wide (container query). Cards without structured
+      blocks keep the previous look; the editor is unchanged. Linked rules the glossary explains (army rule) are not copied
+      on the sheet any more (their chip opens them).
+    - Army file import: mode **"Replace the whole datasheet"** (default for structured files: the player's rows before the
+      first section stay, every section comes from the file, so older 10th edition sections such as "Wargear options" go)
+      and **"Update my lists that use this army"** (default on, `relinkEntry` in `muster.ts`, tests): Warlord / Enhancement(s)
+      rows become choices, the size tier is the one whose cost matches the entry (else its model count), costs are written
+      again with the new points (n-th copies), and the battle size follows the list limit.
+    - Owner to do: in Play › My miniatures › Leagues of Votann › "Import a file (JSON)", choose
+      `private/leagues-of-votann/leagues-of-votann.json` (11th edition), keep "Replace the whole datasheet" and "Update my
+      lists", Import, then "Save to my account". Checked headless from the 10th edition state: 22 cards replaced, the 22
+      entries of the pasted list linked (tiers, Ûthar warlord, total 1950, Strike Force / Priority Assets kept).

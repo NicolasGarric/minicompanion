@@ -3093,4 +3093,7 @@ export const zh: Record<MessageKey, string> = {
   "warn.warlordNotCharacter": "{unit} 不是角色",
   "warn.lead": "{name} 不能率领 {unit}",
   "warn.leadTwo": "{unit}：附属了多个领袖",
+  "import.army.modeFull": "替换整张数据卡（保留我的费用和链接）",
+  "import.army.relink": "更新使用此军队的列表：各单位规模和费用、从行中读取战帅和强化、战斗规模",
+  "import.army.listsDone": "已更新 {n} 个列表。",
 };

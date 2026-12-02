@@ -89,6 +89,15 @@ export function matchUnits<U extends { id: string; name: string }>(army: U[], fi
   return { matched, unmatched: file.filter((f) => !used.has(f)) };
 }
 
+/**
+ * "Replace the whole datasheet" (owner request 2026-12-02: new cards replace the older ones): the
+ * player's rows before the first section (cost, reference links) stay, every section comes from the file.
+ */
+export function replaceCard(rows: InfoLine[], from: FileUnit): { rows: InfoLine[]; dropped: number } {
+  const all = [...splitSections(rows).lead, ...fileCard(from)];
+  return { rows: cleanInfo(all), dropped: Math.max(0, all.length - MAX_LINES) };
+}
+
 /** The rows of a file unit as a card: each section with its marker (kind and columns kept). */
 export const fileCard = (from: FileUnit): InfoLine[] => cleanInfo(from.sections.flatMap((s) => [sectionRow(s.title, s.kind, s.cols), ...s.rows]));
 

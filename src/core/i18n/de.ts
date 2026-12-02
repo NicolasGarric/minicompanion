@@ -3093,4 +3093,7 @@ export const de: Record<MessageKey, string> = {
   "warn.warlordNotCharacter": "{unit} ist kein Charaktermodell",
   "warn.lead": "{name} kann {unit} nicht anführen",
   "warn.leadTwo": "{unit}: mehr als ein Anführer angeschlossen",
+  "import.army.modeFull": "Ganzes Datenblatt ersetzen (meine Kosten und Links bleiben)",
+  "import.army.relink": "Meine Listen mit dieser Armee aktualisieren: Größe und Kosten jeder Einheit, Kriegsherr und Verbesserung aus ihren Zeilen, Spielgröße",
+  "import.army.listsDone": "{n} Listen aktualisiert.",
 };

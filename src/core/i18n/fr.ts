@@ -3093,4 +3093,7 @@ export const fr: Record<MessageKey, string> = {
   "warn.warlordNotCharacter": "{unit} n’est pas un personnage",
   "warn.lead": "{name} ne peut pas mener {unit}",
   "warn.leadTwo": "{unit} : plus d’un meneur attaché",
+  "import.army.modeFull": "Remplacer toute la fiche (mon coût et mes liens restent)",
+  "import.army.relink": "Mettre à jour mes listes qui utilisent cette armée : taille et coût de chaque unité, seigneur de guerre et amélioration repris de leurs lignes, taille de partie",
+  "import.army.listsDone": "{n} listes mises à jour.",
 };

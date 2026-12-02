@@ -160,3 +160,15 @@ test('choices write each entry cost: tier for its copy, plus the enhancement', a
   assert.deepEqual(out.h.rows, [{ l: 'Points', t: 'n', v: 80 }, { l: 'Warlord', t: 't', v: '' }, { l: 'Enhancement', t: 't', v: 'Veil Cloak' }, { l: 'Gear', t: 't', v: 'axe' }]);
   assert.deepEqual(out.x.rows, [{ l: 'Points', t: 'n', v: 7 }], 'no choice: rows untouched');
 });
+
+test('older list entries are linked with the new card: warlord, enhancement, tier by cost then by models', async () => {
+  const { relinkEntry } = await import('../../src/paint/hobby/muster.ts');
+  const e = relinkEntry({ rows: [{ l: 'Points', t: 'n', v: 150 }, sectionRow('Wargear'), { l: 'Warlord', t: 't', v: '' }, { l: 'Enhancements', t: 't', v: 'Veil Cloak' }, { l: '9x Rifle', t: 't', v: '' }] }, guard, { models: 1, costLabel: 'Points' });
+  assert.equal(e.tier, '10 models', 'the cost tells the size even when the model count is wrong');
+  assert.equal(e.warlord, true);
+  assert.equal(e.enh, 'Veil Cloak');
+  assert.deepEqual(e.rows.map((x) => x.l), ['Points', 'Wargear', '9x Rifle']);
+  assert.equal(relinkEntry({ rows: [] }, guard, { models: 5, costLabel: 'Points' }).tier, '5 models');
+  assert.equal(relinkEntry({ rows: [], tier: '10 models' }, guard, { models: 5, costLabel: 'Points' }).tier, '10 models', 'a chosen tier stays');
+  assert.equal(relinkEntry({ rows: [] }, hero, { models: 1, costLabel: 'Points' }).tier, '1 model');
+});

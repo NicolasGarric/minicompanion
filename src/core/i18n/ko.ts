@@ -3093,4 +3093,7 @@ export const ko: Record<MessageKey, string> = {
   "warn.warlordNotCharacter": "{unit}은(는) 캐릭터가 아님",
   "warn.lead": "{name}은(는) {unit}을(를) 이끌 수 없음",
   "warn.leadTwo": "{unit}: 리더가 둘 이상",
+  "import.army.modeFull": "데이터시트 전체 교체 (내 비용과 링크는 유지)",
+  "import.army.relink": "이 군대를 쓰는 리스트 업데이트: 유닛별 규모와 비용, 행에서 워로드와 강화, 전투 규모",
+  "import.army.listsDone": "리스트 {n}개 업데이트됨.",
 };

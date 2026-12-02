@@ -3,7 +3,10 @@ import { useT } from '../../core/i18n';
 import { Icon, Modal } from '../../core/ui/ui';
 import { useHobby, type Army } from '../../paint/hobby/store';
 import { useInfoOf } from '../../paint/components/UnitCard';
-import { completeCard, fileCard, mergeCard, parseArmyFile, type ArmyFile } from '../../paint/hobby/armyImport';
+import { completeCard, fileCard, mergeCard, parseArmyFile, replaceCard, type ArmyFile } from '../../paint/hobby/armyImport';
+import { applyChoices, relinkEntry, sizeOf } from '../../paint/hobby/muster';
+import { cleanEntries, unitOf } from '../../paint/hobby/entries';
+import type { InfoLine } from '../../paint/hobby/cards';
 import { ROLES, type Role } from '../../paint/hobby/deckCodec';
 import { proposals, similarity } from '../../paint/hobby/match';
 
@@ -21,7 +24,8 @@ export function ArmyFileImport({ army, onClose }: { army: Army; onClose: () => v
   const [addOthers, setAddOthers] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [pick, setPick] = useState<Record<string, string>>({});
-  const [mode, setMode] = useState<'replace' | 'complete'>('replace');
+  const [mode, setMode] = useState<'full' | 'replace' | 'complete'>('replace');
+  const [relink, setRelink] = useState(true);
   // Datasheets of the file as candidates (id = position in the file)
   const sheets = file?.units.map((u, i) => ({ id: String(i), name: u.name })) ?? [];
   const chosen = new Set(Object.values(pick).filter(Boolean));
@@ -44,6 +48,8 @@ export function ArmyFileImport({ army, onClose }: { army: Army; onClose: () => v
         return [u.id, (p.exact ?? close)?.id ?? ''];
       })));
       setWithRules(!!parsed.rules);
+      // Structured files bring whole datasheets: they replace the older cards by default
+      setMode(parsed.units.some((u) => u.sections.some((x) => x.kind !== 'text')) ? 'full' : 'replace');
       setError(false);
     } catch {
       setFile(null);
@@ -61,7 +67,7 @@ export function ArmyFileImport({ army, onClose }: { army: Army; onClose: () => v
         st.updateUnit(army.id, unit.id, { info: completeCard(infoOf(unit), fileCard(from)) });
         continue;
       }
-      const r = mergeCard(infoOf(unit), from);
+      const r = mode === 'full' ? replaceCard(infoOf(unit), from) : mergeCard(infoOf(unit), from);
       dropped += r.dropped;
       st.updateUnit(army.id, unit.id, { info: r.rows });
     }
@@ -71,8 +77,48 @@ export function ArmyFileImport({ army, onClose }: { army: Army; onClose: () => v
         st.addUnit(army.id, { name: from.name, info: mergeCard([], from).rows, ...(role ? { role } : null) });
       }
     }
-    setDone(t('import.army.done', { cards: plan.matched.length + (addOthers ? plan.unmatched.length : 0), dropped }));
+    const lists = relink ? relinkLists(army.id) : 0;
+    setDone(`${t('import.army.done', { cards: plan.matched.length + (addOthers ? plan.unmatched.length : 0), dropped })}${relink ? ` ${t('import.army.listsDone', { n: lists })}` : ''}`);
     setFile(null);
+  };
+
+  /**
+   * The lists using this army are linked with its new cards (owner request 2026-12-02): warlord and
+   * enhancement rows become choices, each entry gets the size tier matching its cost, costs are written
+   * again (new points, n-th copies), and the battle size follows the list's limit.
+   */
+  const relinkLists = (armyId: string) => {
+    const st = useHobby.getState();
+    const a = st.armies.find((x) => x.id === armyId);
+    if (!a) return 0;
+    const costLabel = a.costLabel || t('cards.row.points');
+    const labels = { enhancement: t('muster.enhRow'), warlord: t('muster.warlordRow') };
+    const units = new Map(a.units.map((u) => [u.id, u]));
+    const cardOf = (id: string): InfoLine[] => infoOf(units.get(id)!);
+    const enh = (a.rules?.detachments ?? []).flatMap((d) => d.groups.flatMap((g) => g.items)).filter((it) => it.kind === 'enhancement' || it.kind === 'upgrade');
+    let n = 0;
+    for (const d of st.decks) {
+      const keys = d.groups.flat();
+      if (!keys.some((key) => units.has(unitOf(key, d.entries)))) continue;
+      const entries = { ...(d.entries ?? {}) };
+      const copies = new Map<string, number>();
+      for (const key of keys) {
+        const uid = unitOf(key, d.entries);
+        const u = units.get(uid);
+        if (!u) continue;
+        const copy = (copies.get(uid) ?? 0) + 1;
+        copies.set(uid, copy);
+        entries[key] = relinkEntry(entries[key] ?? { rows: [] }, cardOf(uid), { models: u.count, costLabel, copy, labels });
+      }
+      const priced = applyChoices(keys, entries, (key) => {
+        const u = units.get(unitOf(key, d.entries));
+        return u ? { name: u.name, card: cardOf(u.id), costLabel } : undefined;
+      }, enh, labels);
+      const size = !d.meta?.size ? sizeOf(a.rules?.muster, undefined, d.limit) : undefined;
+      st.updateDeck(d.id, { entries: cleanEntries(d.groups, priced), ...(size && size.points === d.limit ? { meta: { ...d.meta, size: size.name } } : null) });
+      n++;
+    }
+    return n;
   };
 
   return (
@@ -120,7 +166,8 @@ export function ArmyFileImport({ army, onClose }: { army: Army; onClose: () => v
               })}
             </ul>
             <label className="field"><span>{t('import.army.mode')}</span>
-              <select className="select" value={mode} onChange={(e) => setMode(e.target.value as 'replace' | 'complete')}>
+              <select className="select" value={mode} onChange={(e) => setMode(e.target.value as 'full' | 'replace' | 'complete')}>
+                <option value="full">{t('import.army.modeFull')}</option>
                 <option value="replace">{t('import.army.modeReplace')}</option>
                 <option value="complete">{t('import.army.modeComplete')}</option>
               </select></label>
@@ -136,6 +183,9 @@ export function ArmyFileImport({ army, onClose }: { army: Army; onClose: () => v
                 {t('import.army.addOthers', { n: plan.unmatched.length })}
               </label>
             )}
+            <label className="check">
+              <input type="checkbox" checked={relink} onChange={(e) => setRelink(e.target.checked)} /> {t('import.army.relink')}
+            </label>
             <p className="hint small">{t('import.army.keep')}</p>
             <button className="btn primary" disabled={!(withRules && file.rules) && !plan.matched.length && !(addOthers && plan.unmatched.length)} onClick={apply}>
               <Icon name="check" size={16} /> {t('import.army.apply')}

@@ -3112,4 +3112,7 @@ export const ja: Record<MessageKey, string> = {
   "warn.warlordNotCharacter": "{unit} はキャラクターではありません",
   "warn.lead": "{name} は {unit} を率いられません",
   "warn.leadTwo": "{unit}：リーダーが2体以上",
+  "import.army.modeFull": "データシート全体を置き換える（自分のコストとリンクは残す）",
+  "import.army.relink": "この軍を使うリストを更新：各ユニットの人数とコスト、行からウォーロードと強化、ゲーム規模",
+  "import.army.listsDone": "リスト {n} 件を更新しました。",
 };

@@ -376,3 +376,32 @@ export function applyChoices(
   }
   return out;
 }
+
+/* ---------- Linking older lists with new datasheets ---------- */
+
+const WARLORD_ROW = /^(warlord|seigneur de guerre)$/i;
+const ENH_ROW = /^(enhancements?|améliorations?)$/i;
+
+/**
+ * An entry of an older list (typed or imported rows) linked with its unit's card (owner request
+ * 2026-12-02): "Warlord" and "Enhancement(s): X" rows become choices, and the size tier is the one
+ * whose cost matches the entry's cost (else its number of models, else the only tier). Rows written
+ * from choices are then rebuilt by `applyChoices`.
+ */
+export function relinkEntry(e: Entry, card: InfoLine[], opts: { models: number; costLabel: string; copy?: number; labels?: { enhancement: string; warlord: string } }): Entry {
+  const isW = (x: InfoLine) => x.t === 't' && (WARLORD_ROW.test(x.l.trim()) || (!!opts.labels && x.l.trim() === opts.labels.warlord));
+  const isE = (x: InfoLine) => x.t === 't' && String(x.v).trim() !== '' && (ENH_ROW.test(x.l.trim()) || (!!opts.labels && x.l.trim() === opts.labels.enhancement));
+  const warlord = e.warlord || e.rows.some(isW);
+  const enh = e.enh ?? (e.rows.find(isE)?.v as string | undefined)?.trim();
+  const rows = e.rows.filter((x) => !isW(x) && !isE(x));
+  let tier = e.tier;
+  const tiers = cardTiers(card);
+  if (!tier && tiers.length) {
+    const names = tierLabels(tiers);
+    const own = e.rows.find((x) => x.t === 'n' && x.l.trim().toLowerCase() === opts.costLabel.trim().toLowerCase());
+    const byCost = own ? names.find((l) => tierCost(tiers, l, opts.copy ?? 1) === Number(own.v)) : undefined;
+    const byCount = names.find((l) => new RegExp(`^${opts.models}\\b`).test(l));
+    tier = byCost ?? byCount ?? (names.length === 1 ? names[0] : names[0]);
+  }
+  return { ...e, rows, ...(warlord ? { warlord: true } : null), ...(enh ? { enh: enh.slice(0, 80) } : null), ...(tier ? { tier } : null) };
+}

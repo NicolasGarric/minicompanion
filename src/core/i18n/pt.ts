@@ -3093,4 +3093,7 @@ export const pt: Record<MessageKey, string> = {
   "warn.warlordNotCharacter": "{unit} não é um personagem",
   "warn.lead": "{name} não pode liderar {unit}",
   "warn.leadTwo": "{unit}: mais de um líder anexado",
+  "import.army.modeFull": "Substituir a ficha inteira (meu custo e meus links ficam)",
+  "import.army.relink": "Atualizar minhas listas com este exército: tamanho e custo de cada unidade, senhor da guerra e aprimoramento das suas linhas, tamanho de batalha",
+  "import.army.listsDone": "{n} listas atualizadas.",
 };

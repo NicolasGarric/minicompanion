@@ -2063,3 +2063,57 @@ p.pile-sync { display: block; }
 .chip.on .rules-cp { background: var(--ink3); color: var(--ink2); }
 .chip .rules-det-badges { margin-left: 0.35rem; }
 .info-row.table-row .info-label { width: 100%; max-width: none; }
+
+/* Datasheet-style card (2026-12-02): name bar, characteristic boxes, weapon tables, inline abilities, keyword footer */
+.ucard.sheet { container-type: inline-size; }
+.sheet-head { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.8rem 0.9rem 0.7rem; background: var(--army, var(--ink2)); color: #fff; }
+.sheet-name { flex: 1; min-width: 0; display: grid; gap: 0.35rem; }
+.sheet-name h3 { margin: 0; font-family: var(--condensed); font-weight: 700; font-size: 1.8rem; line-height: 1; letter-spacing: 0.02em; text-transform: uppercase; overflow-wrap: anywhere; }
+.sheet-head .ucard-link { color: #fff; border-color: rgba(255, 255, 255, 0.7); }
+.sheet-stats { display: grid; gap: 0.45rem; padding: 0.6rem 0.9rem 0.7rem; background: color-mix(in srgb, var(--army, var(--ink2)) 12%, var(--surface)); border-bottom: 2px solid var(--army, var(--ink2)); }
+.sheet-statline { display: grid; gap: 0.2rem; }
+.sheet-model { font-family: var(--condensed); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.85rem; color: var(--army, var(--ink2)); }
+.sheet-boxes { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.sheet-box { display: grid; justify-items: center; min-width: 3.2rem; }
+.sheet-box small { font-family: var(--condensed); font-weight: 700; font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--army, var(--ink2)); }
+.sheet-box b { display: grid; place-items: center; min-width: 3.2rem; min-height: 2.6rem; padding: 0 0.35rem; border: 2px solid var(--army, var(--ink2)); border-radius: 0.4rem; background: var(--surface); font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.sheet-box.changed b { background: #fbefc4; }
+.sheet-box.inv { margin-left: auto; }
+.sheet-box.inv b { border-radius: 0.4rem 0.4rem 1.4rem 1.4rem; background: var(--army, var(--ink2)); color: #fff; }
+.sheet-photo { aspect-ratio: 21 / 9; }
+.sheet-cols { display: grid; gap: 0; }
+.sheet-col { min-width: 0; }
+.ucard.sheet .ucard-sec { border-top: 0; }
+.ucard.sheet .ucard-sec-band { min-height: 2.3rem; font-size: 1rem; background: var(--army, var(--ink2)); color: #fff; margin-top: 0.5rem; }
+.ucard.sheet .ucard-sec.damaged .ucard-sec-band { background: var(--danger); }
+.sheet-table-wrap { overflow-x: auto; margin-top: 0.5rem; }
+.sheet-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sheet-table thead th { background: var(--army, var(--ink2)); color: #fff; font-family: var(--condensed); font-weight: 700; font-size: 0.85rem; letter-spacing: 0.06em; text-transform: uppercase; padding: 0.4rem 0.35rem; text-align: center; white-space: nowrap; }
+.sheet-table thead .sheet-th-title { text-align: left; position: sticky; left: 0; z-index: 1; }
+.sheet-th-title button { border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; padding: 0; }
+.sheet-table tbody th, .sheet-table td { padding: 0.4rem 0.35rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+.sheet-table tbody tr:nth-child(even) th, .sheet-table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--army, var(--ink2)) 7%, var(--surface)); }
+.sheet-table tbody th { text-align: left; min-width: 9.5rem; position: sticky; left: 0; background: var(--surface); box-shadow: 1px 0 0 var(--border); font-weight: 400; }
+.sheet-table td { text-align: center; font-weight: 700; white-space: nowrap; }
+.sheet-table tr.changed th, .sheet-table tr.changed td { background: #fbefc4; }
+.sheet-wname { font-weight: 700; margin-right: 0.3rem; }
+.sheet-table .sheet-kw { margin: 0.15rem 0.2rem 0 0; color: var(--army, var(--ink2)); border-color: var(--army, var(--ink2)); }
+.sheet-text { display: grid; gap: 0.45rem; padding: 0.5rem 0.9rem 0; }
+.sheet-text p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sheet-text p.changed { background: #fbefc4; }
+.sheet-text p.damaged b { color: var(--danger); }
+.sheet-text .sheet-caps { text-transform: uppercase; font-size: 0.85rem; letter-spacing: 0.04em; }
+.sheet-pad { padding: 0.5rem 0.9rem 0; }
+.sheet-kw { margin-top: 0.7rem; padding: 0.55rem 0.9rem; border-top: 2px solid var(--army, var(--ink2)); background: color-mix(in srgb, var(--army, var(--ink2)) 12%, var(--surface)); display: grid; gap: 0.3rem; }
+.sheet-kw p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+.sheet-kw b { text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.05em; }
+.sheet-lost { padding-bottom: 0.4rem; }
+@container (min-width: 46rem) {
+  .sheet-cols { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 0 0.9rem; padding-right: 0.9rem; }
+  .sheet-cols .sheet-col + .sheet-col { border-left: 2px solid var(--army, var(--ink2)); }
+}
+.sheet-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.55rem, 1fr)); gap: 0.3rem; }
+.sheet-box, .sheet-box b { min-width: 0; }
+.sheet-box b { width: 100%; font-size: 1.2rem; }
+.sheet-box.inv { margin-left: 0; }
+@container (min-width: 30rem) { .sheet-boxes { grid-template-columns: repeat(auto-fill, 3.4rem); } .sheet-box b { font-size: 1.35rem; } }

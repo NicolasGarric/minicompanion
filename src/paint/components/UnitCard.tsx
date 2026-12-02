@@ -6,7 +6,7 @@ import { supabase } from '../../core/auth/supabase';
 import { thumbOf } from '../../core/lib/photoPaths';
 import { chipsOf, cleanInfo, isSection, legacyInfo, searchCards, sectionInfo, sectionRow, splitSections, tableCells, tableValue, toggleType, withSections, MAX_LINES, LABEL_MAX, TEXT_MAX, SECTION_KINDS, type Groups, type InfoLine, type SectionKind } from '../hobby/cards';
 import { hasParts, ruleText, type RuleItem } from '../hobby/rules';
-import { GlossChip, GlossText } from './Glossary';
+import { GlossChip, GlossText, useGlossary } from './Glossary';
 import { ROLE_INK } from '../hobby/deck';
 import { dedupeCards, linkedRules, type RuleRef } from '../hobby/gameMode';
 import { entryCard, unitOf, type Entries } from '../hobby/entries';
@@ -300,6 +300,10 @@ export function UnitCard({ card, q = '', band, onGo, onName }: { card: CardView;
   const lostStats = card.lost?.filter((x) => x.t === 'n') ?? [];
   const lostTexts = card.lost?.filter((x) => x.t === 't' && !isSection(x)) ?? [];
   const content = rows.filter((x) => !isSection(x)).length + (card.lost?.length ?? 0);
+  // Cards with structured blocks read like a datasheet (owner request 2026-12-02)
+  if (sections.some((sec) => sec.kind !== 'text')) {
+    return <SheetCard card={card} q={q} band={band} onGo={onGo} onName={onName} cost={cost} lead={lead} sections={sections} refs={refs} />;
+  }
 
   return (
     <article className="ucard" style={{ ['--army' as string]: card.colour, ['--role' as string]: ROLE_INK[card.role] }}>
@@ -390,6 +394,211 @@ export function UnitCard({ card, q = '', band, onGo, onName }: { card: CardView;
                   <span>{h.when}</span>
                   <span>{h.text}{h.state && h.state !== 'ok' && <em className={`ucard-state ${h.state}`}>{t(k(`cards.state.${h.state}`))}</em>}</span>
                 </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
+type Sec = ReturnType<typeof splitSections<Row>>['sections'][number];
+const INVUL = /^(insv|inv|invul|invuln|isv|sv inv|invulnerable)/i;
+/** Sections read in the left column of a datasheet: weapons, wargear, composition */
+const LEFT = /wargear|option|équipement|composition|ausrüstung|equipo|equipaggiamento|equipamento|装備|装备|장비/i;
+
+/** One line of characteristics: boxes (label above, value below), the invulnerable save apart. */
+function SheetStats({ sec, many, q }: { sec: Sec; many: boolean; q: string }) {
+  const inv = sec.rows.filter((x) => INVUL.test(x.l.trim()));
+  const rest = sec.rows.filter((x) => !inv.includes(x));
+  const model = sec.title.replace(/^[^–-]*[–-]\s*/, '');
+  return (
+    <div className="sheet-statline">
+      {many && <span className="sheet-model">{model !== sec.title ? model : sec.title}</span>}
+      <div className="sheet-boxes">
+        {rest.map((x, i) => (
+          <span key={i} className={`sheet-box ${x.changed ? 'changed' : ''}`}>
+            <small><Hl text={x.l} q={q} /></small>
+            <b>{x.was != null && <s className="was">{x.was}</s>}{String(x.v)}</b>
+          </span>
+        ))}
+        {inv.map((x, i) => (
+          <span key={`i${i}`} className="sheet-box inv" title={x.l}>
+            <small>{x.l}</small>
+            <b>{String(x.v)}</b>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A weapon table: the coloured band holds the title (folds the table) and the column names. */
+function SheetTable({ sec, id, q }: { sec: Sec; id: string; q: string }) {
+  const closed = usePrefs((st) => st.cardClosed.includes(id));
+  const toggle = usePrefs((st) => st.toggleCardSection);
+  const rows = sec.rows.filter((x) => x.t === 't');
+  const n = Math.max(sec.cols.length, ...rows.map((x) => tableCells(x.v).cells.length));
+  return (
+    <div className="sheet-table-wrap">
+      <table className="sheet-table">
+        <thead>
+          <tr>
+            <th className="sheet-th-title">
+              <button type="button" aria-expanded={!closed} onClick={() => toggle(id)}>{sec.title || '—'}</button>
+            </th>
+            {Array.from({ length: n }, (_, i) => <th key={i}>{sec.cols[i] ?? ''}</th>)}
+          </tr>
+        </thead>
+        {!closed && (
+          <tbody>
+            {rows.map((x, i) => {
+              const c = tableCells(x.v);
+              return (
+                <tr key={i} className={x.changed ? 'changed' : ''}>
+                  <th scope="row">
+                    <span className="sheet-wname"><Hl text={x.l} q={q} /></span>
+                    {c.chips.map((k2) => <GlossChip key={k2} text={k2} className="sheet-kw" />)}
+                    {c.note && <small className="muted"> <GlossText text={c.note} /></small>}
+                  </th>
+                  {Array.from({ length: n }, (_, j) => <td key={j}>{c.cells[j] ?? ''}</td>)}
+                </tr>
+              );
+            })}
+          </tbody>
+        )}
+      </table>
+    </div>
+  );
+}
+
+/** Text rows read inline, as on a datasheet: "NAME: text"; lists of abilities as chips. */
+function SheetText({ rows, q }: { rows: Row[]; q: string }) {
+  return (
+    <div className="sheet-text">
+      {rows.map((x, i) => {
+        const v = String(x.v);
+        const list = KNOWN_LIST.test(x.l) && v.length < 200 && !/[.:]/.test(v);
+        return (
+          <p key={i} className={`${x.changed ? 'changed' : ''} ${isDamaged(x.l) ? 'damaged' : ''}`}>
+            <b className={list ? 'sheet-caps' : ''}><Hl text={x.l} q={q} />{v.trim() ? ':' : ''}</b>{' '}
+            {x.was != null && <s className="was">{x.was}</s>}
+            {list ? chipsOf(v).map((c) => <GlossChip key={c} text={c} />) : <GlossText text={v} render={(s2) => <Hl text={s2} q={q} />} />}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * A card with structured blocks, laid out like a datasheet (owner request 2026-12-02): name bar with
+ * the cost, characteristics in boxes under it, weapon tables whose band holds the columns, abilities
+ * read inline, keywords at the bottom; two columns when the card is wide. Sections still fold and the
+ * glossary, search highlights, campaign changes and list extras work as on the other cards.
+ */
+function SheetCard({ card, q, band, onGo, onName, cost, lead, sections, refs }: {
+  card: CardView; q: string; band?: [string, string]; onGo?: (id: string) => void; onName?: (name: string) => void;
+  cost?: Row; lead: Row[]; sections: Sec[]; refs: RefLink[];
+}) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const { find } = useGlossary();
+  // A rule the glossary explains already opens from its chip: the sheet does not copy it again
+  const ruleRefs = card.ruleRefs?.filter((r) => !find(r.name));
+  const statSecs = sections.filter((x) => x.kind === 'stats');
+  const tables = sections.filter((x) => x.kind === 'table');
+  const chips = sections.filter((x) => x.kind === 'chips');
+  const others = sections.filter((x) => !['stats', 'table', 'chips'].includes(x.kind));
+  const left = others.filter((x) => x.kind === 'text' && LEFT.test(x.title));
+  const right = others.filter((x) => !left.includes(x));
+  const leadStats = lead.filter((x) => x.t === 'n');
+  const leadTexts = lead.filter((x) => x.t === 't');
+  const secId = (x: Sec) => `u:${x.title.toLowerCase()}`;
+  const body = (x: Sec) => (x.kind === 'text' ? <SheetText rows={x.rows} q={q} /> : <SectionBody kind={x.kind} cols={x.cols} rows={x.rows} q={q} onName={onName} />);
+  return (
+    <article className="ucard sheet" style={{ ['--army' as string]: card.colour, ['--role' as string]: ROLE_INK[card.role] }}>
+      {band && <div className="ucard-band"><span>{band[0]}</span><b>{band[1]}</b></div>}
+      <header className="sheet-head">
+        <div className="sheet-name">
+          <h3><Hl text={card.name} q={q} /></h3>
+          <div className="ucard-meta">
+            <span className={`role-pill role-${card.role}`}>{t(k(`role.${card.role}`))}</span>
+            {(card.count ?? 1) > 1 && <span className="ucard-count" title={t('game.countHint', { n: card.count! })}>×{card.count}</span>}
+            {card.links?.map(([id, name]) => (
+              <button key={id} type="button" className="ucard-link" onClick={() => onGo?.(id)} disabled={!onGo}>
+                <Icon name="link" size={13} /> {t('cards.linkedTo', { name })}
+              </button>
+            ))}
+          </div>
+        </div>
+        {cost && (
+          <span className={`ucard-cost ${cost.changed ? 'changed' : ''}`}>
+            {cost.was != null && <s className="was">{cost.was}</s>}
+            {cost.v} <small>{cost.l}</small>
+          </span>
+        )}
+      </header>
+      {(statSecs.length > 0 || leadStats.length > 0) && (
+        <div className="sheet-stats">
+          {statSecs.map((x, i) => <SheetStats key={i} sec={x} many={statSecs.length > 1} q={q} />)}
+          {leadStats.length > 0 && <StatGrid stats={leadStats} lost={[]} q={q} />}
+        </div>
+      )}
+      {card.photo && <div className="ucard-photo sheet-photo" style={{ backgroundImage: `url(${card.photo})` }}>{band && <span className="ucard-stamp">{t('cards.campaignCopy')}</span>}</div>}
+      <div className="sheet-cols">
+        <div className="sheet-col">
+          {tables.map((x, i) => <SheetTable key={i} sec={x} id={secId(x)} q={q} />)}
+          {left.map((x, i) => <CardSection key={i} id={secId(x)} title={x.title || '—'}>{body(x)}</CardSection>)}
+        </div>
+        <div className="sheet-col">
+          {leadTexts.length > 0 && <CardSection id="rules" title={t('cards.sec.rules')}><SheetText rows={leadTexts} q={q} /></CardSection>}
+          {right.map((x, i) => <CardSection key={i} id={secId(x)} title={x.title || '—'} damaged={isDamaged(x.title)}>{body(x)}</CardSection>)}
+          {!!card.ledBy?.length && (
+            <CardSection id="ledby" title={t('sheet.ledBy')}>
+              <p className="ucard-chips sheet-pad">{card.ledBy.map((n) => <button key={n} type="button" className="chip small on" onClick={() => onName?.(n)} disabled={!onName}>{n}</button>)}</p>
+            </CardSection>
+          )}
+          {!!card.offers?.length && (
+            <CardSection id="offers" title={t('sheet.offers')}>
+              <ul className="ucard-costs">{card.offers.map((o) => <li key={o.name}><span>{o.name}{o.upgrade && <small className="rules-badge">{t('rules.kind.upgrade')}</small>}</span>{o.cost != null && <b>{o.cost}</b>}</li>)}</ul>
+            </CardSection>
+          )}
+          {!!ruleRefs?.length && (
+            <CardSection id="linked" title={t('game.linked')}>
+              <ul className="ucard-items rules-items">{ruleRefs.map((r, i) => <RuleItemView key={i} it={{ name: r.name, tag: r.tag, text: r.text }} q={q} from={r.from} />)}</ul>
+            </CardSection>
+          )}
+          {!!card.stratagems?.length && (
+            <CardSection id="strats" title={t('sheet.stratagems', { n: card.stratagems.length })}>
+              <ul className="ucard-items rules-items">{card.stratagems.map((it, i) => <RuleItemView key={i} it={it} q={q} />)}</ul>
+            </CardSection>
+          )}
+        </div>
+      </div>
+      {chips.length > 0 && (
+        <footer className="sheet-kw">
+          {chips.flatMap((x) => x.rows).map((x, i) => (
+            <p key={i}><b>{x.l}:</b> {chipsOf(x.v).map((c) => <GlossChip key={c} text={c} />)}</p>
+          ))}
+        </footer>
+      )}
+      {!!card.lost?.length && (
+        <div className="sheet-lost"><TextItems texts={[]} lost={card.lost.filter((x) => !isSection(x))} q={q} /></div>
+      )}
+      {refs.length > 0 && (
+        <CardSection id="refs" title={t('refs.title')}>
+          <div className="ucard-refs"><RefChips links={refs} compact /></div>
+        </CardSection>
+      )}
+      {!!card.history?.length && (
+        <div className="ucard-foot">
+          <button type="button" className="ucard-histbtn" aria-expanded={open} onClick={() => setOpen(!open)}>{t('cards.history', { n: card.history.length })}</button>
+          {open && (
+            <ol className="ucard-hist">
+              {card.history.map((h, i) => (
+                <li key={i}><span>{h.when}</span><span>{h.text}{h.state && h.state !== 'ok' && <em className={`ucard-state ${h.state}`}>{t(k(`cards.state.${h.state}`))}</em>}</span></li>
               ))}
             </ol>
           )}
