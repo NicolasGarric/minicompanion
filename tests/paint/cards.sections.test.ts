@@ -29,3 +29,28 @@ test('rows of older cards go under two renamable sections, cost and links stay o
   assert.deepEqual(out.map((x) => (isSection(x) ? `[${x.l}]` : x.l)), ['Points', '[Profile]', 'Move', '[Weapons & rules]', 'Warlord', '[Wargear]', 'Shield']);
   assert.equal(withSections(out, { stats: 'P', texts: 'W' }, (x) => x.l === 'Points'), out);
 });
+
+test('one table system: a profile becomes a one-row table and back, older weapon texts become a table', async () => {
+  const { convertSection, tableColumns, tableCells } = await import('../../src/paint/hobby/cards.ts');
+  const prof = [{ l: 'Move', t: 't' as const, v: '6"' }, { l: 'Tough', t: 'n' as const, v: 4 }, { l: 'Save', t: 't' as const, v: '3+' }];
+  const t = convertSection(prof, 'stats', 'table', [], 'Mist Captain');
+  assert.deepEqual(t.cols, ['Move', 'Tough', 'Save']);
+  assert.deepEqual(t.rows, [{ l: 'Mist Captain', t: 't', v: '6" | 4 | 3+' }]);
+  const back = convertSection(t.rows, 'table', 'stats', t.cols, 'x');
+  assert.deepEqual(back.rows, [{ l: 'Move', t: 't', v: '6"' }, { l: 'Tough', t: 'n', v: 4 }, { l: 'Save', t: 't', v: '3+' }]);
+  const w = convertSection([
+    { l: 'Mist lance', t: 't', v: 'Range 24" · A 2 · Hit 3+ · S 5\n[PIERCING 1]' },
+    { l: 'Blade', t: 't', v: 'Melee · A 3 · Hit 3+ · S 4' },
+  ], 'text', 'table', [], 'x');
+  assert.deepEqual(w.cols, ['Range', 'A', 'Hit', 'S']);
+  assert.deepEqual(tableCells(w.rows[0].v), { cells: ['24"', '2', '3+', '5'], chips: ['[PIERCING 1]'], note: '' });
+  assert.deepEqual(tableCells(w.rows[1].v).cells, ['Melee', '3', '3+', '4']);
+  const added = tableColumns(w.rows, w.cols, { add: 'D' });
+  assert.deepEqual(added.cols, ['Range', 'A', 'Hit', 'S', 'D']);
+  assert.equal(String(added.rows[0].v), '24" | 2 | 3+ | 5 | \n[PIERCING 1]');
+  const removed = tableColumns(added.rows, added.cols, { remove: 1 });
+  assert.deepEqual(removed.cols, ['Range', 'Hit', 'S', 'D']);
+  assert.deepEqual(tableCells(removed.rows[1].v).cells, ['Melee', '3+', '4', '']);
+  const moved = tableColumns(removed.rows, removed.cols, { move: 3, to: 0 });
+  assert.deepEqual(moved.cols, ['D', 'Range', 'Hit', 'S']);
+});

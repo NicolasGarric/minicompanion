@@ -3018,8 +3018,8 @@ export const en = {
   "cards.kind.chips": "Chips (keywords)",
   "cards.kind.costs": "Costs",
   "cards.kind.leads": "Can lead",
-  "cards.kindHint": "A block type gives a datasheet look: stats in boxes, weapons in a table, keywords as chips, cost tiers, units it can lead.",
-  "cards.cols": "Columns (separated by |)",
+  "cards.kindHint": "Any section can become a table: you name the columns (profile, weapons or anything else), each row is an item with its cells. Other types: stats band, chips (keywords), cost tiers, units it can lead.",
+  "cards.cols": "Columns",
   "cards.colsDefault": "Range|A|Hit|S|AP|D",
   "cards.itemName": "Name (weapon, item…)",
   "cards.chips": "Abilities",
@@ -3121,6 +3121,13 @@ export const en = {
   "import.army.modeFull": "Replace the whole datasheet (my cost and links stay)",
   "import.army.relink": "Update my lists that use this army: size and cost of each unit, warlord and enhancement taken from their rows, battle size",
   "import.army.listsDone": "{n} lists updated.",
+  "cards.addTable": "Table",
+  "cards.colAdd": "Column",
+  "cards.colName": "Name of column {n}",
+  "cards.colLeft": "Move the column left",
+  "cards.colRight": "Move the column right",
+  "cards.colRemove": "Remove the column",
+  "cards.colsFrom": "Use the columns of another table…",
 } as const;
 
 export type MessageKey = keyof typeof en;

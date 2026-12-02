@@ -1,6 +1,6 @@
 import { k, useT } from '../../core/i18n';
 import { isRefRow } from '../../core/lib/refLinks';
-import { cleanInfo, type InfoLine } from '../hobby/cards';
+import { cleanInfo, isSection, sectionInfo, type InfoLine } from '../hobby/cards';
 import { ROLES, cardPhotoOf, useHobby, type Army, type Role, type Unit } from '../hobby/store';
 import { CardRefsEditor, InfoEditor, UnitCard, useInfoOf, type CardView } from './UnitCard';
 import { useCostLabel, useCostLabels } from './AddUnitForm';
@@ -26,6 +26,8 @@ export function UnitCardEditor({ army, unit, urls, basics = false }: { army: Arm
   const linkedHere = all.some((u) => u.linkedTo === unit.id);
   const targets = all.filter((u) => u.id !== unit.id && !u.linkedTo);
   const labels = [...new Set(all.flatMap((u) => u.info ?? []).filter((x) => !isRefRow(x)).map((x) => x.l.trim()).filter(Boolean))].slice(0, 60);
+  // Columns of the tables already on the player's cards, to start a new table the same way
+  const knownCols = all.flatMap((u) => (u.info ?? []).filter(isSection).map(sectionInfo).filter((s) => s.kind === 'table').map((s) => s.cols));
   const ph = cardPhotoOf(unit);
   const target = all.find((u) => u.id === unit.linkedTo);
   const costRow = lines.find((x) => sameLabel(x, costLabels));
@@ -81,7 +83,7 @@ export function UnitCardEditor({ army, unit, urls, basics = false }: { army: Arm
           </label>
           <div className="field">
             <span>{t('cards.info')}</span>
-            <InfoEditor lines={lines} suggestions={labels} onChange={(info) => set({ info })} />
+            <InfoEditor lines={lines} suggestions={labels} onChange={(info) => set({ info })} unitName={unit.name} knownCols={knownCols} />
           </div>
           <div className="field">
             <span>{t('refs.title')}</span>

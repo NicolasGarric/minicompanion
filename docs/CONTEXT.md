@@ -857,3 +857,13 @@ npm run build      # type-check + production build
       phone reaches the desktop, a change on the desktop reaches the phone left open (20 s check), same sheet cards and total.
       Fix found by it: detachments named by a pasted list before the army had rules are kept as `name:…` in the list's
       detachments and picked when the army file is imported (else no enhancement could be chosen).
+66. **One table system in the card editor (2026-12-02, owner request: "create tables like Wahapedia for profile stats or
+    weapons, same system, modular, the player chooses what to enter")**, no migration: any section can be a table; columns
+    are edited one by one (name, move left / right, remove, "+ Column", or "Use the columns of another table…" listing the
+    column sets of the player's cards); "+ Table" in the add bar. Changing a section's kind converts its rows
+    (`convertSection` in `cards.ts`, tests): a profile (label : value rows) becomes a one-row table named after the unit
+    (columns = labels), older weapon texts ("Range 24" · A 2 · …") become one row per weapon, a one-row table becomes
+    label / value rows again; `tableColumns` keeps every row's cells in step with the columns. Owner's Kâhl card showed
+    plain sections after the 11th edition import: the tab was still running the code from before the deploy (the live
+    bundle has the new import); reload the page and import the file again ("Replace the whole datasheet"), or convert
+    sections by hand with the kind select.

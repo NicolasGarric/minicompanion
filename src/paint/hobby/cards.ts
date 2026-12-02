@@ -45,14 +45,16 @@ export type SectionKind = (typeof SECTION_KINDS)[number];
 export const sectionRow = (title: string, kind: SectionKind = 'text', cols: string[] = []): InfoLine => ({
   l: title,
   t: 't',
-  v: kind === 'text' ? SECTION_V : `${SECTION_V}:${kind}${kind === 'table' ? `:${cols.map((c) => c.replace(/[|\n]/g, ' ').trim()).filter(Boolean).join('|')}` : ''}`,
+  // Table columns keep their place, even unnamed ones (the player names them one by one)
+  v: kind === 'text' ? SECTION_V : `${SECTION_V}:${kind}${kind === 'table' ? `:${cols.map((c) => c.replace(/[|\n:]/g, ' ').trim().slice(0, 20)).join('|')}` : ''}`,
 });
 
 /** Kind and table columns of a section marker. */
 export function sectionInfo(x: Pick<InfoLine, 'v'>): { kind: SectionKind; cols: string[] } {
   const parts = String(x.v).split(':');
   const kind = (SECTION_KINDS as readonly string[]).includes(parts[1] ?? '') ? (parts[1] as SectionKind) : 'text';
-  return { kind, cols: kind === 'table' ? parts.slice(2).join(':').split('|').map((c) => c.trim()).filter(Boolean) : [] };
+  const raw = parts.slice(2).join(':');
+  return { kind, cols: kind === 'table' && raw !== '' ? raw.split('|').map((c) => c.trim()) : [] };
 }
 
 export interface CardSectionOf<T> {
@@ -304,4 +306,66 @@ export function markRows(start: InfoLine[], now: InfoLine[]): { rows: (InfoLine 
     return { ...x, changed: true };
   });
   return { rows, lost: pool };
+}
+
+/* ---------- One table system for every block (owner request 2026-12-02) ---------- */
+
+const isNum = (s: string) => /^-?\d+(\.\d+)?$/.test(s.trim());
+
+/**
+ * The rows of a section when the player changes its kind: a profile ("M : 5", "T : 4"…) becomes a table
+ * whose columns are the labels and whose one row holds the values (named `name`); older weapon texts
+ * ("Range 24" · A 2 · BS 3+…") become a row per weapon with the keys as columns; a one-row table
+ * becomes label / value rows again. Anything else keeps its rows (the player edits the cells).
+ */
+export function convertSection(rows: InfoLine[], from: SectionKind, to: SectionKind, cols: string[], name: string): { rows: InfoLine[]; cols: string[] } {
+  if (from === to) return { rows, cols };
+  if (to === 'table' && from !== 'table') {
+    const short = rows.length >= 2 && rows.every((x) => String(x.v).length <= 12 && !String(x.v).includes('\n'));
+    if (short) return { cols: rows.map((x) => x.l.slice(0, 20)), rows: [{ l: name.slice(0, LABEL_MAX) || '—', t: 't', v: tableValue(rows.map((x) => String(x.v))) }] };
+    const parsed = rows.map((x) => {
+      const [first, ...rest] = String(x.v).split('\n');
+      const body = first.replace(/^[^:·]{1,80}:\s*(?=\S+.*·)/, '');
+      const parts = body.split('·').map((p) => p.trim()).filter(Boolean);
+      const kv = parts.map((p) => /^(\S+)\s+(.+)$/.exec(p) ?? (/^melee$/i.test(p) ? [p, 'Range', 'Melee'] : null));
+      return { x, kv, tail: rest.join('\n') };
+    });
+    if (parsed.length && parsed.every((p) => p.kv.length >= 2 && p.kv.every(Boolean))) {
+      const keys = parsed[0].kv.map((m) => m![1]);
+      return {
+        cols: cols.length ? cols : keys,
+        rows: parsed.map((p) => ({ l: p.x.l, t: 't', v: tableValue(p.kv.map((m) => m![2]), [], p.tail) })),
+      };
+    }
+    return { cols: cols.length ? cols : [''], rows: rows.map((x) => ({ l: x.l, t: 't', v: tableValue([String(x.v).split('\n')[0]], [], String(x.v).split('\n').slice(1).join('\n')) })) };
+  }
+  if (from === 'table' && to !== 'table') {
+    const tableRows = rows.filter((x) => x.t === 't');
+    if (tableRows.length === 1 && (to === 'stats' || to === 'text')) {
+      const c = tableCells(tableRows[0].v);
+      return { cols: [], rows: c.cells.map((v, i): InfoLine => (isNum(v) ? { l: (cols[i] || `#${i + 1}`).slice(0, LABEL_MAX), t: 'n', v: Number(v) } : { l: (cols[i] || `#${i + 1}`).slice(0, LABEL_MAX), t: 't', v })) };
+    }
+  }
+  return { rows, cols: [] };
+}
+
+/** A table section with one column added (at the end) or removed (index): every row follows. */
+export function tableColumns(rows: InfoLine[], cols: string[], change: { add: string } | { remove: number } | { move: number; to: number }): { rows: InfoLine[]; cols: string[] } {
+  const apply = <T,>(arr: T[], filler: T): T[] => {
+    const out = arr.slice();
+    while (out.length < cols.length) out.push(filler);
+    if ('add' in change) out.push(filler);
+    else if ('remove' in change) out.splice(change.remove, 1);
+    else { const [x] = out.splice(change.move, 1); out.splice(change.to, 0, x); }
+    return out;
+  };
+  return {
+    cols: apply(cols, 'add' in change ? change.add : ''),
+    rows: rows.map((x) => {
+      if (x.t !== 't') return x;
+      const c = tableCells(x.v);
+      const tail = String(x.v).split('\n').slice(1).join('\n');
+      return { ...x, v: tableValue(apply(c.cells, '')) + (tail ? `\n${tail}` : '') };
+    }),
+  };
 }

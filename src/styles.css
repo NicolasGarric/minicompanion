@@ -2117,3 +2117,13 @@ p.pile-sync { display: block; }
 .sheet-box b { width: 100%; font-size: 1.2rem; }
 .sheet-box.inv { margin-left: 0; }
 @container (min-width: 30rem) { .sheet-boxes { grid-template-columns: repeat(auto-fill, 3.4rem); } .sheet-box b { font-size: 1.35rem; } }
+/* Table columns edited one by one (2026-12-02) */
+.info-cols { grid-column: 1 / -1; display: grid; gap: 0.35rem; }
+.info-cols-head { font-size: 0.8rem; font-weight: 700; }
+.info-cols-list { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+.info-col { display: inline-grid; grid-template-columns: minmax(3.5rem, 6rem); gap: 0.1rem; border: 1px solid var(--ink2); border-radius: var(--radius); padding: 0.2rem; background: var(--surface); }
+.info-col .text-input { min-width: 0; width: 100%; text-align: center; padding-inline: 0.25rem; font-weight: 700; text-transform: uppercase; }
+.info-col-tools { display: flex; justify-content: space-between; }
+.icon-btn.tiny { border: 0; background: none; cursor: pointer; font-size: 1rem; line-height: 1; padding: 0.15rem 0.3rem; color: var(--ink2); }
+.icon-btn.tiny:disabled { opacity: 0.3; cursor: default; }
+.info-colsets { max-width: 100%; }

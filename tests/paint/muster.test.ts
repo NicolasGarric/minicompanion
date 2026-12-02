@@ -43,7 +43,7 @@ const rules = cleanRules({
 test('section kinds and table columns live in the marker; older markers stay text sections', () => {
   const t = sectionRow('Weapons', 'table', ['Range', 'A|B', '']);
   assert.equal(isSection(t), true);
-  assert.deepEqual(sectionInfo(t), { kind: 'table', cols: ['Range', 'A B'] });
+  assert.deepEqual(sectionInfo(t), { kind: 'table', cols: ['Range', 'A B', ''] });
   assert.deepEqual(sectionInfo({ v: '§section' }), { kind: 'text', cols: [] });
   assert.equal(sectionInfo({ v: '§section:nonsense' }).kind, 'text');
   const { sections } = splitSections(hero);

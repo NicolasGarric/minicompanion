@@ -4,7 +4,7 @@ import { k, useT } from '../../core/i18n';
 import { Icon, IconButton } from '../../core/ui/ui';
 import { supabase } from '../../core/auth/supabase';
 import { thumbOf } from '../../core/lib/photoPaths';
-import { chipsOf, cleanInfo, isSection, legacyInfo, searchCards, sectionInfo, sectionRow, splitSections, tableCells, tableValue, toggleType, withSections, MAX_LINES, LABEL_MAX, TEXT_MAX, SECTION_KINDS, type Groups, type InfoLine, type SectionKind } from '../hobby/cards';
+import { chipsOf, convertSection, tableColumns, cleanInfo, isSection, legacyInfo, searchCards, sectionInfo, sectionRow, splitSections, tableCells, tableValue, toggleType, withSections, MAX_LINES, LABEL_MAX, TEXT_MAX, SECTION_KINDS, type Groups, type InfoLine, type SectionKind } from '../hobby/cards';
 import { hasParts, ruleText, type RuleItem } from '../hobby/rules';
 import { GlossChip, GlossText, useGlossary } from './Glossary';
 import { ROLE_INK } from '../hobby/deck';
@@ -622,7 +622,13 @@ export function useIsCost() {
  * and a row belongs to the section above it (the arrows move it across sections). Phones get one
  * stacked row: type, label and tools on top, the value full width below.
  */
-export function InfoEditor({ lines: raw, onChange, suggestions = [], plain = false }: { lines: InfoLine[]; onChange: (l: InfoLine[]) => void; suggestions?: string[]; plain?: boolean }) {
+export function InfoEditor({ lines: raw, onChange, suggestions = [], plain = false, unitName = '', knownCols = [] }: {
+  lines: InfoLine[]; onChange: (l: InfoLine[]) => void; suggestions?: string[]; plain?: boolean;
+  /** Name of the unit: a profile turned into a table gets one row called like it */
+  unitName?: string;
+  /** Column sets of the player's other tables, to start a table from */
+  knownCols?: string[][];
+}) {
   const t = useT();
   const isCost = useIsCost();
   // List rows (plain) stay as they are; a card's rows all sit in renamable sections
@@ -648,6 +654,44 @@ export function InfoEditor({ lines: raw, onChange, suggestions = [], plain = fal
     if (lastKind.kind === 'chips' && type === 't') return onChange([...lines, { l: t('cards.sec.keywords'), t: 't', v: '' }]);
     add(type);
   };
+  /** End (exclusive) of the section whose marker is at index i */
+  const sectionEnd = (i: number) => {
+    let j = i + 1;
+    while (j < lines.length && !isSection(lines[j])) j++;
+    return j;
+  };
+  /** Replaces a section (marker + rows) by a new marker and rows */
+  const setSection = (i: number, head: InfoLine, rows: InfoLine[]) => onChange([...lines.slice(0, i), head, ...rows, ...lines.slice(sectionEnd(i))]);
+  const changeKind = (i: number, kind: SectionKind) => {
+    const x = lines[i];
+    const info = sectionInfo(x);
+    const r = convertSection(lines.slice(i + 1, sectionEnd(i)), info.kind, kind, info.cols, unitName);
+    const cols = kind === 'table' ? (r.cols.length ? r.cols : ['', '', '']) : [];
+    setSection(i, sectionRow(x.l, kind, cols), r.rows);
+  };
+  const changeCols = (i: number, change: Parameters<typeof tableColumns>[2]) => {
+    const x = lines[i];
+    const r = tableColumns(lines.slice(i + 1, sectionEnd(i)), sectionInfo(x).cols, change);
+    setSection(i, sectionRow(x.l, 'table', r.cols), r.rows);
+  };
+  const renameCol = (i: number, j: number, name: string) => {
+    const x = lines[i];
+    const cols = sectionInfo(x).cols.slice();
+    cols[j] = name;
+    set(i, sectionRow(x.l, 'table', cols));
+  };
+  /** Starts a table with the columns of another one (rows keep their cells in order) */
+  const useCols = (i: number, cols: string[]) => {
+    const x = lines[i];
+    const rows = lines.slice(i + 1, sectionEnd(i)).map((y) => {
+      if (y.t !== 't') return y;
+      const c = tableCells(y.v);
+      const tail = String(y.v).split('\n').slice(1).join('\n');
+      return { ...y, v: tableValue(Array.from({ length: cols.length }, (_, j) => c.cells[j] ?? '')) + (tail ? `\n${tail}` : '') };
+    });
+    setSection(i, sectionRow(x.l, 'table', cols), rows);
+  };
+  const colSets = [...new Map(knownCols.filter((c) => c.some(Boolean)).map((c) => [c.join('|'), c])).values()].slice(0, 12);
   const presets = ['cards.sec.profile', 'cards.sec.rules', 'cards.sec.ranged', 'cards.sec.melee', 'cards.sec.abilities', 'cards.sec.wargear', 'cards.sec.keywords'] as const;
   const tools = (i: number, removeLabel: string) => (
     <span className="info-tools">
@@ -667,20 +711,37 @@ export function InfoEditor({ lines: raw, onChange, suggestions = [], plain = fal
             onChange={(e) => set(i, { ...x, l: e.target.value })} />
           {!plain && (
             <select className="select info-kind" value={sectionInfo(x).kind} aria-label={t('cards.kind')} title={t('cards.kindHint')}
-              onChange={(e) => {
-                const kind = e.target.value as SectionKind;
-                set(i, sectionRow(x.l, kind, kind === 'table' ? (sectionInfo(x).cols.length ? sectionInfo(x).cols : t('cards.colsDefault').split('|')) : []));
-              }}>
+              onChange={(e) => changeKind(i, e.target.value as SectionKind)}>
               {SECTION_KINDS.map((k2) => <option key={k2} value={k2}>{t(k(`cards.kind.${k2}`))}</option>)}
             </select>
           )}
           {tools(i, t('cards.removeSection'))}
           {!plain && sectionInfo(x).kind === 'table' && (
-            <label className="info-cols">
-              <span>{t('cards.cols')}</span>
-              <input className="text-input" value={sectionInfo(x).cols.join(' | ')} maxLength={200}
-                onChange={(e) => set(i, sectionRow(x.l, 'table', e.target.value.split('|')))} />
-            </label>
+            <div className="info-cols" role="group" aria-label={t('cards.cols')}>
+              <span className="info-cols-head">{t('cards.cols')}</span>
+              <div className="info-cols-list">
+                {sectionInfo(x).cols.map((c, j, all) => (
+                  <span key={j} className="info-col">
+                    <input className="text-input" value={c} maxLength={20} placeholder={`#${j + 1}`} aria-label={t('cards.colName', { n: j + 1 })}
+                      onChange={(e) => renameCol(i, j, e.target.value)} />
+                    <span className="info-col-tools">
+                      <button type="button" className="icon-btn tiny" disabled={j === 0} aria-label={t('cards.colLeft')} onClick={() => changeCols(i, { move: j, to: j - 1 })}>‹</button>
+                      <button type="button" className="icon-btn tiny" disabled={j === all.length - 1} aria-label={t('cards.colRight')} onClick={() => changeCols(i, { move: j, to: j + 1 })}>›</button>
+                      <button type="button" className="icon-btn tiny" disabled={all.length <= 1} aria-label={t('cards.colRemove')} onClick={() => changeCols(i, { remove: j })}>×</button>
+                    </span>
+                  </span>
+                ))}
+                <button type="button" className="btn small ghost" disabled={sectionInfo(x).cols.length >= 12} onClick={() => changeCols(i, { add: '' })}>
+                  <Icon name="plus" size={13} /> {t('cards.colAdd')}
+                </button>
+              </div>
+              {colSets.length > 0 && (
+                <select className="select info-colsets" value="" aria-label={t('cards.colsFrom')} onChange={(e) => e.target.value && useCols(i, colSets[+e.target.value])}>
+                  <option value="">{t('cards.colsFrom')}</option>
+                  {colSets.map((c, j) => <option key={j} value={j}>{c.map((n, m) => n || `#${m + 1}`).join(' · ')}</option>)}
+                </select>
+              )}
+            </div>
           )}
         </div>
       ) : !plain && headOf(i).kind === 'table' && x.t === 't' ? (() => {
@@ -730,6 +791,12 @@ export function InfoEditor({ lines: raw, onChange, suggestions = [], plain = fal
         <button type="button" className="btn small" disabled={lines.length >= MAX_LINES} onClick={() => addRow('n')}><Icon name="plus" size={14} /> {t(lastKind.kind === 'costs' ? 'cards.addCost' : 'cards.addNumber')}</button>
         <button type="button" className="btn small ghost" disabled={lines.length >= MAX_LINES || lastKind.kind === 'costs'} onClick={() => addRow('t')}><Icon name="plus" size={14} /> {t(lastKind.kind === 'table' ? 'cards.addItem' : 'cards.addText')}</button>
         <button type="button" className="btn small ghost" disabled={lines.length >= MAX_LINES} onClick={() => onChange([...lines, sectionRow('')])}><Icon name="layers" size={14} /> {t('cards.addSection')}</button>
+        {!plain && (
+          <button type="button" className="btn small ghost" disabled={lines.length >= MAX_LINES - 1}
+            onClick={() => onChange([...lines, sectionRow('', 'table', colSets[0] ?? ['', '', '']), { l: '', t: 't', v: tableValue((colSets[0] ?? ['', '', '']).map(() => '')) }])}>
+            <Icon name="grid" size={14} /> {t('cards.addTable')}
+          </button>
+        )}
       </div>
       {!plain && <p className="hint small">{t('cards.sectionHint')} {t('cards.kindHint')}</p>}
     </div>
