@@ -3,7 +3,8 @@ import { useT } from '../../core/i18n';
 import { Icon, Modal } from '../../core/ui/ui';
 import { useHobby, type Army } from '../../paint/hobby/store';
 import { useInfoOf } from '../../paint/components/UnitCard';
-import { completeCard, mergeCard, parseArmyFile, type ArmyFile } from '../../paint/hobby/armyImport';
+import { completeCard, fileCard, mergeCard, parseArmyFile, type ArmyFile } from '../../paint/hobby/armyImport';
+import { ROLES, type Role } from '../../paint/hobby/deckCodec';
 import { proposals, similarity } from '../../paint/hobby/match';
 
 /**
@@ -57,14 +58,19 @@ export function ArmyFileImport({ army, onClose }: { army: Army; onClose: () => v
     let dropped = 0;
     for (const { unit, from } of plan.matched) {
       if (mode === 'complete') {
-        st.updateUnit(army.id, unit.id, { info: completeCard(infoOf(unit), from.sections.flatMap((x) => [{ l: x.title, t: 't' as const, v: '§section' }, ...x.rows])) });
+        st.updateUnit(army.id, unit.id, { info: completeCard(infoOf(unit), fileCard(from)) });
         continue;
       }
       const r = mergeCard(infoOf(unit), from);
       dropped += r.dropped;
       st.updateUnit(army.id, unit.id, { info: r.rows });
     }
-    if (addOthers) for (const from of plan.unmatched) st.addUnit(army.id, { name: from.name, info: mergeCard([], from).rows });
+    if (addOthers) {
+      for (const from of plan.unmatched) {
+        const role = (ROLES as readonly string[]).includes(from.role ?? '') ? (from.role as Role) : undefined;
+        st.addUnit(army.id, { name: from.name, info: mergeCard([], from).rows, ...(role ? { role } : null) });
+      }
+    }
     setDone(t('import.army.done', { cards: plan.matched.length + (addOthers ? plan.unmatched.length : 0), dropped }));
     setFile(null);
   };
@@ -86,6 +92,7 @@ export function ArmyFileImport({ army, onClose }: { army: Army; onClose: () => v
               <label className="check">
                 <input type="checkbox" checked={withRules} onChange={(e) => setWithRules(e.target.checked)} />
                 {t('import.army.rules', { groups: file.rules.groups.length, detachments: file.rules.detachments.length })}
+                {(file.rules.version || file.rules.glossary?.length || file.rules.muster?.sizes.length) ? <small className="muted"> · {[file.rules.version, file.rules.muster?.sizes.length ? t('muster.sizesN', { n: file.rules.muster.sizes.length }) : '', file.rules.glossary?.length ? t('glossary.termsN', { n: file.rules.glossary.length }) : ''].filter(Boolean).join(' · ')}</small> : null}
               </label>
             )}
             <p>{t('import.army.matched', { n: plan.matched.length })}</p>

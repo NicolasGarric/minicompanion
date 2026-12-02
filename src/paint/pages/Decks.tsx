@@ -14,6 +14,9 @@ import { UnitCardEditor } from '../components/UnitCardEditor';
 import { DeckRules, RulesBook, deckRuleBlocks, ruleRefsOf } from '../../play/components/RulesPanel';
 import { PublishList } from '../../play/components/PublishList';
 import { PileSyncBanner } from '../components/PileSync';
+import { EntryChoices, ListBuilderPanel, enrichCards, saveChoices, useChoiceLabels, useListContext } from '../../play/components/ListBuilder';
+import { GlossaryProvider } from '../components/Glossary';
+import { cardTiers, tierLabels } from '../hobby/muster';
 import { RefChips, RefLinksEditor } from '../../core/ui/RefLinks';
 
 /** Names a number row may have to count as the points of a card (deck total). */
@@ -86,8 +89,11 @@ export function DeckPage({ id }: { id: string }) {
   const [tab, setTab] = useState<'play' | 'build' | 'rules'>(() => (location.search.includes('tab=build') ? 'build' : location.search.includes('tab=rules') ? 'rules' : 'play'));
   const [confirm, setConfirm] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
+  const labels = useChoiceLabels();
   const cards = useLocalCards(armies, deck?.groups ?? [], deck?.entries);
   const pts = usePointsLabels();
+  const ctx = useListContext(deck ?? { id: '', name: '', groups: [], createdAt: 0 }, armies);
+  const sheetCards = useMemo(() => enrichCards(cards, ctx), [cards, ctx]);
 
   if (!deck) return <div className="narrow"><p className="hint">{t('cards.deckNotFound')}</p><a href="/paint/decks">← {t('cards.decks')}</a></div>;
   const total = sumOf(cards.map((c) => ({ info: c.rows })), pts);
@@ -105,16 +111,19 @@ export function DeckPage({ id }: { id: string }) {
         <button role="tab" aria-selected={tab === 'build'} className={tab === 'build' ? 'on' : ''} onClick={() => setTab('build')}>{t('cards.tabBuild')}</button>
         <button role="tab" aria-selected={tab === 'rules'} className={tab === 'rules' ? 'on' : ''} onClick={() => setTab('rules')}>{t('rules.tab')}</button>
       </div>
+      <GlossaryProvider items={ctx.used.flatMap((a) => a.rules?.glossary ?? [])}>
       {tab === 'rules' ? <DeckRules deck={deck} armies={armies} /> : tab === 'play' ? (
-        <SwipeDeck cards={cards} groups={deck.groups} title={deck.name} total={total ? `${total} ${t('pile.pts')}` : undefined}
+        <SwipeDeck cards={sheetCards} groups={deck.groups} title={deck.name} total={total ? `${total} ${t('pile.pts')}` : undefined}
           costLabels={pts} ruleRefs={ruleRefsOf(blocks)} rulesTab={blocks.length ? (q) => <RulesBook blocks={blocks} q={q} scope={`g:${deck.id}`} /> : undefined} />
       ) : (
         <div className="deck-build">
+          <ListBuilderPanel deck={deck} armies={armies} cards={cards} />
           <DeckOrder deck={deck} cards={cards} onChange={(groups) => updateDeck(deck.id, { groups })} onEdit={setEditing}
-            onRemove={(key) => updateDeck(deck.id, removeEntry(deck.groups, deck.entries ?? {}, key))} />
-          <DeckPicker armies={armies} deck={deck} onChange={(groups, entries) => updateDeck(deck.id, { groups, entries })} />
+            onRemove={(key) => saveChoices(deck, armies, removeEntry(deck.groups, deck.entries ?? {}, key), ctx, labels)} />
+          <DeckPicker armies={armies} deck={deck} onChange={(groups, entries) => saveChoices(deck, armies, { groups, entries }, ctx, labels)} />
         </div>
       )}
+      </GlossaryProvider>
       <section className="card deck-refs">
         <h2>{t('refs.title')}</h2>
         <RefLinksEditor links={deck.refs ?? []} onChange={(refs) => updateDeck(deck.id, { refs })} hint={t('refs.deckHint')}
@@ -126,7 +135,7 @@ export function DeckPage({ id }: { id: string }) {
         <p className="hint">{t('clist.shareHint')} <a href="/play/lists">{t('clist.title')}</a></p>
         <PublishList deck={deck} armies={armies} />
       </section>
-      {editing && <EditCardModal armies={armies} deck={deck} entryKey={editing} onClose={() => setEditing(null)} />}
+      {editing && <EditCardModal armies={armies} deck={deck} entryKey={editing} cards={cards} onClose={() => setEditing(null)} />}
       <div className="field-row wrap danger-zone">
         {confirm ? (
           <>
@@ -163,7 +172,9 @@ function DeckOrder({ deck, cards, onChange, onEdit, onRemove }: { deck: LocalDec
                 return (
                   <div key={id} className="oi">
                     <span className="num tab">{num}</span>
-                    <span className="nm"><b>{c?.name ?? '—'}</b><small className="muted">{c ? t(k(`role.${c.role}`)) : ''}{mi > 0 ? ` · ${t('cards.linked')}` : ''}</small></span>
+                    <span className="nm"><b>{c?.name ?? '—'}</b><small className="muted">{c ? t(k(`role.${c.role}`)) : ''}{mi > 0 ? ` · ${t('cards.linked')}` : ''}</small>
+                      <EntryBadges entry={deck.entries?.[id]} cost={c?.rows.find((x) => x.t === 'n' && /^(points?|pts)$/i.test(x.l.trim()))?.v} />
+                    </span>
                     <span className="tools">
                       {c && <button type="button" className="btn small" onClick={() => onEdit(id)}><Icon name="brush" size={13} /> {t('cards.edit')}</button>}
                       {mi === 0 ? (
@@ -195,11 +206,25 @@ function DeckOrder({ deck, cards, onChange, onEdit, onRemove }: { deck: LocalDec
   );
 }
 
+/** What an entry carries in this list: cost, size, warlord, enhancement. */
+function EntryBadges({ entry, cost }: { entry?: NonNullable<LocalDeck['entries']>[string]; cost?: number | string }) {
+  const t = useT();
+  if (!entry?.tier && !entry?.enh && !entry?.warlord && cost == null) return null;
+  return (
+    <span className="entry-badges">
+      {cost != null && <span className="rules-tag">{cost}</span>}
+      {entry?.tier && <span className="chip small">{entry.tier}</span>}
+      {entry?.warlord && <span className="chip small on">{t('choice.warlord')}</span>}
+      {entry?.enh && <span className="chip small on">{entry.enh}</span>}
+    </span>
+  );
+}
+
 /**
  * Editing a card of the list (owner decisions 2026-12-01): first the rows of this list only (cost,
  * warlord, enhancement, chosen wargear), then the unit's card, shared by every list and the collection.
  */
-function EditCardModal({ armies, deck, entryKey, onClose }: { armies: Army[]; deck: LocalDeck; entryKey: string; onClose: () => void }) {
+function EditCardModal({ armies, deck, entryKey, cards, onClose }: { armies: Army[]; deck: LocalDeck; entryKey: string; cards: CardView[]; onClose: () => void }) {
   const t = useT();
   const unitId = unitOf(entryKey, deck.entries);
   const army = armies.find((a) => a.units.some((u) => u.id === unitId));
@@ -208,12 +233,13 @@ function EditCardModal({ armies, deck, entryKey, onClose }: { armies: Army[]; de
   if (!army || !unit) return null;
   const entry = deck.entries?.[entryKey];
   const save = (patch: { rows?: InfoLine[]; hide?: string[] }) => {
-    const next = { ...(entry?.u ? { u: entry.u } : null), rows: entry?.rows ?? [], ...(entry?.hide ? { hide: entry.hide } : null), ...patch };
+    const next = { ...(entry ?? { rows: [] }), rows: entry?.rows ?? [], ...patch };
     useHobby.getState().updateDeck(deck.id, { entries: cleanEntries(deck.groups, { ...(deck.entries ?? {}), [entryKey]: next }) });
   };
   const setRows = (rows: InfoLine[]) => save({ rows });
   return (
     <Modal title={unit.name} onClose={onClose} wide>
+      <EntryChoices deck={deck} armies={armies} entryKey={entryKey} cards={cards} />
       <section className="card-section list-rows">
         <h3>{t('entries.thisList')}</h3>
         <p className="hint">{t('entries.thisListHint')}</p>
@@ -273,9 +299,15 @@ function DeckPicker({ armies, deck, onChange }: { armies: Army[]; deck: LocalDec
   const uses = new Map<string, number>();
   for (const k of deck.groups.flat()) uses.set(unitOf(k, entries), (uses.get(unitOf(k, entries)) ?? 0) + 1);
   const full = deck.groups.flat().length >= MAX_CARDS;
+  const infoOf = useInfoOf();
   const add = (unitId: string, linkedTo?: string) => {
     const r = addEntry(deck.groups, entries, unitId, linkedTo);
-    if (r.key) onChange(r.groups, r.entries);
+    if (!r.key) return;
+    // A card with cost tiers starts at its first size: the list cost is then written automatically
+    const unit = armies.flatMap((a) => a.units).find((u) => u.id === unitId);
+    const first = unit ? tierLabels(cardTiers(infoOf(unit)))[0] : undefined;
+    if (first) r.entries[r.key] = { ...(r.entries[r.key] ?? { rows: [] }), tier: first };
+    onChange(r.groups, r.entries);
   };
   return (
     <section className="deck-picker">

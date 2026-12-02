@@ -5,14 +5,25 @@ import { cleanInfo, sectionRow, LABEL_MAX, type InfoLine } from '../../paint/hob
 import { ROLES, useHobby, type Role } from '../../paint/hobby/store';
 import { MatchSelect, NEW, SKIP, collectionCandidates, defaultMatch } from '../../paint/components/UnitMatch';
 import { parseListText, type ImportedList, type ImportedUnit } from '../lib/listImport';
+import { cardTiers, choiceRows, kw, tierLabels } from '../../paint/hobby/muster';
+
+const WARLORD = /^warlord$/i;
+const ENH = /^enhancements?$/i;
+
+/** List choices an imported unit carries in its extra lines: warlord, enhancement. */
+export function choicesOf(u: ImportedUnit): { warlord?: boolean; enh?: string } {
+  const enh = u.notes.find(([l, v]) => ENH.test(l) && v.trim())?.[1].trim();
+  return { ...(u.notes.some(([l]) => WARLORD.test(l)) ? { warlord: true } : null), ...(enh ? { enh: enh.slice(0, 80) } : null) };
+}
 
 /** Card rows of an imported unit: its cost, then a Wargear section with its extra lines and one text row per weapon or wargear. */
 export function importInfo(u: ImportedUnit, costLabel: string, wargear: string): InfoLine[] {
   const rows: InfoLine[] = [];
   if (u.cost != null) rows.push({ l: costLabel, t: 'n', v: u.cost });
   // Wargear and extra lines go in their own section, ready for the player's other sections
-  if (u.notes.length + u.gear.length) rows.push(sectionRow(wargear.slice(0, LABEL_MAX)));
-  for (const [l, v] of u.notes) rows.push({ l: l.slice(0, LABEL_MAX), t: 't', v: l.length > LABEL_MAX ? `${l} ${v}`.trim() : v });
+  if (u.notes.filter(([l, v]) => !WARLORD.test(l) && !(ENH.test(l) && v.trim())).length + u.gear.length) rows.push(sectionRow(wargear.slice(0, LABEL_MAX)));
+  // Warlord and enhancement become list choices (their rows are written from them)
+  for (const [l, v] of u.notes) if (!WARLORD.test(l) && !(ENH.test(l) && v.trim())) rows.push({ l: l.slice(0, LABEL_MAX), t: 't', v: l.length > LABEL_MAX ? `${l} ${v}`.trim() : v });
   for (const g of u.gear) {
     const label = `${g.n}x ${g.name}`;
     rows.push({ l: label.slice(0, LABEL_MAX), t: 't', v: label.length > LABEL_MAX ? label : '' });
@@ -56,14 +67,32 @@ export function ListImport({ onClose, onDone }: { onClose: () => void; onDone: (
   const total = kept.reduce((s, u) => s + (u.cost ?? 0), 0);
   const label = (target && armies.find((a) => a.id === target)?.costLabel) || costLabel.trim() || t('cards.row.points');
 
+  const choiceLabels = { enhancement: t('muster.enhRow'), warlord: t('muster.warlordRow') };
+  /** Cost tier of the matched unit whose size is the imported number of miniatures ("10 models") */
+  const tierOf = (u: ImportedUnit & { target: string }) => {
+    const unit = armies.flatMap((a) => a.units).find((x) => x.id === u.target);
+    const labels = tierLabels(cardTiers(unit?.info ?? []));
+    return labels.find((l) => new RegExp(`^${u.count}\\b`).test(l)) ?? (labels.length === 1 ? labels[0] : undefined);
+  };
   const create = () => {
+    const old = armies.find((a) => a.id === target);
+    const detachments = (list?.detachments ?? []).map((d) => old?.rules?.detachments.find((x) => kw(x.name) === kw(d.name))?.id).filter((x): x is string => !!x);
     const { armyId, deckId } = useHobby.getState().importList({
       armyId: target || null,
       armyName: armyName.trim() || t('mini.importedArmy'),
       costLabel: costLabel.trim().slice(0, 20) || t('cards.row.points'),
-      units: units.map((u) => ({ name: u.name.trim().slice(0, 60) || '—', role: u.role, count: u.count, group: u.group, leader: u.leader, target: u.target, info: (l: string) => importInfo(u, l, t('cards.sec.wargear')) })),
+      units: units.map((u) => {
+        const ch = { ...choicesOf(u), ...(tierOf(u) ? { tier: tierOf(u) } : null) };
+        return {
+          name: u.name.trim().slice(0, 60) || '—', role: u.role, count: u.count, group: u.group, leader: u.leader, target: u.target, choices: ch,
+          // The imported cost stays (it already holds the enhancement); warlord and enhancement rows are written from the choices
+          info: (l: string) => choiceRows(importInfo(u, l, t('cards.sec.wargear')), { price: null, enh: ch.enh ? { name: ch.enh, text: '' } : undefined, warlord: ch.warlord }, { cost: l, ...choiceLabels }),
+        };
+      }),
       listName: makeList ? listName.trim() || t('mini.importedList') : null,
       limit: limit === '' ? null : limit,
+      detachments,
+      meta: { ...(list?.size ? { size: list.size } : null), ...(list?.disposition ? { disposition: list.disposition } : null) },
     });
     onDone(armyId, deckId);
   };
@@ -85,6 +114,9 @@ export function ListImport({ onClose, onDone }: { onClose: () => void; onDone: (
       ) : (
         <div className="list-import">
           <p className="hint">{t(list.format === 'app' ? 'mini.formatApp' : 'mini.formatFree', { n: units.length })}</p>
+          {(list.detachments?.length || list.size || list.disposition) ? (
+            <p className="hint small">{[list.size, list.detachments?.map((d) => (d.dp != null ? `${d.name} (${t('rules.dp', { n: d.dp })})` : d.name)).join(', '), list.disposition].filter(Boolean).join(' · ')}</p>
+          ) : null}
           {units.length === 0 ? <p className="error">{t('mini.noUnits')}</p> : (
             <>
               <div className="field-grid">

@@ -4,7 +4,9 @@ import { k, useT } from '../../core/i18n';
 import { Icon, IconButton } from '../../core/ui/ui';
 import { supabase } from '../../core/auth/supabase';
 import { thumbOf } from '../../core/lib/photoPaths';
-import { cleanInfo, isSection, legacyInfo, searchCards, sectionRow, splitSections, toggleType, withSections, MAX_LINES, LABEL_MAX, TEXT_MAX, type Groups, type InfoLine } from '../hobby/cards';
+import { chipsOf, cleanInfo, isSection, legacyInfo, searchCards, sectionInfo, sectionRow, splitSections, tableCells, tableValue, toggleType, withSections, MAX_LINES, LABEL_MAX, TEXT_MAX, SECTION_KINDS, type Groups, type InfoLine, type SectionKind } from '../hobby/cards';
+import { hasParts, ruleText, type RuleItem } from '../hobby/rules';
+import { GlossChip, GlossText } from './Glossary';
 import { ROLE_INK } from '../hobby/deck';
 import { dedupeCards, linkedRules, type RuleRef } from '../hobby/gameMode';
 import { entryCard, unitOf, type Entries } from '../hobby/entries';
@@ -28,6 +30,11 @@ export interface CardView {
   count?: number;
   /** Game mode: rules of the army or played detachments named on this card */
   ruleRefs?: RuleRef[];
+  /** Unit sheet of a list (2026-12-02): units of the list that can lead this one, stratagems it can be
+   *  the target of (played detachments), enhancements it can take with their cost */
+  ledBy?: string[];
+  stratagems?: RuleItem[];
+  offers?: { name: string; cost?: number; upgrade?: boolean }[];
 }
 
 /** Public URL of a file of the "pile" bucket (thumbnail for lists). */
@@ -104,11 +111,11 @@ export function Hl({ text, q }: { text: string; q: string }) {
 }
 
 /** One foldable section of a unit card: full-width band, title on the left, chevron on the right. */
-export function CardSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+export function CardSection({ id, title, children, damaged }: { id: string; title: string; children: ReactNode; damaged?: boolean }) {
   const closed = usePrefs((s) => s.cardClosed.includes(id));
   const toggle = usePrefs((s) => s.toggleCardSection);
   return (
-    <section className={`ucard-sec ${closed ? 'closed' : ''}`}>
+    <section className={`ucard-sec ${closed ? 'closed' : ''} ${damaged ? 'damaged' : ''}`}>
       <button type="button" className="ucard-sec-band" aria-expanded={!closed} onClick={() => toggle(id)}>
         <span>{title}</span>
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
@@ -145,9 +152,13 @@ function TextItems({ texts, lost, q }: { texts: Row[]; lost: InfoLine[]; q: stri
   return (
     <ul className="ucard-items">
       {texts.map((x, i) => (
-        <li key={i} className={x.changed ? 'changed' : ''}>
+        <li key={i} className={`${x.changed ? 'changed' : ''} ${isDamaged(x.l) ? 'damaged' : ''}`}>
           <span className="ucard-namebar"><Hl text={x.l} q={q} /></span>
-          {(x.was != null || String(x.v).trim() !== '') && <p>{x.was != null && <s className="was">{x.was}</s>}<Hl text={String(x.v)} q={q} /></p>}
+          {(x.was != null || String(x.v).trim() !== '') && (
+            KNOWN_LIST.test(x.l) && String(x.v).length < 200 && !/[.:]/.test(String(x.v))
+              ? <p className="ucard-chips">{chipsOf(x.v).map((c) => <GlossChip key={c} text={c} />)}</p>
+              : <p>{x.was != null && <s className="was">{x.was}</s>}<GlossText text={String(x.v)} render={(s) => <Hl text={s} q={q} />} /></p>
+          )}
         </li>
       ))}
       {lost.map((x, i) => (
@@ -160,13 +171,123 @@ function TextItems({ texts, lost, q }: { texts: Row[]; lost: InfoLine[]; q: stri
   );
 }
 
+/** Sections and rows about a damaged profile get a warning look (game mode). */
+const isDamaged = (s: string) => /^(damaged|endommag|beschädig|dañad|danneggi|danific|損傷|受损|손상)/i.test(s.trim());
+/** Rows whose value is a list of abilities (core, army rule…) show as chips the glossary can open. */
+const KNOWN_LIST = /^(core|army rule|faction|keywords?|capacités? de base|règle d'armée|mots-clés)/i;
+
+/** Boxes in one band: label above, value below (numbers or texts such as 3+ or 6"). */
+function StatBand({ rows, q }: { rows: Row[]; q: string }) {
+  return (
+    <div className="ucard-band-stats">
+      {rows.map((x, i) => (
+        <span key={i} className={`ucard-stat ${x.changed ? 'changed' : ''}`}>
+          <small><Hl text={x.l} q={q} /></small>
+          <b>{x.was != null && <s className="was">{x.was}</s>}{String(x.v)}</b>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** A table: columns named by the player, a row per item (name, cells, ability chips). */
+function TableBlock({ cols, rows, q }: { cols: string[]; rows: Row[]; q: string }) {
+  const n = Math.max(cols.length, ...rows.map((x) => tableCells(x.v).cells.length));
+  return (
+    <div className="ucard-grid-wrap">
+      <table className="ucard-table">
+        {cols.length > 0 && (
+          <thead><tr><th />{Array.from({ length: n }, (_, i) => <th key={i}>{cols[i] ?? ''}</th>)}</tr></thead>
+        )}
+        <tbody>
+          {rows.map((x, i) => {
+            const c = tableCells(x.v);
+            return (
+              <tr key={i} className={x.changed ? 'changed' : ''}>
+                <th scope="row">
+                  <span className="ucard-tname"><Hl text={x.l} q={q} /></span>
+                  {c.chips.length > 0 && <span className="ucard-chips">{c.chips.map((k) => <GlossChip key={k} text={k} />)}</span>}
+                  {c.note && <small className="muted"><GlossText text={c.note} /></small>}
+                </th>
+                {Array.from({ length: n }, (_, j) => <td key={j}>{c.cells[j] ?? ''}</td>)}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** The body of a section, by its kind (older sections: numbers as a grid, texts as name bars). */
+function SectionBody({ kind, cols, rows, q, onName }: { kind: SectionKind; cols: string[]; rows: Row[]; q: string; onName?: (name: string) => void }) {
+  const t = useT();
+  const nums = rows.filter((x) => x.t === 'n');
+  const texts = rows.filter((x) => x.t === 't');
+  if (kind === 'stats') return <StatBand rows={rows} q={q} />;
+  if (kind === 'table') return <><TableBlock cols={cols} rows={texts} q={q} />{nums.length > 0 && <StatGrid stats={nums} lost={[]} q={q} />}</>;
+  if (kind === 'chips' || kind === 'leads') {
+    return (
+      <ul className="ucard-items">
+        {rows.map((x, i) => (
+          <li key={i}>
+            <small className="ucard-chiplabel">{kind === 'leads' ? t(/support|soutien/i.test(x.l) ? 'sheet.support' : 'sheet.leader') : x.l}</small>
+            <p className="ucard-chips">
+              {chipsOf(x.v).map((c) => kind === 'leads'
+                ? <button key={c} type="button" className="chip small on" onClick={() => onName?.(c)} disabled={!onName}>{c}</button>
+                : <GlossChip key={c} text={c} />)}
+            </p>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  if (kind === 'costs') {
+    return <ul className="ucard-costs">{rows.map((x, i) => <li key={i} className={x.changed ? 'changed' : ''}><span><Hl text={x.l} q={q} /></span><b>{String(x.v)}</b></li>)}</ul>;
+  }
+  return (
+    <>
+      {nums.length > 0 && <StatGrid stats={nums} lost={[]} q={q} />}
+      {texts.length > 0 && <TextItems texts={texts} lost={[]} q={q} />}
+    </>
+  );
+}
+
+/** A rule as read in a card or the rules tab: name, costs, then its parts (stratagems) or its text. */
+export function RuleItemView({ it, q = '', from }: { it: RuleItem; q?: string; from?: string }) {
+  const t = useT();
+  const H = (s: string) => <GlossText text={s} render={(x) => <Hl text={x} q={q} />} />;
+  const meta = [it.type, it.phases?.join(' / '), it.turn].filter(Boolean).join(' · ');
+  return (
+    <li className={`rule-item kind-${it.kind ?? 'rule'}`}>
+      <span className="rules-head">
+        {it.name && <span className="ucard-namebar"><Hl text={it.name} q={q} /></span>}
+        {it.cp && <span className="rules-cp">{it.cp}</span>}
+        {it.cost != null && <span className="rules-tag">{t('rules.pts', { n: it.cost })}</span>}
+        {it.kind === 'upgrade' && <span className="rules-badge">{t('rules.kind.upgrade')}</span>}
+        {it.tag && !it.cp && it.cost == null && <span className="rules-tag"><Hl text={it.tag} q={q} /></span>}
+      </span>
+      {from && <small className="muted">{from}</small>}
+      {meta && <small className="muted rules-meta">{meta}</small>}
+      {hasParts(it) ? (
+        <dl className="rule-parts">
+          {it.when && <><dt>{t('rules.when')}</dt><dd>{H(it.when)}</dd></>}
+          {it.target && <><dt>{t('rules.target')}</dt><dd>{H(it.target)}</dd></>}
+          {it.effect && <><dt>{t('rules.effect')}</dt><dd>{H(it.effect)}</dd></>}
+          {it.restrictions && <><dt>{t('rules.restrictions')}</dt><dd>{H(it.restrictions)}</dd></>}
+        </dl>
+      ) : ruleText(it).trim() && <p>{H(ruleText(it))}</p>}
+    </li>
+  );
+}
+
 /**
  * A unit card as a mobile unit sheet (style B chosen by the owner on 2026-11-28, the app's own look):
  * navy title bar with the name and the cost, foldable sections (state remembered on the device),
  * number rows as one column grid (header + values share it, first column frozen when it scrolls),
  * text rows as name bars with their text, reference links, campaign history.
  */
-export function UnitCard({ card, q = '', band, onGo }: { card: CardView; q?: string; band?: [string, string]; onGo?: (id: string) => void }) {
+export function UnitCard({ card, q = '', band, onGo, onName }: { card: CardView; q?: string; band?: [string, string]; onGo?: (id: string) => void; onName?: (name: string) => void }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const refs = refsOfRows(card.rows);
@@ -220,15 +341,25 @@ export function UnitCard({ card, q = '', band, onGo }: { card: CardView; q?: str
         </CardSection>
       )}
       {sections.map((sec, i) => (
-        <CardSection key={`${i}${sec.title}`} id={`u:${sec.title.toLowerCase()}`} title={sec.title || '—'}>
-          {sec.rows.length === 0 ? <p className="hint ucard-empty">{t('cards.noInfo')}</p> : (
-            <>
-              {sec.rows.some((x) => x.t === 'n') && <StatGrid stats={sec.rows.filter((x) => x.t === 'n')} lost={[]} q={q} />}
-              {sec.rows.some((x) => x.t === 't') && <TextItems texts={sec.rows.filter((x) => x.t === 't')} lost={[]} q={q} />}
-            </>
-          )}
+        <CardSection key={`${i}${sec.title}`} id={`u:${sec.title.toLowerCase()}`} title={sec.title || '—'} damaged={isDamaged(sec.title)}>
+          {sec.rows.length === 0 ? <p className="hint ucard-empty">{t('cards.noInfo')}</p> : <SectionBody kind={sec.kind} cols={sec.cols} rows={sec.rows} q={q} onName={onName} />}
         </CardSection>
       ))}
+      {!!card.ledBy?.length && (
+        <CardSection id="ledby" title={t('sheet.ledBy')}>
+          <p className="ucard-chips">{card.ledBy.map((n) => <button key={n} type="button" className="chip small on" onClick={() => onName?.(n)} disabled={!onName}>{n}</button>)}</p>
+        </CardSection>
+      )}
+      {!!card.offers?.length && (
+        <CardSection id="offers" title={t('sheet.offers')}>
+          <ul className="ucard-costs">{card.offers.map((o) => <li key={o.name}><span>{o.name}{o.upgrade && <small className="rules-badge">{t('rules.kind.upgrade')}</small>}</span>{o.cost != null && <b>{o.cost}</b>}</li>)}</ul>
+        </CardSection>
+      )}
+      {!!card.stratagems?.length && (
+        <CardSection id="strats" title={t('sheet.stratagems', { n: card.stratagems.length })}>
+          <ul className="ucard-items rules-items">{card.stratagems.map((it, i) => <RuleItemView key={i} it={it} q={q} />)}</ul>
+        </CardSection>
+      )}
       {!!card.ruleRefs?.length && (
         <CardSection id="linked" title={t('game.linked')}>
           <ul className="ucard-items">
@@ -293,6 +424,21 @@ export function InfoEditor({ lines: raw, onChange, suggestions = [], plain = fal
   const add = (type: 'n' | 't') => onChange([...lines, { l: type === 'n' ? '' : t('cards.rule'), t: type, v: type === 'n' ? 0 : '' }]);
   const swap = (i: number, j: number) => onChange(lines.map((y, k) => (k === i ? lines[j] : k === j ? lines[i] : y)));
   const inSection = (i: number) => lines.slice(0, i).some(isSection);
+  /** The section a row belongs to (its marker), for structured rows (tables…) */
+  const headOf = (i: number) => {
+    for (let j = i - 1; j >= 0; j--) if (isSection(lines[j])) return sectionInfo(lines[j]);
+    return { kind: 'text' as SectionKind, cols: [] as string[] };
+  };
+  const lastKind = (() => {
+    for (let j = lines.length - 1; j >= 0; j--) if (isSection(lines[j])) return sectionInfo(lines[j]);
+    return { kind: 'text' as SectionKind, cols: [] as string[] };
+  })();
+  const addRow = (type: 'n' | 't') => {
+    if (lastKind.kind === 'table' && type === 't') return onChange([...lines, { l: '', t: 't', v: tableValue(lastKind.cols.map(() => '')) }]);
+    if (lastKind.kind === 'leads' && type === 't') return onChange([...lines, { l: t('sheet.leader'), t: 't', v: '' }]);
+    if (lastKind.kind === 'chips' && type === 't') return onChange([...lines, { l: t('cards.sec.keywords'), t: 't', v: '' }]);
+    add(type);
+  };
   const presets = ['cards.sec.profile', 'cards.sec.rules', 'cards.sec.ranged', 'cards.sec.melee', 'cards.sec.abilities', 'cards.sec.wargear', 'cards.sec.keywords'] as const;
   const tools = (i: number, removeLabel: string) => (
     <span className="info-tools">
@@ -310,9 +456,49 @@ export function InfoEditor({ lines: raw, onChange, suggestions = [], plain = fal
           <span className="info-type s" aria-hidden="true"><Icon name="layers" size={14} /></span>
           <input className="text-input" list={secListId} value={x.l} maxLength={LABEL_MAX} aria-label={t('cards.sectionTitle')} placeholder={t('cards.sectionTitle')}
             onChange={(e) => set(i, { ...x, l: e.target.value })} />
+          {!plain && (
+            <select className="select info-kind" value={sectionInfo(x).kind} aria-label={t('cards.kind')} title={t('cards.kindHint')}
+              onChange={(e) => {
+                const kind = e.target.value as SectionKind;
+                set(i, sectionRow(x.l, kind, kind === 'table' ? (sectionInfo(x).cols.length ? sectionInfo(x).cols : t('cards.colsDefault').split('|')) : []));
+              }}>
+              {SECTION_KINDS.map((k2) => <option key={k2} value={k2}>{t(k(`cards.kind.${k2}`))}</option>)}
+            </select>
+          )}
           {tools(i, t('cards.removeSection'))}
+          {!plain && sectionInfo(x).kind === 'table' && (
+            <label className="info-cols">
+              <span>{t('cards.cols')}</span>
+              <input className="text-input" value={sectionInfo(x).cols.join(' | ')} maxLength={200}
+                onChange={(e) => set(i, sectionRow(x.l, 'table', e.target.value.split('|')))} />
+            </label>
+          )}
         </div>
-      ) : (
+      ) : !plain && headOf(i).kind === 'table' && x.t === 't' ? (() => {
+        const head = headOf(i);
+        const c = tableCells(x.v);
+        const n = Math.max(head.cols.length, c.cells.length, 1);
+        const tail = String(x.v).split('\n').slice(1).join(' ');
+        const setCells = (cells: string[]) => set(i, { ...x, v: tableValue(cells) + (tail ? `\n${tail}` : '') });
+        return (
+          <div key={i} className="info-row in-sections table-row">
+            <input className="text-input info-label" value={x.l} maxLength={LABEL_MAX} aria-label={t('cards.label')} placeholder={t('cards.itemName')}
+              onChange={(e) => set(i, { ...x, l: e.target.value })} />
+            <span className="info-cells" style={{ gridTemplateColumns: `repeat(${n}, minmax(3rem, 1fr))` }}>
+              {Array.from({ length: n }, (_, j) => (
+                <label key={j}>
+                  <small>{head.cols[j] ?? `#${j + 1}`}</small>
+                  <input className="text-input" value={c.cells[j] ?? ''} maxLength={20}
+                    onChange={(e) => setCells(Array.from({ length: n }, (_, m) => (m === j ? e.target.value : c.cells[m] ?? '')))} />
+                </label>
+              ))}
+            </span>
+            <input className="text-input info-chips" value={String(x.v).split('\n').slice(1).join(' ')} placeholder={t('cards.chipsPlaceholder')} aria-label={t('cards.chips')}
+              onChange={(e) => set(i, { ...x, v: tableValue(c.cells) + (e.target.value ? `\n${e.target.value}` : '') })} />
+            {tools(i, t('common.delete'))}
+          </div>
+        );
+      })() : (
         <div key={i} className={`info-row ${inSection(i) ? 'in-sections' : ''}`}>
           <button type="button" className={`info-type ${x.t}`} onClick={() => set(i, toggleType(x))}
             aria-label={t(x.t === 'n' ? 'cards.typeNumber' : 'cards.typeText')} title={t('cards.toggleType')}>
@@ -324,18 +510,19 @@ export function InfoEditor({ lines: raw, onChange, suggestions = [], plain = fal
             <input className="num-input info-num" type="number" step="any" value={Number.isFinite(Number(x.v)) ? x.v : 0} aria-label={t('cards.value')}
               onChange={(e) => set(i, { ...x, v: e.target.value === '' ? 0 : Number(e.target.value) })} />
           ) : (
-            <textarea className="text-input info-text" rows={2} value={String(x.v)} maxLength={TEXT_MAX} aria-label={t('cards.value')} placeholder={t('cards.textPlaceholder')}
+            <textarea className="text-input info-text" rows={2} value={String(x.v)} maxLength={TEXT_MAX} aria-label={t('cards.value')}
+              placeholder={!plain && ['chips', 'leads'].includes(headOf(i).kind) ? t('cards.listPlaceholder') : t('cards.textPlaceholder')}
               onChange={(e) => set(i, { ...x, v: e.target.value })} />
           )}
           {tools(i, t('common.delete'))}
         </div>
       ))}
       <div className="field-row wrap info-add">
-        <button type="button" className="btn small" disabled={lines.length >= MAX_LINES} onClick={() => add('n')}><Icon name="plus" size={14} /> {t('cards.addNumber')}</button>
-        <button type="button" className="btn small ghost" disabled={lines.length >= MAX_LINES} onClick={() => add('t')}><Icon name="plus" size={14} /> {t('cards.addText')}</button>
+        <button type="button" className="btn small" disabled={lines.length >= MAX_LINES} onClick={() => addRow('n')}><Icon name="plus" size={14} /> {t(lastKind.kind === 'costs' ? 'cards.addCost' : 'cards.addNumber')}</button>
+        <button type="button" className="btn small ghost" disabled={lines.length >= MAX_LINES || lastKind.kind === 'costs'} onClick={() => addRow('t')}><Icon name="plus" size={14} /> {t(lastKind.kind === 'table' ? 'cards.addItem' : 'cards.addText')}</button>
         <button type="button" className="btn small ghost" disabled={lines.length >= MAX_LINES} onClick={() => onChange([...lines, sectionRow('')])}><Icon name="layers" size={14} /> {t('cards.addSection')}</button>
       </div>
-      {!plain && <p className="hint small">{t('cards.sectionHint')}</p>}
+      {!plain && <p className="hint small">{t('cards.sectionHint')} {t('cards.kindHint')}</p>}
     </div>
   );
 }
@@ -385,15 +572,31 @@ export function SwipeDeck({ cards: raw, groups: rawGroups, title, total, band, c
   const [q, setQ] = useState('');
   const [dx, setDx] = useState(0);
   const start = useRef<number | null>(null);
-  const n = cards.length;
+  // One slide per attached unit (2026-12-02): a leader and the unit it leads are read together
+  const slides = useMemo(() => {
+    const byId = new Map(cards.map((c) => [c.id, c]));
+    const seen = new Set<string>();
+    const out: CardView[][] = [];
+    for (const g of groups) {
+      const s2 = g.map((id) => byId.get(id)).filter((c): c is CardView => !!c && !seen.has(c.id));
+      s2.forEach((c) => seen.add(c.id));
+      if (s2.length) out.push(s2);
+    }
+    for (const c of cards) if (!seen.has(c.id)) out.push([c]);
+    return out;
+  }, [cards, groups]);
+  const n = slides.length;
   const go = (j: number) => setI(Math.max(0, Math.min(n - 1, j)));
-  const goId = (id: string) => go(cards.findIndex((c) => c.id === id));
+  const goId = (id: string) => go(slides.findIndex((s2) => s2.some((c) => c.id === id)));
+  const goName = (name: string) => {
+    const c = cards.find((x) => x.name.trim().toLowerCase() === name.trim().toLowerCase());
+    if (c) goId(c.id);
+  };
   const hits = useMemo(() => searchCards(cards.map((c) => ({ ...c, info: c.rows })), q), [cards, q]);
   useEffect(() => {
     if (i >= n) setI(Math.max(0, n - 1));
   }, [i, n]);
   if (!n) return <p className="hint">{t('cards.deckEmpty')}</p>;
-  let dot = 0;
   return (
     <div className="swipe">
       <div className="swipe-bar"><strong>{title}</strong>{total && <span>{total}</span>}</div>
@@ -435,9 +638,14 @@ export function SwipeDeck({ cards: raw, groups: rawGroups, title, total, band, c
         onPointerCancel={() => ((start.current = null), setDx(0))}
       >
         <div className={`swipe-track ${dx ? 'drag' : ''}`} style={{ transform: `translateX(calc(${-i * 100}% + ${dx}px))` }}>
-          {cards.map((c) => (
-            <div key={c.id} className="swipe-slide" aria-hidden={c !== cards[i]}>
-              <UnitCard card={c} q={q} band={band} onGo={goId} />
+          {slides.map((s2, si) => (
+            <div key={s2[0].id} className={`swipe-slide ${s2.length > 1 ? 'attached' : ''}`} aria-hidden={si !== i}>
+              {s2.map((c, ci) => (
+                <div key={c.id} className="swipe-member">
+                  {ci > 0 && <p className="swipe-attached"><Icon name="link" size={13} /> {t('game.attached', { name: s2[0].name })}</p>}
+                  <UnitCard card={c} q={q} band={band} onGo={goId} onName={goName} />
+                </div>
+              ))}
             </div>
           ))}
         </div>
@@ -447,18 +655,11 @@ export function SwipeDeck({ cards: raw, groups: rawGroups, title, total, band, c
         <div className="swipe-mid">
           <span className="tab">{i + 1} / {n}</span>
           <div className="swipe-dots">
-            {groups.map((g, gi) => {
-              const inDeck = g.filter((id) => cards.some((c) => c.id === id));
-              if (!inDeck.length) return null;
-              return (
-                <span key={gi} className={`swipe-grp ${inDeck.length > 1 ? 'linked' : ''}`}>
-                  {inDeck.map((id) => {
-                    const k2 = dot++;
-                    return <button key={id} className={k2 === i ? 'on' : ''} onClick={() => go(k2)} aria-label={`${k2 + 1}`} />;
-                  })}
-                </span>
-              );
-            })}
+            {slides.map((s2, si) => (
+              <span key={s2[0].id} className={`swipe-grp ${s2.length > 1 ? 'linked' : ''}`}>
+                <button className={si === i ? 'on' : ''} onClick={() => go(si)} aria-label={s2.map((c) => c.name).join(' + ')} />
+              </span>
+            ))}
           </div>
         </div>
         <button className="swipe-arrow" onClick={() => go(i + 1)} disabled={i === n - 1} aria-label={t('cards.next')}>›</button>
@@ -482,8 +683,10 @@ function GameOverview({ cards, q, costLabels, onPick }: { cards: CardView[]; q: 
       {shown.map((c) => {
         const price = c.rows.find((x) => x.t === 'n' && cost.has(x.l.trim().toLowerCase()));
         const { lead, sections } = splitSections(c.rows.filter((x) => x !== price && !isRefRow(x)));
-        const stats = [...lead, ...sections.flatMap((s) => s.rows)].filter((x) => x.t === 'n');
-        const named = [{ title: '', rows: lead.filter((x) => x.t === 't') }, ...sections.map((s) => ({ title: s.title, rows: s.rows.filter((x) => x.t === 't') }))].filter((s) => s.rows.length);
+        // Structured cards: the first stats band; older cards: every number row
+        const band1 = sections.find((s) => s.kind === 'stats');
+        const stats = band1 ? band1.rows : [...lead, ...sections.flatMap((s) => s.rows)].filter((x) => x.t === 'n');
+        const named = [{ title: '', rows: lead.filter((x) => x.t === 't') }, ...sections.filter((s) => !['stats', 'costs', 'chips', 'leads'].includes(s.kind)).map((s) => ({ title: s.title, rows: s.rows.filter((x) => x.t === 't') }))].filter((s) => s.rows.length);
         return (
           <li key={c.id} style={{ ['--army' as string]: c.colour, ['--role' as string]: ROLE_INK[c.role] }}>
             <button type="button" className="game-ov-head" onClick={() => onPick(c.id)}>
