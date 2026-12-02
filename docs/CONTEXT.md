@@ -851,3 +851,9 @@ npm run build      # type-check + production build
       `private/leagues-of-votann/leagues-of-votann.json` (11th edition), keep "Replace the whole datasheet" and "Update my
       lists", Import, then "Save to my account". Checked headless from the 10th edition state: 22 cards replaced, the 22
       entries of the pasted list linked (tiers, Ûthar warlord, total 1950, Strike Force / Priority Assets kept).
+    - Two devices, one account (checked 2026-12-02 with a simulated account: desktop + phone browsers on an in-memory
+      copy of the database API, the real database untouched): the phone pulls exactly what the desktop saved (22 structured
+      cards, rules 156 kB with 10 detachments, 171 glossary terms, battle sizes, list choices and meta), a change made on the
+      phone reaches the desktop, a change on the desktop reaches the phone left open (20 s check), same sheet cards and total.
+      Fix found by it: detachments named by a pasted list before the army had rules are kept as `name:…` in the list's
+      detachments and picked when the army file is imported (else no enhancement could be chosen).

@@ -3,7 +3,7 @@ import { useT } from '../../core/i18n';
 import { Icon, Modal } from '../../core/ui/ui';
 import { useHobby, type Army } from '../../paint/hobby/store';
 import { useInfoOf } from '../../paint/components/UnitCard';
-import { completeCard, fileCard, mergeCard, parseArmyFile, replaceCard, type ArmyFile } from '../../paint/hobby/armyImport';
+import { completeCard, fileCard, mergeCard, normName, parseArmyFile, replaceCard, type ArmyFile } from '../../paint/hobby/armyImport';
 import { applyChoices, relinkEntry, sizeOf } from '../../paint/hobby/muster';
 import { cleanEntries, unitOf } from '../../paint/hobby/entries';
 import type { InfoLine } from '../../paint/hobby/cards';
@@ -115,7 +115,12 @@ export function ArmyFileImport({ army, onClose }: { army: Army; onClose: () => v
         return u ? { name: u.name, card: cardOf(u.id), costLabel } : undefined;
       }, enh, labels);
       const size = !d.meta?.size ? sizeOf(a.rules?.muster, undefined, d.limit) : undefined;
-      st.updateDeck(d.id, { entries: cleanEntries(d.groups, priced), ...(size && size.points === d.limit ? { meta: { ...d.meta, size: size.name } } : null) });
+      // Detachments named by a pasted list before the rules existed ("name:…") are picked now
+      const dets = (d.detachments ?? []).map((x) => (x.startsWith('name:') ? a.rules?.detachments.find((r) => normName(r.name) === normName(x.slice(5)))?.id ?? x : x));
+      st.updateDeck(d.id, {
+        entries: cleanEntries(d.groups, priced), detachments: [...new Set(dets)].slice(0, 10),
+        ...(size && size.points === d.limit ? { meta: { ...d.meta, size: size.name } } : null),
+      });
       n++;
     }
     return n;

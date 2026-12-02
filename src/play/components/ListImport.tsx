@@ -76,7 +76,8 @@ export function ListImport({ onClose, onDone }: { onClose: () => void; onDone: (
   };
   const create = () => {
     const old = armies.find((a) => a.id === target);
-    const detachments = (list?.detachments ?? []).map((d) => old?.rules?.detachments.find((x) => kw(x.name) === kw(d.name))?.id).filter((x): x is string => !!x);
+    // A detachment the army's rules do not hold yet keeps its name ("name:…"): the army file import picks it later
+    const detachments = (list?.detachments ?? []).map((d) => old?.rules?.detachments.find((x) => kw(x.name) === kw(d.name))?.id ?? `name:${d.name.slice(0, 40)}`);
     const { armyId, deckId } = useHobby.getState().importList({
       armyId: target || null,
       armyName: armyName.trim() || t('mini.importedArmy'),
