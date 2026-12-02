@@ -3118,4 +3118,6 @@ export const de: Record<MessageKey, string> = {
   "cards.foldAll": "Alle einklappen",
   "cards.unfoldAll": "Alle ausklappen",
   "hide.hiddenN": "{n} ausgeblendet",
+  "cards.addHere": "Zu {name} hinzufügen:",
+  "cards.addLine": "Zeile",
 };

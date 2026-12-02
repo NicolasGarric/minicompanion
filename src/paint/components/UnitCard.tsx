@@ -669,16 +669,33 @@ export function InfoEditor({ lines: raw, onChange, suggestions = [], plain = fal
     const cols = kind === 'table' ? (r.cols.length ? r.cols : ['', '', '']) : [];
     setSection(i, sectionRow(x.l, kind, cols), r.rows);
   };
+  /** Columns of a table section, as many as its widest row (unnamed columns included) */
+  const colsOf = (i: number) => {
+    const cols = sectionInfo(lines[i]).cols;
+    const widest = Math.max(0, ...lines.slice(i + 1, sectionEnd(i)).filter((y) => y.t === 't').map((y) => tableCells(y.v).cells.length));
+    return [...cols, ...Array.from({ length: Math.max(0, widest - cols.length) }, () => '')];
+  };
   const changeCols = (i: number, change: Parameters<typeof tableColumns>[2]) => {
     const x = lines[i];
-    const r = tableColumns(lines.slice(i + 1, sectionEnd(i)), sectionInfo(x).cols, change);
+    const r = tableColumns(lines.slice(i + 1, sectionEnd(i)), colsOf(i), change);
     setSection(i, sectionRow(x.l, 'table', r.cols), r.rows);
   };
   const renameCol = (i: number, j: number, name: string) => {
     const x = lines[i];
-    const cols = sectionInfo(x).cols.slice();
+    const cols = colsOf(i);
     cols[j] = name;
     set(i, sectionRow(x.l, 'table', cols));
+  };
+  /** Adds an element at the end of the section whose band is at index i (owner request 2026-12-02) */
+  const addInto = (i: number, type: 'n' | 't') => {
+    const { kind } = sectionInfo(lines[i]);
+    const row: InfoLine = kind === 'table' && type === 't' ? { l: '', t: 't', v: tableValue(colsOf(i).map(() => '')) }
+      : kind === 'leads' ? { l: t('sheet.leader'), t: 't', v: '' }
+      : kind === 'chips' ? { l: t('cards.sec.keywords'), t: 't', v: '' }
+      : type === 'n' ? { l: '', t: 'n', v: 0 } : { l: t('cards.rule'), t: 't', v: '' };
+    const end = sectionEnd(i);
+    if (folded.has(ordinal[i])) fold(ordinal[i]);
+    onChange([...lines.slice(0, end), row, ...lines.slice(end)]);
   };
   /** Starts a table with the columns of another one (rows keep their cells in order) */
   const useCols = (i: number, cols: string[]) => {
@@ -742,11 +759,29 @@ export function InfoEditor({ lines: raw, onChange, suggestions = [], plain = fal
             </select>
           )}
           {tools(i, t('cards.removeSection'))}
+          {(() => {
+            const kind = plain ? 'text' : sectionInfo(x).kind;
+            const full = lines.length >= MAX_LINES;
+            const btn = (type: 'n' | 't', key: Parameters<typeof t>[0], primary = false) => (
+              <button type="button" className={`btn small ${primary ? '' : 'ghost'}`} disabled={full} onClick={() => addInto(i, type)}>
+                <Icon name="plus" size={13} /> {t(key)}
+              </button>
+            );
+            return (
+              <div className="info-sec-add" role="group" aria-label={t('cards.addHere', { name: x.l || '—' })}>
+                <span className="hint small">{t('cards.addHere', { name: x.l || '—' })}</span>
+                {kind === 'table' ? btn('t', 'cards.addItem', true)
+                  : kind === 'costs' ? btn('n', 'cards.addCost', true)
+                  : kind === 'chips' || kind === 'leads' ? btn('t', 'cards.addLine', true)
+                  : <>{btn('n', 'cards.addNumber', true)}{btn('t', 'cards.addText')}</>}
+              </div>
+            );
+          })()}
           {!plain && sectionInfo(x).kind === 'table' && (
             <div className="info-cols" role="group" aria-label={t('cards.cols')}>
               <span className="info-cols-head">{t('cards.cols')}</span>
               <div className="info-cols-list">
-                {sectionInfo(x).cols.map((c, j, all) => (
+                {colsOf(i).map((c, j, all) => (
                   <span key={j} className="info-col">
                     <input className="text-input" value={c} maxLength={20} placeholder={`#${j + 1}`} aria-label={t('cards.colName', { n: j + 1 })}
                       onChange={(e) => renameCol(i, j, e.target.value)} />
@@ -757,7 +792,7 @@ export function InfoEditor({ lines: raw, onChange, suggestions = [], plain = fal
                     </span>
                   </span>
                 ))}
-                <button type="button" className="btn small ghost" disabled={sectionInfo(x).cols.length >= 12} onClick={() => changeCols(i, { add: '' })}>
+                <button type="button" className="btn small ghost" disabled={colsOf(i).length >= 12} onClick={() => changeCols(i, { add: '' })}>
                   <Icon name="plus" size={13} /> {t('cards.colAdd')}
                 </button>
               </div>
@@ -773,6 +808,7 @@ export function InfoEditor({ lines: raw, onChange, suggestions = [], plain = fal
       ) : !plain && headOf(i).kind === 'table' && x.t === 't' ? (() => {
         const head = headOf(i);
         const c = tableCells(x.v);
+        for (let j = i - 1; j >= 0; j--) if (isSection(lines[j])) { head.cols = colsOf(j); break; }
         const n = Math.max(head.cols.length, c.cells.length, 1);
         const tail = String(x.v).split('\n').slice(1).join(' ');
         const setCells = (cells: string[]) => set(i, { ...x, v: tableValue(cells) + (tail ? `\n${tail}` : '') });

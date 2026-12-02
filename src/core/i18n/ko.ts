@@ -3118,4 +3118,6 @@ export const ko: Record<MessageKey, string> = {
   "cards.foldAll": "모두 접기",
   "cards.unfoldAll": "모두 펼치기",
   "hide.hiddenN": "{n}개 숨김",
+  "cards.addHere": "{name}에 추가:",
+  "cards.addLine": "줄",
 };

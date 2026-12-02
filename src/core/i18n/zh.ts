@@ -3118,4 +3118,6 @@ export const zh: Record<MessageKey, string> = {
   "cards.foldAll": "全部折叠",
   "cards.unfoldAll": "全部展开",
   "hide.hiddenN": "已隐藏 {n}",
+  "cards.addHere": "添加到 {name}：",
+  "cards.addLine": "行",
 };

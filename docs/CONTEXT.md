@@ -880,3 +880,7 @@ npm run build      # type-check + production build
     default with the count of hidden items; "In this list only" folds too; the card editor's sections fold by a click on
     their band or arrow (rows and table columns hidden, row count shown), with "Fold all / Unfold all". Checked headless
     (1280 and 390 px, no overflow).
+69. **Add into a section from its band (2026-12-02, owner request)**, no migration: each section band of the card editor
+    has "Add to <section>:" buttons that insert at the end of that section (table: + Item with one cell per column; costs:
+    + Cost tier; chips / leads: + Line; others: + Number / + Text), unfolding it if needed; the bottom bar stays. A table
+    shows as many columns as its widest row (unnamed columns could be lost before: `colsOf` in `InfoEditor`).

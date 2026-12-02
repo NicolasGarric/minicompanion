@@ -3118,4 +3118,6 @@ export const pt: Record<MessageKey, string> = {
   "cards.foldAll": "Recolher tudo",
   "cards.unfoldAll": "Expandir tudo",
   "hide.hiddenN": "{n} ocultos",
+  "cards.addHere": "Adicionar em {name}:",
+  "cards.addLine": "Linha",
 };

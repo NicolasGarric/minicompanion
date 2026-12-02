@@ -3137,4 +3137,6 @@ export const ja: Record<MessageKey, string> = {
   "cards.foldAll": "すべて閉じる",
   "cards.unfoldAll": "すべて開く",
   "hide.hiddenN": "非表示 {n}",
+  "cards.addHere": "{name} に追加：",
+  "cards.addLine": "行",
 };

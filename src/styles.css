@@ -2161,3 +2161,8 @@ input[type='checkbox']:disabled { opacity: 0.45; cursor: default; }
 .fold-block[open] > summary::after { transform: rotate(-135deg); }
 .fold-block[open] > summary { margin-bottom: 0.5rem; }
 .info-row.section.folded .info-cols { display: none; }
+/* Add an element straight into a section, from its band (2026-12-02) */
+.info-sec-add { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.info-sec-add .hint { margin: 0; color: var(--ink2); font-weight: 600; }
+.info-sec-add .btn { background: var(--surface); }
+.info-row.section.folded .info-sec-add .hint { display: none; }

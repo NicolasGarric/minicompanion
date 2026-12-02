@@ -3143,6 +3143,8 @@ export const en = {
   "cards.foldAll": "Fold all",
   "cards.unfoldAll": "Unfold all",
   "hide.hiddenN": "{n} hidden",
+  "cards.addHere": "Add to {name}:",
+  "cards.addLine": "Line",
 } as const;
 
 export type MessageKey = keyof typeof en;
