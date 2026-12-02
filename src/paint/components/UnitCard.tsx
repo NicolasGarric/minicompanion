@@ -4,7 +4,7 @@ import { k, useT } from '../../core/i18n';
 import { Icon, IconButton } from '../../core/ui/ui';
 import { supabase } from '../../core/auth/supabase';
 import { thumbOf } from '../../core/lib/photoPaths';
-import { chipsOf, convertSection, tableColumns, cleanInfo, isSection, legacyInfo, searchCards, sectionInfo, sectionRow, splitSections, tableCells, tableValue, toggleType, withSections, MAX_LINES, LABEL_MAX, TEXT_MAX, SECTION_KINDS, type Groups, type InfoLine, type SectionKind } from '../hobby/cards';
+import { chipsOf, convertSection, shapeOf, statsRow, STAT_SHAPES, tableColumns, cleanInfo, isSection, legacyInfo, searchCards, sectionInfo, sectionRow, splitSections, tableCells, tableValue, toggleType, withSections, MAX_LINES, LABEL_MAX, TEXT_MAX, SECTION_KINDS, type Groups, type InfoLine, type SectionKind, type StatShape } from '../hobby/cards';
 import { hasParts, ruleText, type RuleItem } from '../hobby/rules';
 import { GlossChip, GlossText, useGlossary } from './Glossary';
 import { ROLE_INK } from '../hobby/deck';
@@ -171,17 +171,20 @@ function TextItems({ texts, lost, q }: { texts: Row[]; lost: InfoLine[]; q: stri
   );
 }
 
+/** Symbol of each box shape in the editor's select */
+const SHAPE_ICON: Record<StatShape, string> = { box: '▢', shield: '⛉', round: '◯', diamond: '◇', hex: '⬡', star: '☆', heart: '♡' };
+
 /** Sections and rows about a damaged profile get a warning look (game mode). */
 const isDamaged = (s: string) => /^(damaged|endommag|beschädig|dañad|danneggi|danific|損傷|受损|손상)/i.test(s.trim());
 /** Rows whose value is a list of abilities (core, army rule…) show as chips the glossary can open. */
 const KNOWN_LIST = /^(core|army rule|faction|keywords?|capacités? de base|règle d'armée|mots-clés)/i;
 
 /** Boxes in one band: label above, value below (numbers or texts such as 3+ or 6"). */
-function StatBand({ rows, q }: { rows: Row[]; q: string }) {
+function StatBand({ rows, q, shapes = {} }: { rows: Row[]; q: string; shapes?: Record<string, StatShape> }) {
   return (
     <div className="ucard-band-stats">
       {rows.map((x, i) => (
-        <span key={i} className={`ucard-stat ${x.changed ? 'changed' : ''}`}>
+        <span key={i} className={`ucard-stat shape-${shapeOf(shapes, x.l)} ${x.changed ? 'changed' : ''}`}>
           <small><Hl text={x.l} q={q} /></small>
           <b>{x.was != null && <s className="was">{x.was}</s>}{String(x.v)}</b>
         </span>
@@ -220,11 +223,11 @@ function TableBlock({ cols, rows, q }: { cols: string[]; rows: Row[]; q: string 
 }
 
 /** The body of a section, by its kind (older sections: numbers as a grid, texts as name bars). */
-function SectionBody({ kind, cols, rows, q, onName }: { kind: SectionKind; cols: string[]; rows: Row[]; q: string; onName?: (name: string) => void }) {
+function SectionBody({ kind, cols, rows, q, onName, shapes }: { kind: SectionKind; cols: string[]; rows: Row[]; q: string; onName?: (name: string) => void; shapes?: Record<string, StatShape> }) {
   const t = useT();
   const nums = rows.filter((x) => x.t === 'n');
   const texts = rows.filter((x) => x.t === 't');
-  if (kind === 'stats') return <StatBand rows={rows} q={q} />;
+  if (kind === 'stats') return <StatBand rows={rows} q={q} shapes={shapes} />;
   if (kind === 'table') return <><TableBlock cols={cols} rows={texts} q={q} />{nums.length > 0 && <StatGrid stats={nums} lost={[]} q={q} />}</>;
   if (kind === 'chips' || kind === 'leads') {
     return (
@@ -346,7 +349,7 @@ export function UnitCard({ card, q = '', band, onGo, onName }: { card: CardView;
       )}
       {sections.map((sec, i) => (
         <CardSection key={`${i}${sec.title}`} id={`u:${sec.title.toLowerCase()}`} title={sec.title || '—'} damaged={isDamaged(sec.title)}>
-          {sec.rows.length === 0 ? <p className="hint ucard-empty">{t('cards.noInfo')}</p> : <SectionBody kind={sec.kind} cols={sec.cols} rows={sec.rows} q={q} onName={onName} />}
+          {sec.rows.length === 0 ? <p className="hint ucard-empty">{t('cards.noInfo')}</p> : <SectionBody kind={sec.kind} cols={sec.cols} rows={sec.rows} q={q} onName={onName} shapes={sec.shapes} />}
         </CardSection>
       ))}
       {!!card.ledBy?.length && (
@@ -404,29 +407,20 @@ export function UnitCard({ card, q = '', band, onGo, onName }: { card: CardView;
 }
 
 type Sec = ReturnType<typeof splitSections<Row>>['sections'][number];
-const INVUL = /^(insv|inv|invul|invuln|isv|sv inv|invulnerable)/i;
 /** Sections read in the left column of a datasheet: weapons, wargear, composition */
 const LEFT = /wargear|option|équipement|composition|ausrüstung|equipo|equipaggiamento|equipamento|装備|装备|장비/i;
 
 /** One line of characteristics: boxes (label above, value below), the invulnerable save apart. */
 function SheetStats({ sec, many, q }: { sec: Sec; many: boolean; q: string }) {
-  const inv = sec.rows.filter((x) => INVUL.test(x.l.trim()));
-  const rest = sec.rows.filter((x) => !inv.includes(x));
   const model = sec.title.replace(/^[^–-]*[–-]\s*/, '');
   return (
     <div className="sheet-statline">
       {many && <span className="sheet-model">{model !== sec.title ? model : sec.title}</span>}
       <div className="sheet-boxes">
-        {rest.map((x, i) => (
-          <span key={i} className={`sheet-box ${x.changed ? 'changed' : ''}`}>
+        {sec.rows.map((x, i) => (
+          <span key={i} className={`sheet-box shape-${shapeOf(sec.shapes, x.l)} ${x.changed ? 'changed' : ''}`}>
             <small><Hl text={x.l} q={q} /></small>
             <b>{x.was != null && <s className="was">{x.was}</s>}{String(x.v)}</b>
-          </span>
-        ))}
-        {inv.map((x, i) => (
-          <span key={`i${i}`} className="sheet-box inv" title={x.l}>
-            <small>{x.l}</small>
-            <b>{String(x.v)}</b>
           </span>
         ))}
       </div>
@@ -516,7 +510,7 @@ function SheetCard({ card, q, band, onGo, onName, cost, lead, sections, refs }: 
   const leadStats = lead.filter((x) => x.t === 'n');
   const leadTexts = lead.filter((x) => x.t === 't');
   const secId = (x: Sec) => `u:${x.title.toLowerCase()}`;
-  const body = (x: Sec) => (x.kind === 'text' ? <SheetText rows={x.rows} q={q} /> : <SectionBody kind={x.kind} cols={x.cols} rows={x.rows} q={q} onName={onName} />);
+  const body = (x: Sec) => (x.kind === 'text' ? <SheetText rows={x.rows} q={q} /> : <SectionBody kind={x.kind} cols={x.cols} rows={x.rows} q={q} onName={onName} shapes={x.shapes} />);
   return (
     <article className="ucard sheet" style={{ ['--army' as string]: card.colour, ['--role' as string]: ROLE_INK[card.role] }}>
       {band && <div className="ucard-band"><span>{band[0]}</span><b>{band[1]}</b></div>}
@@ -642,11 +636,11 @@ export function InfoEditor({ lines: raw, onChange, suggestions = [], plain = fal
   /** The section a row belongs to (its marker), for structured rows (tables…) */
   const headOf = (i: number) => {
     for (let j = i - 1; j >= 0; j--) if (isSection(lines[j])) return sectionInfo(lines[j]);
-    return { kind: 'text' as SectionKind, cols: [] as string[] };
+    return { kind: 'text' as SectionKind, cols: [] as string[], shapes: {} as Record<string, StatShape> };
   };
   const lastKind = (() => {
     for (let j = lines.length - 1; j >= 0; j--) if (isSection(lines[j])) return sectionInfo(lines[j]);
-    return { kind: 'text' as SectionKind, cols: [] as string[] };
+    return { kind: 'text' as SectionKind, cols: [] as string[], shapes: {} as Record<string, StatShape> };
   })();
   const addRow = (type: 'n' | 't') => {
     if (lastKind.kind === 'table' && type === 't') return onChange([...lines, { l: '', t: 't', v: tableValue(lastKind.cols.map(() => '')) }]);
@@ -685,6 +679,18 @@ export function InfoEditor({ lines: raw, onChange, suggestions = [], plain = fal
     const cols = colsOf(i);
     cols[j] = name;
     set(i, sectionRow(x.l, 'table', cols));
+  };
+  /** Index of the section marker a row belongs to (-1 before the first section) */
+  const headIndex = (i: number) => {
+    for (let j = i - 1; j >= 0; j--) if (isSection(lines[j])) return j;
+    return -1;
+  };
+  /** Shape of a box of a stats band, chosen by the player (stored in the band's marker) */
+  const setShape = (i: number, shape: StatShape) => {
+    const j = headIndex(i);
+    if (j < 0) return;
+    const info = sectionInfo(lines[j]);
+    set(j, statsRow(lines[j].l, { ...info.shapes, [lines[i].l.trim().toLowerCase()]: shape }));
   };
   /** Adds an element at the end of the section whose band is at index i (owner request 2026-12-02) */
   const addInto = (i: number, type: 'n' | 't') => {
@@ -837,7 +843,22 @@ export function InfoEditor({ lines: raw, onChange, suggestions = [], plain = fal
             {x.t === 'n' ? '123' : 'Aa'}
           </button>
           <input className="text-input info-label" list={listId} value={x.l} maxLength={LABEL_MAX} aria-label={t('cards.label')} placeholder={t('cards.label')}
-            onChange={(e) => set(i, { ...x, l: e.target.value })} />
+            onChange={(e) => {
+              const j = !plain && headOf(i).kind === 'stats' ? headIndex(i) : -1;
+              const shapes = j >= 0 ? sectionInfo(lines[j]).shapes : {};
+              const old = x.l.trim().toLowerCase();
+              if (j < 0 || !(old in shapes)) return set(i, { ...x, l: e.target.value });
+              // A renamed box keeps the shape the player chose
+              const { [old]: shape, ...rest } = shapes;
+              const head = statsRow(lines[j].l, { ...rest, [e.target.value.trim().toLowerCase()]: shape });
+              onChange(lines.map((y, m) => (m === i ? { ...x, l: e.target.value } : m === j ? head : y)));
+            }} />
+          {!plain && headOf(i).kind === 'stats' && (
+            <select className="select info-shape" value={shapeOf(headOf(i).shapes, x.l)} aria-label={t('cards.shape')} title={t('cards.shape')}
+              onChange={(e) => setShape(i, e.target.value as StatShape)}>
+              {STAT_SHAPES.map((sh) => <option key={sh} value={sh}>{SHAPE_ICON[sh]} {t(k(`cards.shape.${sh}`))}</option>)}
+            </select>
+          )}
           {x.t === 'n' ? (
             <input className="num-input info-num" type="number" step="any" value={Number.isFinite(Number(x.v)) ? x.v : 0} aria-label={t('cards.value')}
               onChange={(e) => set(i, { ...x, v: e.target.value === '' ? 0 : Number(e.target.value) })} />

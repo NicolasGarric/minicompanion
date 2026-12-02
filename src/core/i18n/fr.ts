@@ -3120,4 +3120,12 @@ export const fr: Record<MessageKey, string> = {
   "hide.hiddenN": "{n} masqués",
   "cards.addHere": "Ajouter dans {name} :",
   "cards.addLine": "Ligne",
+  "cards.shape": "Forme de la case",
+  "cards.shape.box": "Case",
+  "cards.shape.shield": "Écusson",
+  "cards.shape.round": "Rond",
+  "cards.shape.diamond": "Losange",
+  "cards.shape.hex": "Hexagone",
+  "cards.shape.star": "Étoile",
+  "cards.shape.heart": "Cœur",
 };

@@ -3145,6 +3145,14 @@ export const en = {
   "hide.hiddenN": "{n} hidden",
   "cards.addHere": "Add to {name}:",
   "cards.addLine": "Line",
+  "cards.shape": "Box shape",
+  "cards.shape.box": "Box",
+  "cards.shape.shield": "Shield",
+  "cards.shape.round": "Round",
+  "cards.shape.diamond": "Diamond",
+  "cards.shape.hex": "Hexagon",
+  "cards.shape.star": "Star",
+  "cards.shape.heart": "Heart",
 } as const;
 
 export type MessageKey = keyof typeof en;

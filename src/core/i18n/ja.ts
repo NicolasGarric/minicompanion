@@ -3139,4 +3139,12 @@ export const ja: Record<MessageKey, string> = {
   "hide.hiddenN": "非表示 {n}",
   "cards.addHere": "{name} に追加：",
   "cards.addLine": "行",
+  "cards.shape": "枠の形",
+  "cards.shape.box": "四角",
+  "cards.shape.shield": "盾",
+  "cards.shape.round": "丸",
+  "cards.shape.diamond": "ひし形",
+  "cards.shape.hex": "六角形",
+  "cards.shape.star": "星",
+  "cards.shape.heart": "ハート",
 };

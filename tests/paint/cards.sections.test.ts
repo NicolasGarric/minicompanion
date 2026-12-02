@@ -54,3 +54,17 @@ test('one table system: a profile becomes a one-row table and back, older weapon
   const moved = tableColumns(removed.rows, removed.cols, { move: 3, to: 0 });
   assert.deepEqual(moved.cols, ['D', 'Range', 'Hit', 'S']);
 });
+
+test('box shapes of a stats band are the player choice, stored in the band marker', async () => {
+  const { sectionInfo, shapeOf, statsRow } = await import('../../src/paint/hobby/cards.ts');
+  const plain = sectionInfo({ v: '§section:stats' });
+  assert.equal(shapeOf(plain.shapes, 'Move'), 'box');
+  assert.equal(shapeOf(plain.shapes, 'INV'), 'shield', 'an invulnerable save starts as a shield');
+  const row = statsRow('Profile', { wounds: 'heart', inv: 'box', move: 'box' });
+  assert.equal(row.v, '§section:stats:wounds=heart|inv=box', 'defaults are not written');
+  const info = sectionInfo(row);
+  assert.equal(info.kind, 'stats');
+  assert.equal(shapeOf(info.shapes, 'Wounds'), 'heart');
+  assert.equal(shapeOf(info.shapes, 'INV'), 'box', 'the player can undo the shield');
+  assert.equal(shapeOf(sectionInfo({ v: '§section:stats:x=nonsense' }).shapes, 'x'), 'box');
+});

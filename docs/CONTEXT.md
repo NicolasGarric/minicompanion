@@ -884,3 +884,9 @@ npm run build      # type-check + production build
     has "Add to <section>:" buttons that insert at the end of that section (table: + Item with one cell per column; costs:
     + Cost tier; chips / leads: + Line; others: + Number / + Text), unfolding it if needed; the bottom bar stays. A table
     shows as many columns as its widest row (unnamed columns could be lost before: `colsOf` in `InfoEditor`).
+70. **Box shapes chosen by the player (2026-12-02, owner question "why does INV 4+ look different?")**, no migration: the
+    invulnerable-save shield was an automatic rule (label INV / INSV…), now only a default. Each box of a stats band has a
+    shape select in the editor (box, shield, round, diamond, hex, star, heart), stored in the band marker as
+    `§section:stats:label=shape|…` (`statsRow`, `shapeOf` in `cards.ts`, tests; defaults not written, renaming a box keeps
+    its shape); boxes keep the player's order (the shield was moved to the end before). Other automatic look left: a section
+    titled "Damaged…" / "Endommagé…" shows in red.

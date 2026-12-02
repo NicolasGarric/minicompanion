@@ -3120,4 +3120,12 @@ export const ko: Record<MessageKey, string> = {
   "hide.hiddenN": "{n}개 숨김",
   "cards.addHere": "{name}에 추가:",
   "cards.addLine": "줄",
+  "cards.shape": "칸 모양",
+  "cards.shape.box": "사각",
+  "cards.shape.shield": "방패",
+  "cards.shape.round": "원",
+  "cards.shape.diamond": "마름모",
+  "cards.shape.hex": "육각형",
+  "cards.shape.star": "별",
+  "cards.shape.heart": "하트",
 };

@@ -3120,4 +3120,12 @@ export const zh: Record<MessageKey, string> = {
   "hide.hiddenN": "已隐藏 {n}",
   "cards.addHere": "添加到 {name}：",
   "cards.addLine": "行",
+  "cards.shape": "框的形状",
+  "cards.shape.box": "方框",
+  "cards.shape.shield": "盾形",
+  "cards.shape.round": "圆形",
+  "cards.shape.diamond": "菱形",
+  "cards.shape.hex": "六边形",
+  "cards.shape.star": "星形",
+  "cards.shape.heart": "心形",
 };

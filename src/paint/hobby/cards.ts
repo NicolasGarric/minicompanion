@@ -50,11 +50,40 @@ export const sectionRow = (title: string, kind: SectionKind = 'text', cols: stri
 });
 
 /** Kind and table columns of a section marker. */
-export function sectionInfo(x: Pick<InfoLine, 'v'>): { kind: SectionKind; cols: string[] } {
+export function sectionInfo(x: Pick<InfoLine, 'v'>): { kind: SectionKind; cols: string[]; shapes: Record<string, StatShape> } {
   const parts = String(x.v).split(':');
   const kind = (SECTION_KINDS as readonly string[]).includes(parts[1] ?? '') ? (parts[1] as SectionKind) : 'text';
   const raw = parts.slice(2).join(':');
-  return { kind, cols: kind === 'table' && raw !== '' ? raw.split('|').map((c) => c.trim()) : [] };
+  const shapes: Record<string, StatShape> = {};
+  if (kind === 'stats' && raw) {
+    for (const pair of raw.split('|')) {
+      const [label, shape] = pair.split('=');
+      if (label && (STAT_SHAPES as readonly string[]).includes(shape)) shapes[label.trim().toLowerCase()] = shape as StatShape;
+    }
+  }
+  return { kind, cols: kind === 'table' && raw !== '' ? raw.split('|').map((c) => c.trim()) : [], shapes };
+}
+
+/**
+ * Shapes of the boxes of a stats band (owner request 2026-12-02: the player picks them). Stored in the
+ * section marker as "label=shape" pairs ("§section:stats:INV=shield"). Without a choice, a box is a
+ * plain box, except an invulnerable save (label INV, INSV…) which starts as a shield.
+ */
+export const STAT_SHAPES = ['box', 'shield', 'round', 'diamond', 'hex', 'star', 'heart'] as const;
+export type StatShape = (typeof STAT_SHAPES)[number];
+const INVUL_LABEL = /^(insv|inv|invul|invuln|isv|invulnerable)\b/i;
+
+export function shapeOf(shapes: Record<string, StatShape>, label: string): StatShape {
+  return shapes[label.trim().toLowerCase()] ?? (INVUL_LABEL.test(label.trim()) ? 'shield' : 'box');
+}
+
+/** The marker of a stats band with these shapes (defaults are not written). */
+export function statsRow(title: string, shapes: Record<string, StatShape>): InfoLine {
+  const pairs = Object.entries(shapes)
+    .filter(([label, shape]) => shape !== (INVUL_LABEL.test(label) ? 'shield' : 'box'))
+    .map(([label, shape]) => `${label.replace(/[|=:\n]/g, ' ').trim().slice(0, 30)}=${shape}`)
+    .slice(0, 20);
+  return { l: title, t: 't', v: `${SECTION_V}:stats${pairs.length ? `:${pairs.join('|')}` : ''}` };
 }
 
 export interface CardSectionOf<T> {
@@ -62,6 +91,8 @@ export interface CardSectionOf<T> {
   rows: T[];
   kind: SectionKind;
   cols: string[];
+  /** Box shapes of a stats band, by label (lower case) */
+  shapes: Record<string, StatShape>;
   /** The marker row itself (keeps the kind when the section is copied) */
   head: T;
 }

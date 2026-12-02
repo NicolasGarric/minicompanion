@@ -2079,8 +2079,6 @@ p.pile-sync { display: block; }
 .sheet-box small { font-family: var(--condensed); font-weight: 700; font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--army, var(--ink2)); }
 .sheet-box b { display: grid; place-items: center; min-width: 3.2rem; min-height: 2.6rem; padding: 0 0.35rem; border: 2px solid var(--army, var(--ink2)); border-radius: 0.4rem; background: var(--surface); font-size: 1.35rem; font-variant-numeric: tabular-nums; }
 .sheet-box.changed b { background: #fbefc4; }
-.sheet-box.inv { margin-left: auto; }
-.sheet-box.inv b { border-radius: 0.4rem 0.4rem 1.4rem 1.4rem; background: var(--army, var(--ink2)); color: #fff; }
 .sheet-photo { aspect-ratio: 21 / 9; }
 .sheet-cols { display: grid; gap: 0; }
 .sheet-col { min-width: 0; }
@@ -2116,7 +2114,6 @@ p.pile-sync { display: block; }
 .sheet-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.55rem, 1fr)); gap: 0.3rem; }
 .sheet-box, .sheet-box b { min-width: 0; }
 .sheet-box b { width: 100%; font-size: 1.2rem; }
-.sheet-box.inv { margin-left: 0; }
 @container (min-width: 30rem) { .sheet-boxes { grid-template-columns: repeat(auto-fill, 3.4rem); } .sheet-box b { font-size: 1.35rem; } }
 /* Table columns edited one by one (2026-12-02) */
 .info-cols { grid-column: 1 / -1; display: grid; gap: 0.35rem; }
@@ -2166,3 +2163,16 @@ input[type='checkbox']:disabled { opacity: 0.45; cursor: default; }
 .info-sec-add .hint { margin: 0; color: var(--ink2); font-weight: 600; }
 .info-sec-add .btn { background: var(--surface); }
 .info-row.section.folded .info-sec-add .hint { display: none; }
+
+/* Box shapes of a stats band, chosen by the player (2026-12-02); filled shapes use the army ink */
+.sheet-box.shape-round b, .ucard-stat.shape-round { border-radius: 50%; }
+.ucard-stat.shape-round small { border-radius: 1rem 1rem 0 0; }
+.sheet-box.shape-shield b { border-radius: 0.4rem 0.4rem 1.4rem 1.4rem; }
+.sheet-box:is(.shape-shield, .shape-diamond, .shape-hex, .shape-star, .shape-heart) b { background: var(--army, var(--ink2)); color: #fff; border-color: var(--army, var(--ink2)); }
+.sheet-box.shape-diamond b { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); min-height: 3rem; }
+.sheet-box.shape-hex b { clip-path: polygon(22% 0, 78% 0, 100% 50%, 78% 100%, 22% 100%, 0 50%); }
+.sheet-box.shape-star b { clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); min-height: 3.2rem; font-size: 1rem; padding-top: 0.3rem; }
+.sheet-box.shape-heart b { clip-path: polygon(50% 100%, 2% 45%, 0 22%, 12% 4%, 32% 2%, 50% 18%, 68% 2%, 88% 4%, 100% 22%, 98% 45%); min-height: 3rem; font-size: 1.05rem; padding-bottom: 0.4rem; }
+.ucard-stat:is(.shape-shield, .shape-diamond, .shape-hex, .shape-star, .shape-heart) b { background: var(--ink2); color: var(--surface); width: 100%; text-align: center; }
+.ucard-stat.shape-shield { border-radius: var(--radius) var(--radius) 1.2rem 1.2rem; overflow: hidden; }
+.info-shape { min-width: 0; max-width: 9rem; }
