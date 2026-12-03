@@ -1,73 +1,93 @@
 import { Analytics } from '@vercel/analytics/react';
 import { useConsent } from './core/consent';
 import { CookieBanner } from './core/privacy/CookieBanner';
-import { CookiesPage } from './core/privacy/CookiesPage';
-import { Terms } from './core/pages/Terms';
-import { BugReportsAdmin } from './core/feedback/BugReportsAdmin';
-import { SuggestionsAdmin } from './core/feedback/SuggestionsAdmin';
-import { DeckPage, Decks, OnlineDeckPage } from './paint/pages/Decks';
 import { usePileSync } from './paint/components/PileSync';
-import { AdminDashboard } from './core/admin/AdminDashboard';
 import { markActiveDay, trackPageView } from './core/admin/admin';
 import { useLang } from './core/i18n';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect, type ComponentType } from 'react';
 import { useRouteMeta } from './core/seo';
 import { useStore } from './paint/store';
 import { navigate, useRoute, type Route } from './core/router';
 import { useSession } from './core/auth/session';
 import { Shell } from './core/layout/Shell';
 import { Home } from './core/pages/Home';
-import { Legal } from './core/pages/Legal';
-import { SupportPage } from './core/support/Support';
-import { Stats } from './core/pages/Stats';
-import { Stores } from './core/stores/StoresPage';
-import { SignInPage } from './core/auth/SignInPage';
-import { AccountPage } from './core/auth/AccountPage';
-import { PasswordPage } from './core/auth/PasswordPage';
 import { NotFound } from './core/pages/NotFound';
-import { PaintHome } from './paint/pages/PaintHome';
-import { Editor } from './paint/pages/Editor';
-import { Beginner } from './paint/pages/Beginner';
-import { SharedScheme } from './paint/pages/SharedScheme';
-import { PlayHome } from './play/pages/PlayHome';
-import { DiceStats } from './play/pages/DiceStats';
-import { ArmyPage, Pile } from './paint/pages/Pile';
-import { Sessions } from './paint/pages/Sessions';
-import { Shelf } from './paint/pages/Shelf';
-import { Challenges } from './paint/pages/Challenges';
-import { SharedDeck } from './paint/components/DeckCards';
-import { TableGen } from './play/pages/TableGen';
-import { RulesLinks } from './play/pages/RulesLinks';
-import { ColosseumPage } from './play/pages/Colosseum';
-import { MissionDeckPage, MissionDecks } from './play/pages/MissionDecks';
-import { LiveGameJoin, LiveGamePage, LiveGames } from './play/pages/LiveGames';
-import { ScoreSheetPage, ScoreSheets } from './play/pages/ScoreSheets';
-import { MyMiniatures } from './play/pages/MyMiniatures';
-import { CardsLab } from './play/pages/CardsLab';
-import { SignOutPage } from './core/auth/SignOutPage';
-import { CommunityLists } from './play/pages/CommunityLists';
-import { CommunityList } from './play/pages/CommunityList';
-import { Campaigns } from './play/pages/Campaigns';
-import { CampaignPage } from './play/pages/CampaignPage';
-import { Mentors } from './play/pages/Mentors';
-import { Swap } from './play/pages/Swap';
-import { Companies, CompanyJoin } from './play/pages/Companies';
-import { CompanyPage } from './play/pages/CompanyPage';
-import { LevelPage } from './me/LevelPage';
-import { PlayerCard } from './me/PlayerCard';
-import { YearInReview } from './me/YearInReview';
-import { QuickPlay } from './play/pages/QuickPlay';
-import { MyGames } from './play/pages/MyGames';
-import { GameNew } from './play/pages/GameNew';
-import { GameDetail } from './play/pages/GameDetail';
-import { TournamentDetail } from './play/pages/TournamentDetail';
-import { TournamentNew } from './play/pages/TournamentNew';
-import { TablePage, TableQrSheet } from './play/pages/TablePages';
-import { LeagueDetail, Leagues } from './play/pages/Leagues';
-import { StorePage } from './play/pages/StorePage';
-import { PlayerProfile } from './play/pages/PlayerProfile';
-import { Inbox, MessageThread } from './play/pages/Messages';
-import { Notifications } from './play/pages/Notifications';
+
+/**
+ * Pages are loaded when first opened (2026-12-03: the app was one 1.8 MB file): each page module
+ * becomes its own chunk; the shell, the home page and the 404 stay in the main one.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function page<K extends string>(load: () => Promise<Record<K, ComponentType<any>>>, name: K) {
+  return lazy(() => load().then((m) => ({ default: m[name] })));
+}
+const CookiesPage = page(() => import('./core/privacy/CookiesPage'), 'CookiesPage');
+const Terms = page(() => import('./core/pages/Terms'), 'Terms');
+const BugReportsAdmin = page(() => import('./core/feedback/BugReportsAdmin'), 'BugReportsAdmin');
+const SuggestionsAdmin = page(() => import('./core/feedback/SuggestionsAdmin'), 'SuggestionsAdmin');
+const DeckPage = page(() => import('./paint/pages/Decks'), 'DeckPage');
+const Decks = page(() => import('./paint/pages/Decks'), 'Decks');
+const OnlineDeckPage = page(() => import('./paint/pages/Decks'), 'OnlineDeckPage');
+const AdminDashboard = page(() => import('./core/admin/AdminDashboard'), 'AdminDashboard');
+const Legal = page(() => import('./core/pages/Legal'), 'Legal');
+const SupportPage = page(() => import('./core/support/Support'), 'SupportPage');
+const Stats = page(() => import('./core/pages/Stats'), 'Stats');
+const Stores = page(() => import('./core/stores/StoresPage'), 'Stores');
+const SignInPage = page(() => import('./core/auth/SignInPage'), 'SignInPage');
+const AccountPage = page(() => import('./core/auth/AccountPage'), 'AccountPage');
+const PasswordPage = page(() => import('./core/auth/PasswordPage'), 'PasswordPage');
+const PaintHome = page(() => import('./paint/pages/PaintHome'), 'PaintHome');
+const Editor = page(() => import('./paint/pages/Editor'), 'Editor');
+const Beginner = page(() => import('./paint/pages/Beginner'), 'Beginner');
+const SharedScheme = page(() => import('./paint/pages/SharedScheme'), 'SharedScheme');
+const PlayHome = page(() => import('./play/pages/PlayHome'), 'PlayHome');
+const DiceStats = page(() => import('./play/pages/DiceStats'), 'DiceStats');
+const ArmyPage = page(() => import('./paint/pages/Pile'), 'ArmyPage');
+const Pile = page(() => import('./paint/pages/Pile'), 'Pile');
+const Sessions = page(() => import('./paint/pages/Sessions'), 'Sessions');
+const Shelf = page(() => import('./paint/pages/Shelf'), 'Shelf');
+const Challenges = page(() => import('./paint/pages/Challenges'), 'Challenges');
+const SharedDeck = page(() => import('./paint/components/DeckCards'), 'SharedDeck');
+const TableGen = page(() => import('./play/pages/TableGen'), 'TableGen');
+const RulesLinks = page(() => import('./play/pages/RulesLinks'), 'RulesLinks');
+const ColosseumPage = page(() => import('./play/pages/Colosseum'), 'ColosseumPage');
+const MissionDeckPage = page(() => import('./play/pages/MissionDecks'), 'MissionDeckPage');
+const MissionDecks = page(() => import('./play/pages/MissionDecks'), 'MissionDecks');
+const LiveGameJoin = page(() => import('./play/pages/LiveGames'), 'LiveGameJoin');
+const LiveGamePage = page(() => import('./play/pages/LiveGames'), 'LiveGamePage');
+const LiveGames = page(() => import('./play/pages/LiveGames'), 'LiveGames');
+const ScoreSheetPage = page(() => import('./play/pages/ScoreSheets'), 'ScoreSheetPage');
+const ScoreSheets = page(() => import('./play/pages/ScoreSheets'), 'ScoreSheets');
+const MyMiniatures = page(() => import('./play/pages/MyMiniatures'), 'MyMiniatures');
+const CardsLab = page(() => import('./play/pages/CardsLab'), 'CardsLab');
+const SignOutPage = page(() => import('./core/auth/SignOutPage'), 'SignOutPage');
+const CommunityLists = page(() => import('./play/pages/CommunityLists'), 'CommunityLists');
+const CommunityList = page(() => import('./play/pages/CommunityList'), 'CommunityList');
+const Campaigns = page(() => import('./play/pages/Campaigns'), 'Campaigns');
+const CampaignPage = page(() => import('./play/pages/CampaignPage'), 'CampaignPage');
+const Mentors = page(() => import('./play/pages/Mentors'), 'Mentors');
+const Swap = page(() => import('./play/pages/Swap'), 'Swap');
+const Companies = page(() => import('./play/pages/Companies'), 'Companies');
+const CompanyJoin = page(() => import('./play/pages/Companies'), 'CompanyJoin');
+const CompanyPage = page(() => import('./play/pages/CompanyPage'), 'CompanyPage');
+const LevelPage = page(() => import('./me/LevelPage'), 'LevelPage');
+const PlayerCard = page(() => import('./me/PlayerCard'), 'PlayerCard');
+const YearInReview = page(() => import('./me/YearInReview'), 'YearInReview');
+const QuickPlay = page(() => import('./play/pages/QuickPlay'), 'QuickPlay');
+const MyGames = page(() => import('./play/pages/MyGames'), 'MyGames');
+const GameNew = page(() => import('./play/pages/GameNew'), 'GameNew');
+const GameDetail = page(() => import('./play/pages/GameDetail'), 'GameDetail');
+const TournamentDetail = page(() => import('./play/pages/TournamentDetail'), 'TournamentDetail');
+const TournamentNew = page(() => import('./play/pages/TournamentNew'), 'TournamentNew');
+const TablePage = page(() => import('./play/pages/TablePages'), 'TablePage');
+const TableQrSheet = page(() => import('./play/pages/TablePages'), 'TableQrSheet');
+const LeagueDetail = page(() => import('./play/pages/Leagues'), 'LeagueDetail');
+const Leagues = page(() => import('./play/pages/Leagues'), 'Leagues');
+const StorePage = page(() => import('./play/pages/StorePage'), 'StorePage');
+const PlayerProfile = page(() => import('./play/pages/PlayerProfile'), 'PlayerProfile');
+const Inbox = page(() => import('./play/pages/Messages'), 'Inbox');
+const MessageThread = page(() => import('./play/pages/Messages'), 'MessageThread');
+const Notifications = page(() => import('./play/pages/Notifications'), 'Notifications');
 
 /** Saves the open PAINT project 1.5 s after the last change, and on tab close. */
 function useAutosave() {
@@ -209,7 +229,9 @@ export default function App() {
   if (route.name === 'paint.editor' && projectId) {
     return (
       <>
-        <Editor />
+        <Suspense fallback={<div className="page-loading"><span className="spinner" /></div>}>
+          <Editor />
+        </Suspense>
         <Toasts />
         {stats && <Analytics />}
         <CookieBanner />
@@ -220,7 +242,9 @@ export default function App() {
   return (
     <>
       <Shell route={route}>
-        <Page route={route} />
+        <Suspense fallback={<div className="narrow page-loading"><span className="spinner" /></div>}>
+          <Page route={route} />
+        </Suspense>
       </Shell>
       <Toasts />
       {stats && <Analytics />}
