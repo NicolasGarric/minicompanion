@@ -55,3 +55,33 @@ test('drawing fills the hand to two from the side\'s cards, scoring and discardi
   assert.equal(st.hand.length, 1, 'pile empty');
   assert.equal(st.scored.length + st.discarded.length + st.hand.length, 3);
 });
+
+import { cardsFromText, duplicateCard, mergeDecks, moveCard, searchCards } from '../../src/play/lib/missionDeck.ts';
+
+test('duplicate, move within a kind, search', () => {
+  let d = duplicateCard(deck, 's1');
+  assert.equal(d.cards.length, deck.cards.length + 1);
+  assert.equal(d.cards[d.cards.findIndex((c) => c.id === 's1') + 1].name, 'One');
+  d = moveCard(deck, 's2', -1);
+  const sec = d.cards.filter((c) => c.kind === 'secondary').map((c) => c.id);
+  assert.deepEqual(sec.slice(0, 2), ['s2', 's1']);
+  assert.deepEqual(moveCard(deck, 'A', -1).cards.map((c) => c.id), deck.cards.map((c) => c.id), 'first of its kind stays');
+  assert.deepEqual(searchCards(deck.cards, 'thr').map((c) => c.id), ['s3']);
+});
+
+test('cards from pasted text', () => {
+  const cards = cardsFromText('Beacon\nWhen drawn: pick a unit\nScore 3VP\n\nPlunder\nScore 5VP', 'secondary');
+  assert.equal(cards.length, 2);
+  assert.equal(cards[0].when, 'pick a unit');
+  assert.equal(cards[0].text, 'Score 3VP');
+  assert.equal(cards[1].kind, 'secondary');
+});
+
+test('merging decks keeps the primaries tied to dispositions of the same name', () => {
+  const other = cleanDeck({ cards: [{ id: 'X', kind: 'disposition', name: 'hold' }, { id: 'q', kind: 'primary', name: 'New', disposition: 'X', vs: 'X' }, { id: 't', kind: 'twist', name: 'Night' }] });
+  const m = mergeDecks(deck, other);
+  assert.equal(m.cards.filter((c) => c.kind === 'disposition').length, 2, 'Hold not duplicated');
+  const q = m.cards.find((c) => c.name === 'New')!;
+  assert.equal(q.disposition, 'A');
+  assert.ok(m.cards.some((c) => c.name === 'Night'));
+});

@@ -2532,3 +2532,24 @@ input[type='checkbox']:disabled { opacity: 0.45; cursor: default; }
 .live-unit-list li.dead .live-unit-name { text-decoration: line-through; opacity: 0.6; }
 .live-unit-name { flex: 1 1 10rem; font-weight: 700; }
 .live-unit-w { display: inline-flex; align-items: center; gap: 0.3rem; font-variant-numeric: tabular-nums; }
+/* Mission deck editor additions (2026-12-03) */
+.mission-search { max-width: 22rem; }
+.mission-paste summary { cursor: pointer; font-weight: 700; }
+.mission-paste { display: grid; gap: 0.5rem; }
+.mission-merge { align-items: flex-end; }
+.mission-share { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
+.mission-card > .field-row:first-child .icon-btn { flex-shrink: 0; }
+.mission-print { display: none; }
+@media print {
+  body * { visibility: hidden; }
+  .mission-print, .mission-print * { visibility: visible; }
+  .mission-print { display: grid; position: absolute; inset: 0; grid-template-columns: repeat(3, 63mm); gap: 4mm; padding: 6mm; }
+  .print-card { width: 63mm; height: 88mm; box-sizing: border-box; border: 0.6mm solid #1d2a5b; border-radius: 3mm; padding: 4mm; overflow: hidden; font-size: 7.5pt; break-inside: avoid; }
+  .print-card .mission-text { font-size: 7pt; }
+  .print-card.kind-primary { border-top: 3mm solid #3b82f6; }
+  .print-card.kind-secondary { border-top: 3mm solid #22c55e; }
+  .print-card.kind-disposition { border-top: 3mm solid #f59e0b; }
+  .print-card.kind-twist { border-top: 3mm solid #a855f7; }
+}
+.mission-card > .field-row:first-child { flex-wrap: wrap; gap: 0.25rem; }
+.mission-card > .field-row:first-child .mission-name { flex: 1 1 12rem; }

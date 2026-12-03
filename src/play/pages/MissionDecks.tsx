@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { k, useT } from '../../core/i18n';
+import QRCode from 'qrcode';
+import { k, useLang, useT } from '../../core/i18n';
+import { ShareSheet } from '../../core/ui/ShareSheet';
+import { colosseumContent } from '../data/colosseum';
 import { navigate } from '../../core/router';
 import { requireSignIn, useSession } from '../../core/auth/session';
 import { setPageMeta } from '../../core/seo';
 import { Icon, IconButton } from '../../core/ui/ui';
-import { CARD_KINDS, cardsOf, cleanDeck, deckProblems, matrix, newCardId, starterDeck, type CardKind, type MissionCard, type MissionDeck } from '../lib/missionDeck';
+import {
+  CARD_KINDS, cardsFromText, cardsOf, cleanDeck, deckProblems, duplicateCard, matrix, mergeDecks, moveCard, newCardId, searchCards, starterDeck,
+  type CardKind, type MissionCard, type MissionDeck,
+} from '../lib/missionDeck';
 import { createDeck, deleteDeck, getDeck, listDecks, saveDeck, type StoredDeck } from '../lib/missionsApi';
 
 /**
@@ -44,6 +50,18 @@ export function MissionDecks() {
       setError((e as { message?: string }).message ?? 'error');
     }
   };
+  const lang = useLang((x) => x.lang);
+  // A ready deck for King of the Colosseum: its twists (in our words) and its deployment
+  const colosseumDeck = (): MissionDeck => {
+    const c = colosseumContent(lang);
+    return {
+      v: 1, name: t('colo.title'), source: 'https://playontabletop.com/kotc/',
+      cards: [
+        { id: newCardId(), kind: 'deployment', name: t('colo.deckDeploy'), text: c.sections.find((x) => /deploy|déploi/i.test(x.title))?.items.join('\n') ?? '' },
+        ...c.twists.map(([name, text], i) => ({ id: `${newCardId()}${i}`, kind: 'twist' as const, name, text })),
+      ],
+    };
+  };
   const starter = () => make(starterDeck(t('missions.newName'), {
     disposition: t('missions.kind.disposition'), primary: t('missions.kind.primary'), secondary: t('missions.kind.secondary'),
     deployment: t('missions.kind.deployment'), twist: t('missions.kind.twist'),
@@ -70,6 +88,7 @@ export function MissionDecks() {
       <div className="field-row wrap">
         <button type="button" className="btn primary" onClick={starter}><Icon name="plus" size={15} /> {t('missions.new')}</button>
         <button type="button" className="btn ghost" onClick={() => (uid ? fileRef.current?.click() : requireSignIn())}><Icon name="upload" size={15} /> {t('missions.import')}</button>
+        <button type="button" className="btn ghost" onClick={() => make(colosseumDeck())}><Icon name="target" size={15} /> {t('missions.colosseumDeck')}</button>
         <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={async (e) => {
           const f = e.target.files?.[0];
           e.target.value = '';
@@ -106,7 +125,21 @@ export function MissionDeckPage({ id }: { id: string }) {
   const [isPublic, setPublic] = useState(false);
   const [tab, setTab] = useState<CardKind | 'matrix'>('disposition');
   const [saved, setSaved] = useState<'saving' | 'saved' | 'error' | null>(null);
+  const [q, setQ] = useState('');
+  const [paste, setPaste] = useState('');
+  const [others, setOthers] = useState<StoredDeck[]>([]);
+  const [mergeId, setMergeId] = useState('');
+  const [sharing, setSharing] = useState(false);
+  const [qr, setQr] = useState('');
   const timer = useRef<number | null>(null);
+  const shareUrl = `${location.origin}/play/missions/${id}`;
+  useEffect(() => {
+    void QRCode.toDataURL(shareUrl, { margin: 1, width: 280, color: { dark: '#1d2a5b', light: '#fffaf0' } }).then(setQr, () => setQr(''));
+  }, [shareUrl]);
+  useEffect(() => {
+    if (!ready || !uid) return;
+    listDecks({ mine: uid, publicToo: true }).then((l) => setOthers(l.filter((d) => d.id !== id)), () => setOthers([]));
+  }, [ready, uid, id]);
   useEffect(() => {
     if (!ready) return;
     getDeck(id).then((d) => {
@@ -145,7 +178,7 @@ export function MissionDeckPage({ id }: { id: string }) {
     a.click();
     URL.revokeObjectURL(a.href);
   };
-  const cards = tab === 'matrix' ? [] : cardsOf(deck, tab);
+  const cards = tab === 'matrix' ? [] : searchCards(cardsOf(deck, tab), q);
   return (
     <div className="narrow score-page mission-deck">
       <a href="/play/missions" className="small">← {t('missions.title')}</a>
@@ -169,6 +202,7 @@ export function MissionDeckPage({ id }: { id: string }) {
       {tab === 'matrix' ? <MatrixView deck={deck} /> : (
         <>
           <p className="hint small">{t(k(`missions.hint.${tab}`))}</p>
+          <input className="text-input mission-search" type="search" value={q} placeholder={t('missions.search')} aria-label={t('missions.search')} onChange={(e) => setQ(e.target.value)} />
           <ul className="mission-cards">
             {cards.map((c) => (
               <li key={c.id} className={`card mission-card kind-${c.kind}`}>
@@ -176,6 +210,9 @@ export function MissionDeckPage({ id }: { id: string }) {
                   <>
                     <div className="field-row wrap">
                       <input className="text-input mission-name" value={c.name} maxLength={80} aria-label={t('missions.cardName')} onChange={(e) => setCard(c.id, { name: e.target.value })} />
+                      <IconButton icon="up" label={t('missions.moveUp')} onClick={() => update(moveCard(deck, c.id, -1))} />
+                      <IconButton icon="down" label={t('missions.moveDown')} onClick={() => update(moveCard(deck, c.id, 1))} />
+                      <IconButton icon="copy" label={t('missions.duplicate')} onClick={() => update(duplicateCard(deck, c.id))} />
                       <IconButton icon="trash" label={t('common.delete')} onClick={() => update({ ...deck, cards: deck.cards.filter((x) => x.id !== c.id) })} />
                     </div>
                     {c.kind === 'primary' && (
@@ -219,6 +256,17 @@ export function MissionDeckPage({ id }: { id: string }) {
             ))}
           </ul>
           {canEdit && <button type="button" className="btn small" onClick={() => addCard(tab)}><Icon name="plus" size={13} /> {t('missions.addCard')}</button>}
+          {canEdit && (
+            <details className="card mission-paste">
+              <summary>{t('missions.paste')}</summary>
+              <p className="hint small">{t('missions.pasteHint')}</p>
+              <textarea className="text-input" rows={6} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={t('missions.pastePlaceholder')} />
+              <button type="button" className="btn small" disabled={!paste.trim()} onClick={() => {
+                update({ ...deck, cards: [...deck.cards, ...cardsFromText(paste, tab)] });
+                setPaste('');
+              }}>{t('missions.pasteAdd', { n: cardsFromText(paste, tab).length })}</button>
+            </details>
+          )}
         </>
       )}
       {problems.length > 0 && (
@@ -227,6 +275,36 @@ export function MissionDeckPage({ id }: { id: string }) {
           <ul>{problems.map((p, i) => <li key={i}>{t(k(`missions.problem.${p.code}`), { a: p.a ?? '', b: p.b ?? '' })}</li>)}</ul>
         </details>
       )}
+      {canEdit && others.length > 0 && (
+        <div className="field-row wrap mission-merge">
+          <label className="field"><span>{t('missions.mergeFrom')}</span>
+            <select className="select" value={mergeId} onChange={(e) => setMergeId(e.target.value)}>
+              <option value="">—</option>
+              {others.map((d) => <option key={d.id} value={d.id}>{d.deck.name} ({d.deck.cards.length})</option>)}
+            </select></label>
+          <button type="button" className="btn small" disabled={!mergeId} onClick={() => {
+            const from = others.find((d) => d.id === mergeId);
+            if (from) update(mergeDecks(deck, from.deck));
+            setMergeId('');
+          }}>{t('missions.merge')}</button>
+        </div>
+      )}
+      <section className="card mission-share">
+        <div className="live-invite-text">
+          <strong>{t('missions.share')}</strong>
+          <p className="hint small">{isPublic || !canEdit ? t('missions.shareHint') : t('missions.sharePrivate')}</p>
+          <div className="field-row wrap">
+            <button type="button" className="btn small" disabled={canEdit && !isPublic} onClick={() => setSharing(true)}><Icon name="share" size={14} /> {t('live.share')}</button>
+            <button type="button" className="btn small ghost" onClick={() => window.print()}><Icon name="download" size={14} /> {t('missions.print')}</button>
+          </div>
+        </div>
+        {qr && (isPublic || !canEdit) && <img className="live-qr" src={qr} alt={t('missions.qrAlt')} width={140} height={140} />}
+      </section>
+      {sharing && <ShareSheet title={deck.name} text={t('missions.shareText', { name: deck.name })} url={shareUrl} onClose={() => setSharing(false)} />}
+      {/* Printed: every card as a playing card (63 × 88 mm) */}
+      <div className="mission-print" aria-hidden>
+        {deck.cards.map((c) => <div key={c.id} className={`print-card kind-${c.kind}`}><CardView card={c} deck={deck} /></div>)}
+      </div>
       <div className="field-row wrap">
         <button type="button" className="btn small ghost" onClick={exportFile}><Icon name="download" size={14} /> {t('missions.export')}</button>
         {!canEdit && uid && (

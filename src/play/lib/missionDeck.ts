@@ -160,3 +160,70 @@ export function starterDeck(name: string, labels: { disposition: string; primary
     ],
   };
 }
+
+/* ---------- editing helpers (2026-12-03) ---------- */
+
+/** A copy of a card right after it. */
+export function duplicateCard(deck: MissionDeck, id: string): MissionDeck {
+  const i = deck.cards.findIndex((c) => c.id === id);
+  if (i < 0 || deck.cards.length >= DECK_MAX.cards) return deck;
+  const copy = { ...deck.cards[i], id: newCardId() };
+  return { ...deck, cards: [...deck.cards.slice(0, i + 1), copy, ...deck.cards.slice(i + 1)] };
+}
+
+/** Moves a card up or down among the cards of its kind. */
+export function moveCard(deck: MissionDeck, id: string, dir: -1 | 1): MissionDeck {
+  const i = deck.cards.findIndex((c) => c.id === id);
+  if (i < 0) return deck;
+  let j = i + dir;
+  while (j >= 0 && j < deck.cards.length && deck.cards[j].kind !== deck.cards[i].kind) j += dir;
+  if (j < 0 || j >= deck.cards.length) return deck;
+  const cards = [...deck.cards];
+  [cards[i], cards[j]] = [cards[j], cards[i]];
+  return { ...deck, cards };
+}
+
+/** Cards whose name, text or type hold the words searched. */
+export function searchCards(cards: MissionCard[], q: string): MissionCard[] {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return cards;
+  return cards.filter((c) => {
+    const hay = `${c.name} ${c.text} ${c.when ?? ''} ${c.type ?? ''}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+}
+
+/**
+ * Cards typed or pasted as text: one card per block separated by an empty line; the first line is
+ * the name, the next lines its text. A line "When drawn: …" fills the "when drawn" text.
+ */
+export function cardsFromText(text: string, kind: CardKind): MissionCard[] {
+  return text.replace(/\r/g, '').split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean).slice(0, DECK_MAX.cards).map((b) => {
+    const [first, ...rest] = b.split('\n');
+    const when = rest.find((l) => /^(when drawn|quand pioch[ée]e?)\s*:/i.test(l.trim()));
+    const body = rest.filter((l) => l !== when).join('\n').trim();
+    return {
+      id: newCardId(), kind, name: first.trim().slice(0, DECK_MAX.cardName) || '—', text: body.slice(0, DECK_MAX.text),
+      ...(when ? { when: when.replace(/^[^:]*:\s*/, '').slice(0, 600) } : null),
+    };
+  });
+}
+
+/** Adds the cards of another deck (new ids; primaries keep their dispositions, matched by name). */
+export function mergeDecks(into: MissionDeck, from: MissionDeck): MissionDeck {
+  const ids = new Map<string, string>();
+  const byName = new Map(cardsOf(into, 'disposition').map((d) => [d.name.trim().toLowerCase(), d.id]));
+  const added: MissionCard[] = [];
+  for (const c of from.cards) {
+    if (c.kind === 'disposition' && byName.has(c.name.trim().toLowerCase())) {
+      ids.set(c.id, byName.get(c.name.trim().toLowerCase())!);
+      continue;
+    }
+    const id = newCardId() + added.length;
+    ids.set(c.id, id);
+    added.push({ ...c, id });
+  }
+  const remap = (x?: string) => (x ? ids.get(x) ?? x : undefined);
+  const cards = [...into.cards, ...added.map((c) => (c.kind === 'primary' ? { ...c, disposition: remap(c.disposition), vs: remap(c.vs) } : c))];
+  return { ...into, cards: cards.slice(0, DECK_MAX.cards) };
+}
