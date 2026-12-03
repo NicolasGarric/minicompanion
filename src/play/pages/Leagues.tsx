@@ -1,7 +1,8 @@
 import { ShareButton } from '../../core/ui/ShareButton';
 import { CampaignSection } from '../components/CampaignMap';
 import { useEffect, useState } from 'react';
-import { useLang, useT } from '../../core/i18n';
+import { k, useLang, useT } from '../../core/i18n';
+import { createCampaign, type MapKind } from '../lib/campaign';
 import { setPageMeta } from '../../core/seo';
 import { navigate } from '../../core/router';
 import { backendConfigured } from '../../core/auth/supabase';
@@ -14,6 +15,9 @@ import {
   createLeague,
   getLeague,
   joinLeague,
+  joinLeagueByCode,
+  leagueInviteCode,
+  setLeaguePublic,
   leagueGames,
   leaveLeague,
   listLeagues,
@@ -85,7 +89,9 @@ function LeagueForm({ me }: { me: string }) {
   const [stores, setStores] = useState<{ id: string; name: string; city: string }[]>([]);
   const start = new Date().toISOString().slice(0, 10);
   const end = new Date(Date.now() + 42 * 864e5).toISOString().slice(0, 10);
-  const [f, setF] = useState({ name: '', game_system: '', store_id: '', city: '', starts_on: start, ends_on: end, description: '' });
+  const [f, setF] = useState({ name: '', game_system: '', store_id: '', city: '', starts_on: start, ends_on: end, description: '', is_public: true });
+  // Territory map chosen at the start of the league (owner request 2026-12-03)
+  const [map, setMap] = useState<{ on: boolean; kind: MapKind; territories: number }>({ on: true, kind: 'planet', territories: 12 });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -97,6 +103,7 @@ function LeagueForm({ me }: { me: string }) {
     setBusy(true);
     try {
       const id = await createLeague({ ...f, organiser_id: me, store_id: f.store_id || null, city: f.city || null, description: f.description || null });
+      if (map.on) await createCampaign(id, map.kind, map.territories).catch(() => undefined);
       navigate(`play/league/${id}`);
     } catch (err) {
       setError(playError(err) ?? 'generic');
@@ -140,6 +147,23 @@ function LeagueForm({ me }: { me: string }) {
         <span>{t('league.rules')}</span>
         <textarea className="text-input" rows={3} maxLength={1000} value={f.description} onChange={(e) => set({ description: e.target.value })} placeholder={t('league.rulesPlaceholder')} />
       </label>
+      <fieldset className="league-map-setup">
+        <legend>{t('league.mapTitle')}</legend>
+        <label className="check"><input type="checkbox" checked={map.on} onChange={(e) => setMap({ ...map, on: e.target.checked })} /> {t('league.mapOn')}</label>
+        {map.on && (
+          <div className="field-grid">
+            <label className="field"><span>{t('campaign.territories')}</span>
+              <input className="text-input" type="number" min={6} max={40} value={map.territories}
+                onChange={(e) => setMap({ ...map, territories: Math.max(6, Math.min(40, Number(e.target.value) || 6)) })} /></label>
+            <label className="field"><span>{t('league.mapKind')}</span>
+              <select className="select" value={map.kind} onChange={(e) => setMap({ ...map, kind: e.target.value as MapKind })}>
+                {(['planet', 'system'] as const).map((x) => <option key={x} value={x}>{t(k(`campaign.kind.${x}`))}</option>)}
+              </select></label>
+          </div>
+        )}
+      </fieldset>
+      <label className="check"><input type="checkbox" checked={f.is_public} onChange={(e) => set({ is_public: e.target.checked })} /> {t('league.public')}</label>
+      <p className="hint small">{t(f.is_public ? 'league.publicHint' : 'league.privateHint')}</p>
       {error && <p className="error" role="alert">{t(`games.error.${error}` as 'games.error.generic')}</p>}
       <div className="nav-row">
         <button className="btn primary" disabled={busy}>{t('league.publish')}</button>
@@ -215,6 +239,11 @@ export function LeagueDetail({ id }: { id: string }) {
             <a className="btn small" href={`/play/new?league=${league.id}`}><Icon name="plus" size={14} /> {t('league.hostGame')}</a>
           </p>
         )}
+        <p className="muted small"><Icon name={league.is_public === false ? 'eyeOff' : 'eye'} size={14} /> {t(league.is_public === false ? 'league.privateTag' : 'league.spectate')}</p>
+        {league.organiser_id === me && (
+          <label className="check"><input type="checkbox" checked={league.is_public !== false} onChange={async (e) => { await setLeaguePublic(league.id, e.target.checked).catch(() => undefined); await load(); }} /> {t('league.public')}</label>
+        )}
+        {(member || league.organiser_id === me) && <LeagueInvite id={league.id} name={league.name} />}
       </section>
 
       <section className="card">
@@ -266,4 +295,34 @@ export function LeagueDetail({ id }: { id: string }) {
       {error && <p className="error" role="alert">{t(`games.error.${error}` as 'games.error.generic')}</p>}
     </div>
   );
+}
+
+/** Invite link of a league (needed to join a private one). */
+function LeagueInvite({ id, name }: { id: string; name: string }) {
+  const t = useT();
+  const [url, setUrl] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+  if (url) return <ShareButton title={name} text={t('league.inviteText', { name })} url={url} />;
+  return (
+    <p>
+      <button type="button" className="btn small ghost" onClick={() => leagueInviteCode(id).then((c) => setUrl(`${location.origin}/play/leagues/join/${c}`), () => setError(true))}>
+        <Icon name="share" size={14} /> {t('league.invite')}
+      </button>
+      {error && <span className="error small"> {t('games.error.generic')}</span>}
+    </p>
+  );
+}
+
+/** Opening a league invite link: join, then open the league. */
+export function LeagueJoin({ code }: { code: string }) {
+  const t = useT();
+  const session = useSession((s) => s.session);
+  const ready = useSession((s) => s.ready);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!ready) return;
+    if (!session) return requireSignIn();
+    joinLeagueByCode(code).then((id) => navigate(`play/league/${id}`, { replace: true }), (e) => setError(playError(e) ?? 'generic'));
+  }, [ready, session, code]);
+  return <div className="narrow">{error ? <p className="error" role="alert">{t(k(`games.error.${error}`))}</p> : <span className="spinner" />}</div>;
 }

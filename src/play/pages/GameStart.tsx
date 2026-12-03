@@ -4,14 +4,15 @@ import { setPageMeta } from '../../core/seo';
 import { Icon } from '../../core/ui/ui';
 
 /**
- * One "Game" with a mode (owner decision 2026-12-03): the page every "new game" leads to. Each mode
- * opens the tool that serves it; they all end up in My games.
+ * One "Game" with a mode (owner decisions 2026-12-03): every game is created with the same form (match
+ * settings, public or private) and goes to Quick play, or to Competitive; King of the Colosseum is a
+ * mode of that form, not a section. Leagues and campaigns have their own pages.
  */
 const MODES: { href: string; icon: string; title: MessageKey; text: MessageKey }[] = [
-  { href: '/play/live', icon: 'target', title: 'start.live', text: 'start.liveText' },
-  { href: '/play/new', icon: 'calendar', title: 'start.meetup', text: 'start.meetupText' },
-  { href: '/play/score', icon: 'chart', title: 'start.series', text: 'start.seriesText' },
-  { href: '/play/colosseum', icon: 'trophy', title: 'start.colosseum', text: 'start.colosseumText' },
+  { href: '/play/new', icon: 'target', title: 'start.quick', text: 'start.quickText' },
+  { href: '/play/new?competitive=1', icon: 'trophy', title: 'start.comp', text: 'start.compText' },
+  { href: '/play/new?mode=colosseum', icon: 'star', title: 'start.colosseum', text: 'start.colosseumText' },
+  { href: '/play/leagues', icon: 'map', title: 'start.league', text: 'start.leagueText' },
 ];
 
 export function GameStart() {

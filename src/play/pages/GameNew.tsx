@@ -7,7 +7,9 @@ import { requireSignIn, useSession } from '../../core/auth/session';
 import { CITIES } from '../../core/data/cities';
 import { deviceZone } from '../../core/lib/geo';
 import { likelyCountry, sortedCountries } from '../lib/countries';
-import { createGame, gameError, listStores, popularTexts, type NewGame } from '../lib/games';
+import { cleanMatch, createGame, gameError, listStores, MATCH_MODES, popularTexts, setGameMatch, setGamePublic, type GameMatch, type MatchMode, type NewGame } from '../lib/games';
+import { SHEET_PRESETS, type PresetId } from '../lib/scoreSheet';
+import { COLOSSEUM_POINTS } from '../lib/colosseum';
 import { listLeagues, myLeagues, type League } from '../lib/social';
 
 /** Tomorrow 18:00, as the value of a datetime-local input. */
@@ -31,9 +33,13 @@ export function GameNew() {
   const [leagues, setLeagues] = useState<League[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Match settings and visibility (owner decisions 2026-12-03): every game says how it is played and scored
+  const [match, setMatch] = useState<Required<Pick<GameMatch, 'mode' | 'bestOf' | 'preset'>> & { custom?: string }>(() => cleanMatch({ mode: new URLSearchParams(location.search).get('mode') === 'colosseum' ? 'colosseum' : 'classic' }));
+  const [isPublic, setIsPublic] = useState(true);
+  const canCompete = !!profile?.plays_competitive;
   const [f, setF] = useState({
     game_system: '', format: '', points: '', starts_at: defaultStart(), duration_minutes: '120', max_players: '2',
-    level: 'casual', language: lang, country: likelyCountry(), city: profile?.home_city ?? '', area: '', address: '', store_id: '', note: '',
+    level: new URLSearchParams(location.search).get('competitive') ? 'competitive' : 'casual', language: lang, country: likelyCountry(), city: profile?.home_city ?? '', area: '', address: '', store_id: '', note: '',
     league_id: new URLSearchParams(location.search).get('league') ?? '',
   });
 
@@ -86,6 +92,8 @@ export function GameNew() {
         league_id: f.league_id || null,
       };
       const id = await createGame(game);
+      await setGameMatch(id, match).catch(() => undefined);
+      if (!isPublic) await setGamePublic(id, false).catch(() => undefined);
       navigate(`play/game/${id}`);
     } catch (err) {
       setError(gameError(err) ?? 'generic');
@@ -119,8 +127,9 @@ export function GameNew() {
           <label className="field">
             <span>{t('games.level')}</span>
             <select className="select" value={f.level} onChange={(e) => set({ level: e.target.value })}>
-              {(['beginner', 'casual', 'competitive'] as const).map((l) => <option key={l} value={l}>{t(`games.level.${l}`)}</option>)}
+              {(['beginner', 'casual', 'competitive'] as const).map((l) => <option key={l} value={l} disabled={l === 'competitive' && !canCompete}>{t(`games.level.${l}`)}</option>)}
             </select>
+            {f.level === 'competitive' && !canCompete && <small className="error">{t('comp.needSignup')} <a href="/play/competitive">{t('nav.play.competitive')}</a></small>}
           </label>
           <label className="field">
             <span>{t('games.players')}</span>
@@ -146,6 +155,44 @@ export function GameNew() {
             </select>
           </label>
         )}
+
+        <h2>{t('match.title')}</h2>
+        <p className="hint small">{t('match.formHint')}</p>
+        <div className="field-grid">
+          <label className="field">
+            <span>{t('match.mode')}</span>
+            <select className="select" value={match.mode} onChange={(e) => {
+              const mode = e.target.value as MatchMode;
+              setMatch({ ...match, mode, preset: mode === 'colosseum' ? 'colosseum' : match.preset === 'colosseum' ? 'standard' : match.preset });
+              if (mode === 'colosseum') set({ points: String(COLOSSEUM_POINTS), format: f.format || 'King of the Colosseum' });
+            }}>
+              {MATCH_MODES.map((m) => <option key={m} value={m}>{t(k(`match.mode.${m}`))}</option>)}
+            </select>
+          </label>
+          {match.mode === 'custom' && (
+            <label className="field">
+              <span>{t('match.customName')}</span>
+              <input className="text-input" maxLength={60} value={match.custom ?? ''} onChange={(e) => setMatch({ ...match, custom: e.target.value })} />
+            </label>
+          )}
+          <label className="field">
+            <span>{t('match.series')}</span>
+            <select className="select" value={match.bestOf} onChange={(e) => setMatch({ ...match, bestOf: Number(e.target.value) as 1 | 3 | 5 })}>
+              {([1, 3, 5] as const).map((n) => <option key={n} value={n}>{t(k(`score.bo${n}`))}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            <span>{t('match.scoring')}</span>
+            <select className="select" value={match.preset} onChange={(e) => setMatch({ ...match, preset: e.target.value as PresetId })}>
+              {(Object.keys(SHEET_PRESETS) as PresetId[]).map((p) => <option key={p} value={p}>{t(k(`score.preset.${p}`))}</option>)}
+            </select>
+          </label>
+        </div>
+        {match.mode === 'colosseum' && <p className="hint small"><a href="/play/colosseum" target="_blank" rel="noreferrer">{t('match.colosseumRules')}</a></p>}
+        <label className="check">
+          <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} /> {t('match.public')}
+        </label>
+        <p className="hint small">{t(isPublic ? (f.level === 'competitive' ? 'match.publicHintComp' : 'match.publicHint') : 'match.privateHint')}</p>
 
         <h2>{t('games.sectionWhen')}</h2>
         <div className="field-grid">
@@ -203,7 +250,7 @@ export function GameNew() {
 
         {error && <p className="error" role="alert">{t(k(`games.error.${error}`))}</p>}
         <div className="nav-row">
-          <a className="btn ghost" href="/play/quick">{t('common.back')}</a>
+          <a className="btn ghost" href={f.level === 'competitive' ? '/play/competitive' : '/play/quick'}>{t('common.back')}</a>
           <button className="btn primary" disabled={busy}>{busy ? <span className="spinner small" /> : t('games.publish')}</button>
         </div>
       </form>

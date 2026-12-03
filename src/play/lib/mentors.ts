@@ -13,7 +13,7 @@ const must = <T>(r: { data: T; error: unknown }): T => {
 export const STEPS = ['met', 'first_paint', 'first_game', 'first_tournament'] as const;
 export type Step = (typeof STEPS)[number];
 
-export interface Mentor { user_id: string; display_name: string; handle: string; games: string; availability: string; area: string; mentees: number }
+export interface Mentor { user_id: string; display_name: string; handle: string; games: string; availability: string; area: string; mentees: number; country?: string | null; city?: string | null }
 export interface Mentorship {
   id: string;
   role: 'mentor' | 'mentee';
@@ -28,7 +28,7 @@ export interface Mentorship {
   first_tournament_at: string | null;
   created_at: string;
 }
-export interface MentorProfile { games: string; availability: string; area: string; active: boolean }
+export interface MentorProfile { games: string; availability: string; area: string; active: boolean; country?: string | null; city?: string | null }
 
 export const stepAt = (m: Mentorship, s: Step) => m[`${s}_at` as const];
 
@@ -39,7 +39,7 @@ export async function myMentorships(): Promise<Mentorship[]> {
   return must(await db().rpc('my_mentorships')) as Mentorship[];
 }
 export async function myMentorProfile(me: string): Promise<MentorProfile | null> {
-  return must(await db().from('mentor_profiles').select('games, availability, area, active').eq('user_id', me).maybeSingle()) as MentorProfile | null;
+  return must(await db().from('mentor_profiles').select('games, availability, area, active, country, city').eq('user_id', me).maybeSingle()) as MentorProfile | null;
 }
 export async function saveMentorProfile(me: string, p: MentorProfile) {
   // Update first (the id column cannot be rewritten), insert when there is no profile yet
@@ -58,3 +58,5 @@ export async function markStep(id: string, step: Step, done: boolean) {
 export async function endMentorship(id: string) {
   must(await db().rpc('end_mentorship', { p_id: id }));
 }
+
+export { filterMentors, wordMatches, fold } from './playPure.ts';

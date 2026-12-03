@@ -22,11 +22,15 @@ export type RouteName =
   | 'paint.sessions'
   | 'paint.shelf'
   | 'paint.challenges'
+  | 'paint.gallery'
   | 'play'
   | 'play.quick'
   | 'play.mine'
   | 'play.miniatures'
   | 'play.cardsLab'
+  | 'play.templates'
+  | 'play.competitive'
+  | 'play.leagueJoin'
   | 'play.lists'
   | 'play.list'
   | 'play.new'
@@ -104,11 +108,14 @@ const ROUTES: { pattern: string; name: RouteName; section: Section }[] = [
   { pattern: 'paint/sessions', name: 'paint.sessions', section: 'paint' },
   { pattern: 'paint/shelf', name: 'paint.shelf', section: 'paint' },
   { pattern: 'paint/challenges', name: 'paint.challenges', section: 'paint' },
+  { pattern: 'paint/gallery', name: 'paint.gallery', section: 'paint' },
   { pattern: 'play', name: 'play', section: 'play' },
   { pattern: 'play/quick', name: 'play.quick', section: 'play' },
   { pattern: 'play/mine', name: 'play.mine', section: 'play' },
   { pattern: 'play/miniatures', name: 'play.miniatures', section: 'play' },
   { pattern: 'play/cards-lab', name: 'play.cardsLab', section: 'play' },
+  { pattern: 'play/templates', name: 'play.templates', section: 'play' },
+  { pattern: 'play/competitive', name: 'play.competitive', section: 'play' },
   { pattern: 'play/lists', name: 'play.lists', section: 'play' },
   { pattern: 'play/list/:id', name: 'play.list', section: 'play' },
   { pattern: 'play/new', name: 'play.new', section: 'play' },
@@ -118,6 +125,7 @@ const ROUTES: { pattern: string; name: RouteName; section: Section }[] = [
   { pattern: 'play/t/:slug/tables', name: 'play.tournament.tables', section: 'play' },
   { pattern: 'play/table/:token', name: 'play.table', section: 'play' },
   { pattern: 'play/leagues', name: 'play.leagues', section: 'play' },
+  { pattern: 'play/leagues/join/:code', name: 'play.leagueJoin', section: 'play' },
   { pattern: 'play/table-generator', name: 'play.tablegen', section: 'play' },
   { pattern: 'play/rules', name: 'play.rules', section: 'play' },
   { pattern: 'play/colosseum', name: 'play.colosseum', section: 'play' },

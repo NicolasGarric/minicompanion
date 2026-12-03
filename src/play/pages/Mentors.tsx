@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { k, localeOf, useLang, useT } from '../../core/i18n';
+import { countryName, likelyCountry, sortedCountries } from '../lib/countries';
 import { backendConfigured } from '../../core/auth/supabase';
 import { BackendNotice } from '../../core/auth/BackendNotice';
 import { requireSignIn, useSession } from '../../core/auth/session';
 import { Icon, Modal, Toggle } from '../../core/ui/ui';
 import { playError } from '../lib/games';
 import {
-  STEPS, answer, endMentorship, markStep, mentors, myMentorProfile, myMentorships, requestMentor, saveMentorProfile, stepAt,
+  STEPS, answer, filterMentors, endMentorship, markStep, mentors, myMentorProfile, myMentorships, requestMentor, saveMentorProfile, stepAt,
   type Mentor, type MentorProfile, type Mentorship,
 } from '../lib/mentors';
 
@@ -24,6 +25,9 @@ export function Mentors() {
   const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState<Mentor | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const lang = useLang((s) => s.lang);
+  const countries = useMemo(() => sortedCountries(lang), [lang]);
+  const [filter, setFilter] = useState({ country: '', city: '', q: '' });
 
   const load = async () => {
     try {
@@ -82,17 +86,25 @@ export function Mentors() {
 
       {live.map((m) => <DuoPath key={m.id} m={m} onTick={(s, done) => act(() => markStep(m.id, s, done))} onEnd={() => act(() => endMentorship(m.id))} />)}
 
-      <h2 className="section-title">{t('mentor.near')}</h2>
-      {list === null ? <span className="spinner" /> : list.filter((x) => x.user_id !== me).length === 0 ? <p className="hint">{t('mentor.none')}</p> : (
+      <h2 className="section-title">{t('mentor.list')}</h2>
+      <div className="game-filters mentor-filters">
+        <select className="select" value={filter.country} onChange={(e) => setFilter({ ...filter, country: e.target.value })} aria-label={t('games.country')}>
+          <option value="">{t('quick.allCountries')}</option>
+          {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+        </select>
+        <input className="text-input" placeholder={t('games.city')} value={filter.city} onChange={(e) => setFilter({ ...filter, city: e.target.value })} aria-label={t('games.city')} />
+        <input className="text-input" type="search" placeholder={t('mentor.search')} value={filter.q} onChange={(e) => setFilter({ ...filter, q: e.target.value })} aria-label={t('mentor.search')} />
+      </div>
+      {list === null ? <span className="spinner" /> : filterMentors(list.filter((x) => x.user_id !== me), filter).length === 0 ? <p className="hint">{t(list.length > 1 ? 'mentor.noMatch' : 'mentor.none')}</p> : (
         <div className="mentor-grid">
-          {list.filter((x) => x.user_id !== me).map((x) => (
+          {filterMentors(list.filter((x) => x.user_id !== me), filter).map((x) => (
             <article key={x.user_id} className="card mentor-card">
               <div className="mentor-head">
                 <a href={`/u/${x.handle}`} className="mentor-name">{x.display_name}</a>
                 {x.mentees > 0 && <span className="tag yl">{t('mentor.mentees', { n: x.mentees })}</span>}
               </div>
               <p>{x.games}</p>
-              <p className="hint">{x.availability} · {x.area}</p>
+              <p className="hint">{x.availability} · {[x.area, x.city, x.country ? countryName(x.country, lang) : null].filter(Boolean).join(', ')}</p>
               <button className="btn small primary" disabled={hasMentor} onClick={() => (me ? setAsking(x) : requireSignIn())}>{t('mentor.ask')}</button>
             </article>
           ))}
@@ -139,7 +151,9 @@ function DuoPath({ m, onTick, onEnd }: { m: Mentorship; onTick: (s: (typeof STEP
 
 function ProfileDialog({ initial, onClose, onSave }: { initial: MentorProfile | null; onClose: () => void; onSave: (p: MentorProfile) => void }) {
   const t = useT();
-  const [p, setP] = useState<MentorProfile>(initial ?? { games: '', availability: '', area: '', active: true });
+  const lang = useLang((s) => s.lang);
+  const countries = useMemo(() => sortedCountries(lang), [lang]);
+  const [p, setP] = useState<MentorProfile>(initial ? { ...initial, country: initial.country ?? likelyCountry() } : { games: '', availability: '', area: '', active: true, country: likelyCountry(), city: '' });
   const ok = p.games.trim().length >= 2 && p.availability.trim().length >= 2 && p.area.trim().length >= 2;
   return (
     <Modal title={t('mentor.become')} onClose={onClose}>
@@ -147,6 +161,14 @@ function ProfileDialog({ initial, onClose, onSave }: { initial: MentorProfile | 
         <p className="hint">{t('mentor.becomeHint')}</p>
         <label className="field"><span>{t('mentor.games')}</span><input className="text-input" value={p.games} maxLength={120} onChange={(e) => setP({ ...p, games: e.target.value })} placeholder={t('mentor.gamesPlaceholder')} /></label>
         <label className="field"><span>{t('mentor.availability')}</span><input className="text-input" value={p.availability} maxLength={120} onChange={(e) => setP({ ...p, availability: e.target.value })} placeholder={t('mentor.availabilityPlaceholder')} /></label>
+        <div className="field-grid">
+          <label className="field"><span>{t('games.country')}</span>
+            <select className="select" value={p.country ?? ''} onChange={(e) => setP({ ...p, country: e.target.value || null })}>
+              <option value="">—</option>
+              {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+            </select></label>
+          <label className="field"><span>{t('games.city')}</span><input className="text-input" value={p.city ?? ''} maxLength={80} onChange={(e) => setP({ ...p, city: e.target.value })} /></label>
+        </div>
         <label className="field"><span>{t('mentor.area')}</span><input className="text-input" value={p.area} maxLength={80} onChange={(e) => setP({ ...p, area: e.target.value })} placeholder={t('mentor.areaPlaceholder')} /></label>
         <Toggle checked={p.active} onChange={(active) => setP({ ...p, active })} label={t('mentor.visible')} />
         <button className="btn primary" disabled={!ok}>{t('common.save')}</button>

@@ -16,10 +16,10 @@ import { useUnread } from '../social/unread';
  * title light the same objectives (keyboard and screen readers use them).
  */
 const SPOTS: (Spot & { href: string; icon: string })[] = [
-  { id: 'army', kind: 'army', label: '', href: '/paint/pile', icon: 'grid' },
-  { id: 'paint', kind: 'paint', label: '', href: '/paint', icon: 'brush' },
-  { id: 'play', kind: 'play', label: '', href: '/play/live', icon: 'target' },
-  { id: 'community', kind: 'community', label: '', href: '/stores', icon: 'map' },
+  { id: 'army', kind: 'army', label: '', href: '/play/miniatures', icon: 'grid' },
+  { id: 'paint', kind: 'paint', label: '', href: '/paint/pile', icon: 'brush' },
+  { id: 'play', kind: 'play', label: '', href: '/play/quick', icon: 'target' },
+  { id: 'community', kind: 'community', label: '', href: '/play/companies', icon: 'map' },
 ];
 
 const JOURNEY: { id: string; icon: string; href: string }[] = [

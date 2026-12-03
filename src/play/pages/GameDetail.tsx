@@ -19,7 +19,7 @@ import { GameComments } from '../components/GameComments';
 import { downloadIcs } from '../lib/ics';
 import { useHobby } from '../../paint/hobby/store';
 import { gameDecks, setGameDeck } from '../../paint/hobby/sync';
-import { GameSheets } from '../components/GameSheets';
+import { GameSheets, MatchSummary } from '../components/GameSheets';
 
 /** One game: details, players, and the actions of the viewer (host, player or visitor). */
 export function GameDetail({ id }: { id: string }) {
@@ -32,7 +32,7 @@ export function GameDetail({ id }: { id: string }) {
   const from = /^[a-z0-9_]{3,24}$/.test(new URLSearchParams(location.search).get('from') ?? '') ? new URLSearchParams(location.search).get('from') : null;
   const [inviting, setInviting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [data, setData] = useState<{ game: Game; players: GamePlayer[]; address: string | null } | null | undefined>(undefined);
+  const [data, setData] = useState<{ game: Game; players: GamePlayer[]; address: string | null; live: { session: string | null; code: string | null } } | null | undefined>(undefined);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,7 +86,7 @@ export function GameDetail({ id }: { id: string }) {
 
   return (
     <div className="narrow game-detail">
-      <a href="/play/quick" className="small">← {t('nav.play.quick')}</a>
+      <a href={game.level === 'competitive' ? '/play/competitive' : '/play/quick'} className="small">← {t(game.level === 'competitive' ? 'nav.play.competitive' : 'nav.play.quick')}</a>
       {showInvited && (
         <section className="invite-banner" role="note">
           <strong>{from === game.host?.handle ? t('games.invite.byHost', { name: game.host.display_name }) : t('games.invite.byPlayer', { handle: from })}</strong>
@@ -102,6 +102,7 @@ export function GameDetail({ id }: { id: string }) {
         <div>
           <h1>{game.game_system}</h1>
           <p className="lead">{[game.format, game.points ? t('games.points', { points: game.points }) : null].filter(Boolean).join(' · ')}</p>
+          <MatchSummary game={game} />
         </div>
         <span className="game-tags">
           <span className="tag">{t(k(`games.level.${game.level}`))}</span>
@@ -192,7 +193,7 @@ export function GameDetail({ id }: { id: string }) {
         <GameDecks gameId={game.id} me={me} names={new Map([[game.host_id, game.host?.display_name ?? '?'], ...accepted.map((p) => [p.player_id, p.profile?.display_name ?? '?'] as [string, string])])} />
       )}
       {me && (isHost || mine?.status === 'accepted') && game.status !== 'cancelled' && (
-        <GameSheets gameId={game.id} players={[game.host?.display_name ?? '', accepted.find((p) => p.player_id !== game.host_id)?.profile?.display_name ?? '']} format={game.format ?? ''} />
+        <GameSheets game={game} isHost={isHost} live={data.live} onChanged={load} players={[game.host?.display_name ?? '', accepted.find((p) => p.player_id !== game.host_id)?.profile?.display_name ?? '']} />
       )}
 
       {!past && game.status !== 'cancelled' && (

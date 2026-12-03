@@ -36,9 +36,14 @@ export interface Game {
   is_public?: boolean;
   /** Set by the host after the start (migration 27) */
   finished_at?: string | null;
+  /** Match settings chosen at creation (migration 39; missing before it) */
+  match?: GameMatch | null;
   host?: { display_name: string; handle: string } | null;
   store?: { name: string } | null;
 }
+
+export { MATCH_MODES, cleanMatch, type MatchMode, type GameMatch } from './playPure.ts';
+import { cleanMatch, type GameMatch } from './playPure.ts';
 
 export interface GamePlayer {
   player_id: string;
@@ -55,6 +60,8 @@ export interface GameFilters {
   city?: string;
   level?: GameLevel | '';
   openOnly?: boolean;
+  /** Competitive games only (true), or every other public game (false, Quick play) */
+  competitive?: boolean;
 }
 
 const GAME_COLUMNS = '*, host:profiles!games_host_id_fkey(display_name, handle), store:stores(name)';
@@ -74,12 +81,15 @@ export async function listGames(f: GameFilters = {}): Promise<Game[]> {
   if (f.city?.trim()) q = q.ilike('city', like(f.city));
   if (f.level) q = q.eq('level', f.level);
   if (f.openOnly) q = q.eq('status', 'open');
+  if (f.competitive === true) q = q.eq('level', 'competitive');
+  // Quick play lists the public games that are not competitive (private ones are reached by their link)
+  if (f.competitive === false) q = q.neq('level', 'competitive').or('is_public.is.null,is_public.eq.true');
   const { data, error } = await q.order('starts_at').limit(100);
   if (error) throw error;
   return data as Game[];
 }
 
-export async function getGame(id: string): Promise<{ game: Game; players: GamePlayer[]; address: string | null } | null> {
+export async function getGame(id: string): Promise<{ game: Game; players: GamePlayer[]; address: string | null; live: { session: string | null; code: string | null } } | null> {
   const { data, error } = await db().from('games').select(GAME_COLUMNS).eq('id', id).maybeSingle();
   if (error) throw error;
   if (!data) return null;
@@ -90,10 +100,11 @@ export async function getGame(id: string): Promise<{ game: Game; players: GamePl
       .eq('game_id', id)
       .order('created_at'),
     // Only the host and accepted players get a row back (RLS).
-    db().from('game_private').select('address').eq('game_id', id).maybeSingle(),
+    db().from('game_private').select('*').eq('game_id', id).maybeSingle(),
   ]);
   if (players.error) throw players.error;
-  return { game: data as Game, players: (players.data ?? []) as unknown as GamePlayer[], address: priv.data?.address ?? null };
+  const p = priv.data as { address?: string; live_session?: string | null; live_code?: string | null } | null;
+  return { game: data as Game, players: (players.data ?? []) as unknown as GamePlayer[], address: p?.address ?? null, live: { session: p?.live_session ?? null, code: p?.live_code ?? null } };
 }
 
 /** Games the user hosts or asked to join (upcoming and past). */
@@ -169,6 +180,10 @@ export const setGameMap = (id: string, map: string | null) => call('set_game_map
 export const setGamePublic = (id: string, isPublic: boolean) => call('set_game_public', { p_game: id, p_public: isPublic });
 /** Host only, after the start: mark the game finished (players are told to add the result), or undo. */
 export const setGameFinished = (id: string, finished: boolean) => call('set_game_finished', { p_game: id, p_finished: finished });
+/** Host only: match settings (migration 39). */
+export const setGameMatch = (id: string, match: GameMatch) => call('set_game_match', { p_game: id, p_match: cleanMatch(match) });
+/** Host only: the live game that follows this game (migration 39), readable by the table with its code. */
+export const setGameLive = (id: string, session: string | null) => call('set_game_live', { p_game: id, p_session: session });
 export const setGameRefs = (id: string, refs: RefLink[]) => call('set_game_refs', { p_game: id, p_refs: cleanRefs(refs) });
 
 /** What players typed most (games, or formats of one game), for the form suggestions. */
@@ -202,7 +217,7 @@ export function playError(e: unknown): string | null {
     'contest_closed', 'own_entry', 'email_not_confirmed', 'no_entry', 'rights_required',
     'challenge_closed', 'own_mentor', 'no_mentor', 'already_mentored', 'bad_step', 'campaign_exists', 'not_member',
     'no_conquest', 'no_territory', 'already_yours', 'bad_pick', 'own_match', 'prediction_closed', 'no_post', 'suspended',
-    'photo_quota', 'bad_comment', 'no_comment',
+    'photo_quota', 'bad_comment', 'no_comment', 'not_competitive', 'bad_invite', 'too_many_templates',
   ];
   return known.find((k) => m.includes(k)) ?? null;
 }

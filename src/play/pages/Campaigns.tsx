@@ -4,7 +4,7 @@ import { backendConfigured } from '../../core/auth/supabase';
 import { requireSignIn, useSession } from '../../core/auth/session';
 import { navigate } from '../../core/router';
 import { Icon } from '../../core/ui/ui';
-import { blankBoard, campaignError, createCampaign, myCampaigns, rollPlaceMap, type CampId, type MyCampaign } from '../lib/narrative';
+import { blankBoard, campaignError, createCampaign, myCampaigns, publicCampaigns, rollPlaceMap, saveBoard, setCampaignOpen, type CampaignRow, type CampId, type MyCampaign } from '../lib/narrative';
 import { SCENARIOS, TEMPLATES, scenarioById, templateBoard, templatePitch, templateTitle, tr } from '../data/campaignTemplates';
 import { ScenarioCard } from '../components/campaign/ScenarioCard';
 
@@ -24,6 +24,14 @@ export function Campaigns() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shelf, setShelf] = useState<string>(TEMPLATES[0]?.key ?? 'free');
+  // Tabs like the other parts of Play (owner decision 2026-12-03): mine, public ones to watch, a new one
+  const [tab, setTab] = useState<'mine' | 'public' | 'new'>('mine');
+  const [pub, setPub] = useState<(CampaignRow & { members?: { count: number }[] })[] | null>(null);
+  const [isPublic, setIsPublic] = useState(true);
+  const [isOpen, setIsOpen] = useState(false);
+  useEffect(() => {
+    if (backendConfigured && tab === 'public' && pub === null) publicCampaigns().then(setPub, () => setPub([]));
+  }, [tab, pub]);
 
   useEffect(() => {
     if (!backendConfigured || !session) return;
@@ -43,6 +51,8 @@ export function Campaigns() {
         return sc ? { ...p, map: await rollPlaceMap(p, { theme: sc.theme, deploy: sc.deploy }) } : p;
       }));
       const id = await createCampaign(title.trim() || (tpl ? templateTitle(tpl, lang) : t('nc.untitled')), tpl?.sector ?? '', tpl ? templatePitch(tpl, lang) : '', tpl?.key ?? null, board, camp || null);
+      if (isPublic) await saveBoard(id, board, 1, { isPublic: true }).catch(() => undefined);
+      if (isPublic && isOpen) await setCampaignOpen(id, true).catch(() => undefined);
       navigate(`play/campaign/${id}`);
     } catch (e) {
       setError(campaignError(e));
@@ -65,11 +75,35 @@ export function Campaigns() {
         <li><Icon name="calendar" size={18} /> {t('nc.feature.battles')}</li>
       </ul>
 
-      {!backendConfigured ? null : !session ? (
+      <div className="segmented view-switch" role="tablist">
+        {(['mine', 'public', 'new'] as const).map((v) => (
+          <button key={v} role="tab" aria-selected={tab === v} className={tab === v ? 'on' : ''} onClick={() => setTab(v)}>{t(k(`nc.tabs.${v}`))}</button>
+        ))}
+      </div>
+      {tab === 'public' && (
+        <section>
+          <p className="hint">{t('nc.publicLead')}</p>
+          {pub === null ? <span className="spinner" /> : !pub.length ? <p className="hint">{t('nc.publicNone')}</p> : (
+            <div className="nc-cards">
+              {pub.map((c) => (
+                <a key={c.id} className={`game-card ${c.status === 'finished' ? 'past' : ''}`} href={`/play/campaign/${c.id}`}>
+                  <strong>{c.title}</strong>
+                  <small className="muted">{[c.sector, t('nc.turn', { n: c.turn }), t('nc.membersN', { n: c.members?.[0]?.count ?? 0 })].filter(Boolean).join(' · ')}</small>
+                  <span className="game-tags">
+                    <span className="tag"><Icon name="eye" size={12} /> {t('nc.watch')}</span>
+                    {c.status === 'finished' && <span className="tag">{t('nc.finished')}</span>}
+                  </span>
+                </a>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+      {tab === 'public' ? null : !backendConfigured ? null : !session ? (
         <section className="card"><p>{t('nc.signinLead')}</p><button className="btn primary" onClick={() => requireSignIn()}>{t('nc.signin')}</button></section>
       ) : (
         <>
-          <section>
+          {tab === 'mine' && <section>
             <h2>{t('nc.mine')}</h2>
             {list === null ? <span className="spinner" /> : !list.length ? <p className="hint">{t('nc.none')}</p> : (
               <div className="nc-cards">
@@ -86,9 +120,9 @@ export function Campaigns() {
                 ))}
               </div>
             )}
-          </section>
-
-          <section className="card nc-create">
+            <button type="button" className="btn primary" onClick={() => setTab('new')}><Icon name="plus" size={16} /> {t('nc.newTitle')}</button>
+          </section>}
+          {tab === 'new' && <section className="card nc-create">
             <h2>{t('nc.newTitle')}</h2>
             <div className="nc-templates" role="radiogroup" aria-label={t('nc.start')}>
               {TEMPLATES.map((x) => (
@@ -114,14 +148,17 @@ export function Campaigns() {
                   <option value="">{t('nc.masterOnly')}</option>
                 </select></label>
             </div>
+            <label className="check"><input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} /> {t('nc.public')}</label>
+            <label className="check"><input type="checkbox" checked={isOpen && isPublic} disabled={!isPublic} onChange={(e) => setIsOpen(e.target.checked)} /> {t('nc.open')}</label>
+            <p className="hint small">{t(isPublic ? (isOpen ? 'nc.openHint' : 'nc.publicHint') : 'nc.privateHint')}</p>
             <p className="hint">{t('nc.createHint')}</p>
             {error && <p className="error" role="alert">{t(k(`nc.error.${error}`))}</p>}
             <button className="btn primary" disabled={busy} onClick={create}><Icon name="plus" size={16} /> {t('nc.create')}</button>
-          </section>
+          </section>}
         </>
       )}
 
-      <section className="nc-library" aria-labelledby="nc-library-title">
+      {tab === 'new' && <section className="nc-library" aria-labelledby="nc-library-title">
         <h2 id="nc-library-title">{t('nc.lib.title')}</h2>
         <p className="lead">{t('nc.lib.lead', { n: SCENARIOS.length })}</p>
         <label className="field"><span>{t('nc.lib.show')}</span>
@@ -137,7 +174,7 @@ export function Campaigns() {
             <ScenarioCard key={x.id} refd={x} campA={t('nc.campN', { id: 'A' })} campB={t('nc.campN', { id: 'B' })} withMap compact />
           ))}
         </div>
-      </section>
+      </section>}
     </div>
   );
 }

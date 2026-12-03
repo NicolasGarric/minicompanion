@@ -10,9 +10,14 @@ import { countryName, sortedCountries } from '../lib/countries';
 import { LfgPanel } from '../components/LfgPanel';
 import { formatWhen } from '../components/GameCard';
 import { recentResults, type RecentResult } from '../lib/social';
+import { PlayHome } from './PlayHome';
 
-/** Quick play: upcoming casual games, filtered by game, format and place. */
-export function QuickPlay() {
+/**
+ * Quick play: upcoming public games that are not competitive, filtered by game, format and place.
+ * Competitive (owner decisions 2026-12-03) is the same list for competitive games, with a second tab
+ * for the events (tournaments planned or running); only players who signed up for it host or join.
+ */
+export function QuickPlay({ competitive = false, initial }: { competitive?: boolean; initial?: 'events' }) {
   const t = useT();
   const lang = useLang((s) => s.lang);
   const session = useSession((s) => s.session);
@@ -22,7 +27,7 @@ export function QuickPlay() {
   const [popular, setPopular] = useState<string[]>([]);
   const [formats, setFormats] = useState<string[]>([]);
   const countries = useMemo(() => sortedCountries(lang), [lang]);
-  const [view, setView] = useState<'games' | 'lfg'>(() => (location.search.includes('view=lfg') ? 'lfg' : 'games'));
+  const [view, setView] = useState<'games' | 'lfg' | 'events'>(() => initial ?? (location.search.includes('view=lfg') ? 'lfg' : location.search.includes('view=events') ? 'events' : 'games'));
 
   useEffect(() => {
     if (!backendConfigured) return;
@@ -39,10 +44,10 @@ export function QuickPlay() {
   useEffect(() => {
     if (!backendConfigured) return;
     const id = setTimeout(() => {
-      listGames(filters).then(setGames, (e) => setError(playError(e) ?? 'generic'));
+      listGames({ ...filters, competitive }).then(setGames, (e) => setError(playError(e) ?? 'generic'));
     }, 250);
     return () => clearTimeout(id);
-  }, [filters]);
+  }, [filters, competitive]);
 
   if (!backendConfigured) return <BackendNotice />;
   const set = (p: Partial<GameFilters>) => setFilters((f) => ({ ...f, ...p }));
@@ -51,21 +56,23 @@ export function QuickPlay() {
     <div className="narrow quick-play">
       <div className="page-head">
         <div>
-          <h1>{t('quick.title')}</h1>
-          <p className="lead">{t('quick.lead')}</p>
+          <h1>{t(competitive ? 'comp.title' : 'quick.title')}</h1>
+          <p className="lead">{t(competitive ? 'comp.lead' : 'quick.lead')}</p>
         </div>
-        <a className="btn primary" href={session ? '/play/new' : '/signin'}>
+        <a className="btn primary" href={session ? (competitive ? '/play/new?competitive=1' : '/play/new') : '/signin'}>
           <Icon name="plus" size={16} /> {t('quick.create')}
         </a>
       </div>
 
       <div className="segmented view-switch" role="tablist">
-        {(['games', 'lfg'] as const).map((v) => (
+        {(competitive ? (['games', 'events'] as const) : (['games', 'lfg'] as const)).map((v) => (
           <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
-            {t(v === 'games' ? 'quick.viewGames' : 'quick.viewLfg')}
+            {t(v === 'games' ? 'quick.viewGames' : v === 'lfg' ? 'quick.viewLfg' : 'comp.events')}
           </button>
         ))}
       </div>
+      {competitive && <CompetitiveSignup />}
+      {view === 'events' ? <PlayHome embedded /> : (<>
 
       <div className="game-filters">
         <input className="text-input" list="popular-games" placeholder={t('quick.gamePlaceholder')} value={filters.game ?? ''} onChange={(e) => set({ game: e.target.value, format: '' })} aria-label={t('games.game')} />
@@ -75,10 +82,12 @@ export function QuickPlay() {
           {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
         </select>
         <input className="text-input" placeholder={t('games.city')} value={filters.city ?? ''} onChange={(e) => set({ city: e.target.value })} aria-label={t('games.city')} />
-        <select className="select" value={filters.level ?? ''} onChange={(e) => set({ level: e.target.value as GameFilters['level'] })} aria-label={t('games.level')}>
-          <option value="">{t('quick.allLevels')}</option>
-          {(['beginner', 'casual', 'competitive'] as const).map((l) => <option key={l} value={l}>{t(`games.level.${l}`)}</option>)}
-        </select>
+        {!competitive && (
+          <select className="select" value={filters.level ?? ''} onChange={(e) => set({ level: e.target.value as GameFilters['level'] })} aria-label={t('games.level')}>
+            <option value="">{t('quick.allLevels')}</option>
+            {(['beginner', 'casual'] as const).map((l) => <option key={l} value={l}>{t(`games.level.${l}`)}</option>)}
+          </select>
+        )}
         <label className="check">
           <input type="checkbox" checked={!!filters.openOnly} onChange={(e) => set({ openOnly: e.target.checked })} /> {t('quick.openOnly')}
         </label>
@@ -100,9 +109,35 @@ export function QuickPlay() {
           {!games && !error && <span className="spinner" />}
           {games?.length === 0 && <p className="hint">{t('quick.none')}</p>}
           {!!games?.length && <ul className="game-list">{games.map((g) => <GameCard key={g.id} game={g} />)}</ul>}
-          <RecentResults />
+          {!competitive && <RecentResults />}
         </>
       )}
+      </>)}
+    </div>
+  );
+}
+
+/** "I play competitive": a free choice on the profile that opens competitive games to the player. */
+function CompetitiveSignup() {
+  const t = useT();
+  const session = useSession((s) => s.session);
+  const on = useSession((s) => !!s.profile?.plays_competitive);
+  const update = useSession((s) => s.updateProfile);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!session) return <p className="hint comp-signup">{t('comp.signin')} <a href="/signin">{t('auth.signin.cta')}</a></p>;
+  return (
+    <div className={`card comp-signup ${on ? 'on' : ''}`}>
+      <label className="check">
+        <input type="checkbox" checked={on} disabled={busy} onChange={async (e) => {
+          setBusy(true);
+          const r = await update({ plays_competitive: e.target.checked });
+          setError(r.error ?? null);
+          setBusy(false);
+        }} /> <strong>{t('comp.signup')}</strong>
+      </label>
+      <span className="hint small">{t(on ? 'comp.signedUp' : 'comp.signupHint')}</span>
+      {error && <span className="error small">{error}</span>}
     </div>
   );
 }

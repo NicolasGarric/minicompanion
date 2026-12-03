@@ -21,9 +21,11 @@ export interface Profile {
   is_public?: boolean;
   /** Active days counted (legitimate interest); false when the player objected. Missing before migration 30. */
   activity_stats?: boolean;
+  /** Plays competitive games (free choice, migration 39; missing before it) */
+  plays_competitive?: boolean;
 }
 
-export type ProfileUpdate = Partial<Pick<Profile, 'handle' | 'display_name' | 'home_city' | 'preferred_lang' | 'factions'>> & {
+export type ProfileUpdate = Partial<Pick<Profile, 'handle' | 'display_name' | 'home_city' | 'preferred_lang' | 'factions' | 'plays_competitive'>> & {
   home_location?: { lat: number; lng: number } | null;
 };
 

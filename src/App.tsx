@@ -43,7 +43,6 @@ const PaintHome = page(() => import('./paint/pages/PaintHome'), 'PaintHome');
 const Editor = page(() => import('./paint/pages/Editor'), 'Editor');
 const Beginner = page(() => import('./paint/pages/Beginner'), 'Beginner');
 const SharedScheme = page(() => import('./paint/pages/SharedScheme'), 'SharedScheme');
-const PlayHome = page(() => import('./play/pages/PlayHome'), 'PlayHome');
 const DiceStats = page(() => import('./play/pages/DiceStats'), 'DiceStats');
 const ArmyPage = page(() => import('./paint/pages/Pile'), 'ArmyPage');
 const Pile = page(() => import('./paint/pages/Pile'), 'Pile');
@@ -86,6 +85,7 @@ const TournamentNew = page(() => import('./play/pages/TournamentNew'), 'Tourname
 const TablePage = page(() => import('./play/pages/TablePages'), 'TablePage');
 const TableQrSheet = page(() => import('./play/pages/TablePages'), 'TableQrSheet');
 const LeagueDetail = page(() => import('./play/pages/Leagues'), 'LeagueDetail');
+const LeagueJoin = page(() => import('./play/pages/Leagues'), 'LeagueJoin');
 const Leagues = page(() => import('./play/pages/Leagues'), 'Leagues');
 const StorePage = page(() => import('./play/pages/StorePage'), 'StorePage');
 const PlayerProfile = page(() => import('./play/pages/PlayerProfile'), 'PlayerProfile');
@@ -168,8 +168,9 @@ function Page({ route }: { route: Route }) {
     case 'me.level': return <LevelPage />;
     case 'me.card': return <PlayerCard />;
     case 'me.year': return <YearInReview />;
-    case 'play': return <PlayHome />;
+    case 'play': return <QuickPlay competitive initial="events" key="events" />;
     case 'play.quick': return <QuickPlay />;
+    case 'play.competitive': return <QuickPlay competitive key="competitive" />;
     case 'play.mine': return <MyGames />;
     case 'play.new': return <GameNew />;
     case 'play.game': return <GameDetail id={route.params.id ?? ''} />;
@@ -179,6 +180,7 @@ function Page({ route }: { route: Route }) {
     case 'play.table': return <TablePage token={route.params.token ?? ''} />;
     case 'play.leagues': return <Leagues />;
     case 'play.league': return <LeagueDetail id={route.params.id ?? ''} />;
+    case 'play.leagueJoin': return <LeagueJoin code={route.params.code ?? ''} />;
     case 'play.store': return <StorePage id={route.params.id ?? ''} />;
     case 'player': return <PlayerProfile handle={route.params.handle ?? ''} />;
     case 'messages': return <Inbox />;

@@ -158,23 +158,26 @@ const is = (...names: string[]) => (r: Route) => names.includes(r.name);
  */
 const AREAS: NavArea[] = [
   {
-    id: 'army', key: 'home.spot.army', href: '/paint/pile',
+    // My minies (owner decisions 2026-12-03): lists, the inventory of the miniatures, card templates
+    id: 'army', key: 'nav.minis', href: '/paint/decks',
     groups: [{
-      key: 'home.spot.army',
+      key: 'nav.minis',
       items: [
-        { href: '/paint/pile', key: 'nav.army.armies', active: is('paint.pile', 'paint.army', 'paint.deck') },
-        { href: '/paint/decks', key: 'nav.play.myLists', active: is('paint.decks', 'paint.deckPage', 'deck.online') },
-        { href: '/play/miniatures', key: 'nav.play.miniatures', active: is('play.miniatures') },
-        { href: '/play/cards-lab', key: 'nav.play.cards', active: is('play.cardsLab') },
+        { href: '/paint/decks', key: 'nav.play.myLists', active: is('paint.decks', 'paint.deckPage', 'deck.online', 'paint.deck') },
+        { href: '/play/miniatures', key: 'nav.play.miniatures', active: is('play.miniatures', 'paint.army') },
+        { href: '/play/templates', key: 'nav.minis.templates', active: is('play.templates', 'play.cardsLab') },
       ],
     }],
   },
   {
-    id: 'paint', key: 'nav.paint', href: '/paint',
+    // Paint: the pile of shame, the to do list (with the colour schemes), the gallery
+    id: 'paint', key: 'nav.paint', href: '/paint/pile',
     groups: [{
       key: 'nav.paint',
       items: [
-        { href: '/paint', key: 'nav.paint.projects', active: is('paint') },
+        { href: '/paint/pile', key: 'nav.paint.pileOfShame', active: is('paint.pile') },
+        { href: '/paint', key: 'nav.paint.todo', active: is('paint', 'paint.editor') },
+        { href: '/paint/gallery', key: 'nav.paint.gallery', active: is('paint.gallery') },
         { href: '/paint/sessions', key: 'nav.paint.sessions', active: is('paint.sessions') },
         { href: '/paint/shelf', key: 'nav.paint.shelf', active: is('paint.shelf') },
         { href: '/paint/challenges', key: 'nav.paint.challenges', active: is('paint.challenges') },
@@ -183,24 +186,16 @@ const AREAS: NavArea[] = [
     }],
   },
   {
-    id: 'play', key: 'nav.play', href: '/play/live',
+    id: 'play', key: 'nav.play', href: '/play/quick',
     groups: [
       {
         key: 'nav.group.games',
         items: [
-          { href: '/play/live', key: 'nav.play.live', active: is('play.live', 'play.liveGame', 'play.liveJoin') },
-          { href: '/play/quick', key: 'nav.play.quick', active: is('play.quick', 'play.game', 'play.new') },
-          { href: '/play/mine', key: 'nav.play.mine', active: is('play.mine', 'play.start') },
-          { href: '/play/score', key: 'nav.play.score', active: is('play.score', 'play.scoreSheet') },
-          { href: '/play/colosseum', key: 'colo.title', active: is('play.colosseum') },
-        ],
-      },
-      {
-        key: 'nav.group.events',
-        items: [
-          { href: '/play', key: 'nav.play.tournaments', active: (r) => r.name === 'play' || r.name.startsWith('play.tournament') || r.name === 'play.table' },
-          { href: '/play/leagues', key: 'nav.play.leagues', active: is('play.leagues', 'play.league') },
+          { href: '/play/quick', key: 'nav.play.quick', active: is('play.quick', 'play.game', 'play.new', 'play.start', 'play.live', 'play.liveGame', 'play.liveJoin', 'play.colosseum') },
+          { href: '/play/competitive', key: 'nav.play.competitive', active: (r) => r.name === 'play' || r.name === 'play.competitive' || r.name.startsWith('play.tournament') || r.name === 'play.table' },
+          { href: '/play/leagues', key: 'nav.play.leagues', active: is('play.leagues', 'play.league', 'play.leagueJoin') },
           { href: '/play/campaigns', key: 'nav.play.campaigns', active: is('play.campaigns', 'play.campaign') },
+          { href: '/play/mine', key: 'nav.play.mine', active: is('play.mine', 'play.score', 'play.scoreSheet') },
         ],
       },
       {
@@ -215,15 +210,15 @@ const AREAS: NavArea[] = [
     ],
   },
   {
-    id: 'community', key: 'home.spot.community', href: '/stores',
+    // Community: companies first, then the lists; the swap board is put aside for now
+    id: 'community', key: 'home.spot.community', href: '/play/companies',
     groups: [{
       key: 'home.spot.community',
       items: [
-        { href: '/stores', key: 'nav.stores', active: is('stores', 'play.store') },
         { href: '/play/companies', key: 'nav.play.companies', active: is('play.companies', 'play.company', 'play.companyJoin') },
         { href: '/play/lists', key: 'nav.play.lists', active: is('play.lists', 'play.list') },
-        { href: '/play/swap', key: 'nav.play.swap', active: is('play.swap') },
-        { href: '/play/mentors', key: 'nav.play.mentors', active: is('play.mentors') },
+        { href: '/stores', key: 'nav.stores', active: is('stores', 'play.store') },
+        { href: '/play/mentors', key: 'nav.play.mentors', active: is('play.mentors', 'play.swap') },
       ],
     }],
   },
@@ -234,15 +229,14 @@ const groupOf = (a: NavArea, r: Route) => a.groups.find((g) => g.items.some((n) 
 
 /** The "Create" menu: one place to start anything. */
 const CREATE: { href: string; key: MessageKey; icon: string }[] = [
-  { href: '/play/start', key: 'create.game', icon: 'plus' },
-  { href: '/play/live', key: 'create.live', icon: 'target' },
-  { href: '/play/new', key: 'create.meetup', icon: 'calendar' },
-  { href: '/play/score', key: 'create.score', icon: 'chart' },
+  { href: '/play/new', key: 'create.game', icon: 'plus' },
+  { href: '/play/new?competitive=1', key: 'create.competitive', icon: 'trophy' },
   { href: '/paint/decks', key: 'create.list', icon: 'grid' },
-  { href: '/paint', key: 'create.project', icon: 'brush' },
+  { href: '/paint', key: 'create.todo', icon: 'calendar' },
+  { href: '/play/templates', key: 'create.template', icon: 'layers' },
   { href: '/play/missions', key: 'create.missions', icon: 'layers' },
   { href: '/play/t-new', key: 'create.tournament', icon: 'trophy' },
-];
+]
 
 function CreateMenu() {
   const t = useT();

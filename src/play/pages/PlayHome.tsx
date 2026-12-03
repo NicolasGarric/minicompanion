@@ -41,7 +41,7 @@ function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng: numbe
  * Filters: around a city (the profile's by default) or around me, distance, game size, event type.
  * "Around me" asks for the position on click only; it stays in this page's memory, never stored or sent.
  */
-export function PlayHome() {
+export function PlayHome({ embedded = false }: { embedded?: boolean }) {
   const t = useT();
   const lang = useLang((s) => s.lang);
   const [rows, setRows] = useState<TournamentRow[] | null>(null);
@@ -103,16 +103,23 @@ export function PlayHome() {
 
   if (!backendConfigured) return <BackendNotice />;
   return (
-    <div className="narrow">
-      <div className="page-head">
-        <div>
-          <h1>{t('play.title')}</h1>
-          <p className="lead">{t('play.lead')}</p>
+    <div className={embedded ? 'events-tab' : 'narrow'}>
+      {embedded ? (
+        <div className="field-row wrap events-head">
+          <p className="hint">{t('comp.eventsLead')}</p>
+          <a className="btn small" href={session ? '/play/t-new' : '/signin'}><Icon name="plus" size={14} /> {t('tour.organise')}</a>
         </div>
-        <a className="btn primary" href={session ? '/play/t-new' : '/signin'}>
-          <Icon name="plus" size={16} /> {t('tour.organise')}
-        </a>
-      </div>
+      ) : (
+        <div className="page-head">
+          <div>
+            <h1>{t('play.title')}</h1>
+            <p className="lead">{t('play.lead')}</p>
+          </div>
+          <a className="btn primary" href={session ? '/play/t-new' : '/signin'}>
+            <Icon name="plus" size={16} /> {t('tour.organise')}
+          </a>
+        </div>
+      )}
       {live.length > 0 && (
         <section className="card accent">
           <h2><span className="live-dot" aria-hidden /> {t('tour.liveNow')}</h2>

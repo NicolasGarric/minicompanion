@@ -51,6 +51,14 @@ export async function loadCampaign(id: string) {
     battles: must(battles) as BattleRow[],
   };
 }
+/** Open campaign: anyone joins a camp without the invite code (migration 39). */
+export const campaignOpen = async (id: string) => !!((await db().from('campaigns').select('is_open').eq('id', id).maybeSingle()).data as { is_open?: boolean } | null)?.is_open;
+export const setCampaignOpen = async (id: string, open: boolean) => must(await db().rpc('set_campaign_open', { p_campaign: id, p_open: open }));
+export const joinOpenCampaign = async (id: string, camp: CampId | null) => must(await db().rpc('join_open_campaign', { p_campaign: id, p_camp: camp }));
+/** Public campaigns, to watch as a spectator (or join when open). */
+export async function publicCampaigns(): Promise<(CampaignRow & { members?: { count: number }[] })[]> {
+  return must(await db().from('campaigns').select(`${COLUMNS}, members:campaign_members(count)`).eq('is_public', true).order('updated_at', { ascending: false }).limit(60)) as (CampaignRow & { members?: { count: number }[] })[];
+}
 export const campaignVersion = async (id: string) => (must(await db().from('campaigns').select('version').eq('id', id).maybeSingle()) as { version: number } | null)?.version ?? null;
 
 export const createCampaign = async (title: string, sector: string, description: string, template: string | null, board: Board, camp: CampId | null) =>

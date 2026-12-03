@@ -397,6 +397,8 @@ export interface League {
   starts_on: string;
   ends_on: string;
   description: string | null;
+  /** Private leagues are seen by their members only (migration 39; missing before it = public) */
+  is_public?: boolean;
   store?: { name: string } | null;
   members?: { count: number }[];
 }
@@ -436,6 +438,16 @@ export async function createLeague(l: Omit<League, 'id' | 'store' | 'members'>):
   const row = must(await db().from('leagues').insert(l).select('id').single()) as { id: string };
   await joinLeague(row.id, l.organiser_id);
   return row.id;
+}
+/** Invite link code of a league (organiser and members, migration 39). */
+export async function leagueInviteCode(id: string): Promise<string> {
+  return must(await db().rpc('league_invite_code', { p_league: id })) as string;
+}
+export async function joinLeagueByCode(code: string): Promise<string> {
+  return must(await db().rpc('join_league_by_code', { p_code: code })) as string;
+}
+export async function setLeaguePublic(id: string, on: boolean) {
+  must(await db().from('leagues').update({ is_public: on }).eq('id', id));
 }
 export async function leagueGames(id: string): Promise<Game[]> {
   return must(await db().from('games').select('*, host:profiles!games_host_id_fkey(display_name, handle), store:stores(name)').eq('league_id', id).neq('status', 'cancelled').order('starts_at', { ascending: false }).limit(50)) as Game[];

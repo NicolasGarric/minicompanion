@@ -8,7 +8,7 @@ import { navigate } from '../../core/router';
 import { Icon } from '../../core/ui/ui';
 import { ShareSheet } from '../../core/ui/ShareSheet';
 import {
-  boardAt, campaignError, campaignVersion, cancelBattle, contestAction, deleteCampaign, inviteCode, joinCampaign, leaveCampaign, loadCampaign,
+  boardAt, campaignError, campaignVersion, cancelBattle, contestAction, deleteCampaign, inviteCode, joinCampaign, joinOpenCampaign, campaignOpen, setCampaignOpen, leaveCampaign, loadCampaign,
   onCampaignChange, planBattle, recordAction, recordBattle, resolveContest, saveBoard, setMember, winner,
   type BattleRow, type Board, type CampId, type CampaignRow, type Effect, type LogRow, type Member,
 } from '../lib/narrative';
@@ -86,6 +86,10 @@ export function CampaignPage({ id }: { id: string }) {
   const isMaster = !!row && row.master_id === me;
   const myCamp = (members.find((m) => m.user_id === me)?.camp ?? null) as CampId | null;
   const isMember = members.some((m) => m.user_id === me);
+  const [isOpen, setIsOpen] = useState(false);
+  useEffect(() => {
+    campaignOpen(id).then(setIsOpen, () => setIsOpen(false));
+  }, [id, data]);
 
   /** Master edits: shown at once, saved 0.8 s after the last change. */
   const onEdit = useCallback((b: Board) => {
@@ -178,6 +182,9 @@ export function CampaignPage({ id }: { id: string }) {
       </div>
 
       {!isMember && joinCode && <JoinCard board={board} signedIn={!!session} onJoin={(camp) => act(() => joinCampaign(id, joinCode, camp))} busy={busy} />}
+      {!isMember && !joinCode && isOpen && row.is_public && row.status === 'active' && <JoinCard board={board} signedIn={!!session} onJoin={(camp) => act(() => joinOpenCampaign(id, camp))} busy={busy} />}
+      {!isMember && !isOpen && !joinCode && <p className="hint nc-spectating"><Icon name="eye" size={14} /> {t('nc.spectating')}</p>}
+      <CampaignFacts row={row} board={board} members={members.length} open={isOpen} battles={data.battles.length} turn={turn} />
       {isMaster && <p className="hint nc-save" role="status">{t(k(`nc.save.${saveState}`))}</p>}
       {error && <p className="error" role="alert">{t(k(`nc.error.${error}`))}</p>}
 
@@ -231,7 +238,7 @@ export function CampaignPage({ id }: { id: string }) {
               onSet={(u, camp, remove) => act(() => setMember(id, u, camp, remove))}
               onLeave={() => act(async () => { await leaveCampaign(id); navigate('play/campaigns'); })} />
           )}
-          {tab === 'settings' && isMaster && <Settings row={row} board={board} version={version} onSaved={load} onError={setError} onEdit={onEdit} />}
+          {tab === 'settings' && isMaster && <Settings row={row} board={board} version={version} onSaved={load} onError={setError} onEdit={onEdit} open={isOpen} />}
         </div>
       </div>
       {invite && <ShareSheet title={t('nc.inviteTitle')} text={t('nc.inviteText', { title: shownText.title })} url={invite} onClose={() => setInvite(null)} />}
@@ -260,15 +267,16 @@ function JoinCard({ board, signedIn, onJoin, busy }: { board: Board; signedIn: b
   );
 }
 
-function Settings({ row, board, version, onSaved, onError, onEdit }: {
-  row: CampaignRow; board: Board; version: React.MutableRefObject<number>; onSaved: () => void; onError: (e: string) => void; onEdit: (b: Board) => void;
+function Settings({ row, board, version, onSaved, onError, onEdit, open }: {
+  row: CampaignRow; board: Board; version: React.MutableRefObject<number>; onSaved: () => void; onError: (e: string) => void; onEdit: (b: Board) => void; open: boolean;
 }) {
   const t = useT();
-  const [f, setF] = useState({ title: row.title, sector: row.sector ?? '', description: row.description ?? '', isPublic: row.is_public, finished: row.status === 'finished' });
+  const [f, setF] = useState({ title: row.title, sector: row.sector ?? '', description: row.description ?? '', isPublic: row.is_public, finished: row.status === 'finished', open });
   const [confirmDelete, setConfirmDelete] = useState(false);
   const save = async () => {
     try {
       version.current = await saveBoard(row.id, board, version.current, { title: f.title, sector: f.sector, description: f.description, isPublic: f.isPublic, status: f.finished ? 'finished' : 'active' });
+      if (f.open !== open) await setCampaignOpen(row.id, f.open);
       onSaved();
     } catch (e) {
       onError(campaignError(e));
@@ -282,6 +290,8 @@ function Settings({ row, board, version, onSaved, onError, onEdit }: {
         <label className="field"><span>{t('nc.description')}</span><textarea className="text-input" rows={3} maxLength={1000} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
         <label className="check"><input type="checkbox" checked={f.isPublic} onChange={(e) => setF({ ...f, isPublic: e.target.checked })} /> {t('nc.public')}</label>
         <p className="hint">{t('nc.publicHint')}</p>
+        <label className="check"><input type="checkbox" checked={f.open} disabled={!f.isPublic} onChange={(e) => setF({ ...f, open: e.target.checked })} /> {t('nc.open')}</label>
+        <p className="hint">{t('nc.openHint')}</p>
         <label className="check"><input type="checkbox" checked={f.finished} onChange={(e) => setF({ ...f, finished: e.target.checked })} /> {t('nc.finishedLabel')}</label>
         <button className="btn primary" disabled={f.title.trim().length < 2} onClick={save}>{t('common.save')}</button>
       </div>
@@ -302,5 +312,26 @@ function Settings({ row, board, version, onSaved, onError, onEdit }: {
         )}
       </div>
     </div>
+  );
+}
+
+/** Technical facts of a campaign, shown to everyone who can see it (players and spectators). */
+export function CampaignFacts({ row, board, members, open, battles, turn }: { row: CampaignRow; board: Board; members: number; open: boolean; battles: number; turn: number }) {
+  const t = useT();
+  const lang = useLang((s) => s.lang);
+  const d = (x: string) => new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(x));
+  return (
+    <dl className="nc-facts">
+      <div><dt>{t('nc.fact.status')}</dt><dd>{row.status === 'finished' ? t('nc.finished') : t('nc.fact.active')}</dd></div>
+      <div><dt>{t('nc.fact.visibility')}</dt><dd>{t(row.is_public ? 'nc.fact.public' : 'nc.fact.private')} · {t(open ? 'nc.fact.open' : 'nc.fact.closed')}</dd></div>
+      <div><dt>{t('nc.fact.turn')}</dt><dd>{turn}</dd></div>
+      <div><dt>{t('nc.fact.players')}</dt><dd>{members} / 16</dd></div>
+      <div><dt>{t('nc.fact.camps')}</dt><dd>{board.camps.length}</dd></div>
+      <div><dt>{t('nc.fact.places')}</dt><dd>{board.places.length} · {t('nc.fact.routes', { n: board.routes.length })}</dd></div>
+      <div><dt>{t('nc.fact.battles')}</dt><dd>{battles}</dd></div>
+      <div><dt>{t('nc.fact.victory')}</dt><dd>{t(k(`nc.rule.${board.victory?.rule ?? 'capital'}`))}{board.victory?.n ? ` · ${board.victory.n}` : ''}</dd></div>
+      <div><dt>{t('nc.fact.since')}</dt><dd>{d(row.created_at)}</dd></div>
+      <div><dt>{t('nc.fact.updated')}</dt><dd>{d(row.updated_at)}</dd></div>
+    </dl>
   );
 }
