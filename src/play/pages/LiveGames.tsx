@@ -89,7 +89,7 @@ export function LiveGames() {
                   <strong>{g.title}</strong>
                   <small className="muted">
                     {t(k(`live.mode.${g.shared.mode}`))} · {g.shared.done ? t('live.over') : g.shared.started ? t('live.roundN', { n: g.shared.round }) : t('live.setup')}
-                    {!g.guest_id ? ` · ${t('live.waitingCode', { code: g.code })}` : ''}
+                    {!g.guest_id ? ` · ${t('live.waiting')}` : ''}
                   </small>
                 </a>
               </li>

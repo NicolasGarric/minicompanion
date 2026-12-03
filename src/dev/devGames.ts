@@ -41,7 +41,7 @@ const myName = () => useSession.getState().profile?.display_name ?? 'Moi';
 const P = (n: number, name: string) => ({ id: `${PREFIX}9${String(n).padStart(11, '0')}`, name, handle: name.toLowerCase().replace(/\W+/g, '_').slice(0, 20) });
 const people = () => ({ ANA: P(1, 'Ana (test)'), BEN: P(2, 'Ben (test)'), CHLOE: P(3, 'Chloé (test)'), DAN: P(4, 'Dan (test)'), EVA: P(5, 'Eva (test)'), FAY: P(6, 'Fay (test)'), GUS: P(7, 'Gus (test)') });
 
-interface DevGame { game: Game; players: GamePlayer[]; address: string; live: { session: string | null; code: string | null } }
+interface DevGame { game: Game; players: GamePlayer[]; address: string; live: { session: string | null; code: string | null }; code?: string }
 
 const hours = (h: number) => new Date(Date.now() + h * 3600_000).toISOString();
 let n = 0;
@@ -76,7 +76,10 @@ export function seedDevGames() {
     make({ host: EVA, starts: 72, title: 'Kill Team', format: 'Kill Team', points: undefined, level: 'beginner' }, [], 'Partie ouverte : je peux demander à jouer'),
     make({ host: FAY, starts: 96, title: 'Warhammer 40,000', format: 'Strike Force', level: 'competitive', match: { mode: 'classic', bestOf: 3, preset: 'standard' } }, [], 'Partie compétitive (BO3)'),
     make({ host: GUS, starts: 26, title: 'Warhammer 40,000', format: 'Strike Force', max: 2 }, [[ANA, 'accepted']], 'Partie complète'),
-    make({ host: M, starts: 120, title: 'Warhammer 40,000', format: 'Kill zone', isPublic: false, match: { mode: 'custom', custom: 'Kill zone', bestOf: 5, preset: 'simple' } }, [[ANA, 'accepted']], 'Partie privée, mode personnalisé, BO5'),
+    { ...make({ host: M, starts: 120, title: 'Warhammer 40,000', format: 'Kill zone', isPublic: false, match: { mode: 'custom', custom: 'Kill zone', bestOf: 5, preset: 'simple' } }, [], 'Partie privée avec code (je l’héberge), mode personnalisé, BO5'), code: 'K1LL20' },
+    { ...make({ host: DAN, starts: 6, title: 'Warhammer 40,000', format: 'Strike Force', isPublic: false }, [], 'Partie privée d’un autre joueur : entre le code 0DAN40'), code: '0DAN40' },
+    (() => { const x = make({ host: EVA, starts: 1, title: 'Warhammer 40,000', format: 'Incursion', points: 1000 }, [], 'Partie publique ouverte : on rejoint directement'); x.game.open_join = true; return x; })(),
+    (() => { const x = make({ host: FAY, starts: -24, title: 'Warhammer 40,000', format: 'Ligue de quartier' }, [], 'Partie sur une période de deux semaines, déjà commencée'); x.game.ends_at = hours(14 * 24); return x; })(),
     make({ host: M, starts: -26, title: 'Warhammer 40,000', format: 'Strike Force', finished: true }, [[BEN, 'accepted']], 'Partie terminée hier'),
     make({ host: ANA, starts: 48, title: 'Warhammer 40,000', format: 'Strike Force', status: 'cancelled' }, [[M, 'accepted']], 'Partie annulée'),
   ];
@@ -101,7 +104,7 @@ const save = (list: DevGame[]) => write(GAMES, list);
 export function devList(f: { game?: string; format?: string; country?: string; city?: string; level?: string; openOnly?: boolean; competitive?: boolean }): Game[] {
   const has = (a: string | null | undefined, b?: string) => !b?.trim() || (a ?? '').toLowerCase().includes(b.trim().toLowerCase());
   return all().map((x) => x.game).filter((g) =>
-    new Date(g.starts_at) >= new Date() && g.status !== 'cancelled'
+    new Date(g.ends_at ?? g.starts_at) >= new Date() && g.status !== 'cancelled'
     && has(g.game_system, f.game) && has(g.format, f.format) && (!f.country || g.country === f.country) && has(g.city, f.city)
     && (!f.level || g.level === f.level) && (!f.openOnly || g.status === 'open')
     && (f.competitive === true ? g.level === 'competitive' : f.competitive === false ? g.level !== 'competitive' && g.is_public !== false : true));
@@ -146,10 +149,20 @@ export function devAction(fn: string, a: Record<string, unknown>): unknown {
     if (x.game.status !== 'cancelled') x.game.status = x.game.players_count >= x.game.max_players ? 'full' : 'open';
   };
   switch (fn) {
+    case 'set_game_access': {
+      x.game.is_public = !a.p_private;
+      x.game.open_join = !a.p_private && !!a.p_open;
+      x.game.ends_at = (a.p_ends as string | null) ?? null;
+      x.code = a.p_private ? x.code ?? Math.random().toString(16).slice(2, 8).toUpperCase() : undefined;
+      break;
+    }
+    case 'game_join_code': return x.game.host_id === me() ? x.code ?? null : null;
     case 'request_join_game': {
       if (x.game.host_id === me()) throw new Error('is_host');
+      if (x.code) throw new Error('code_required');
       const p = x.players.find((y) => y.player_id === me());
       if (p) { p.status = 'pending'; p.message = (a.p_message as string) || null; } else x.players.push({ player_id: me(), status: 'pending', message: (a.p_message as string) || null, created_at: new Date().toISOString(), profile: { display_name: myName(), handle: 'moi' } });
+      if (x.game.open_join) { x.players.find((y) => y.player_id === me())!.status = 'accepted'; recount(); }
       break;
     }
     case 'respond_join_game': {
@@ -180,6 +193,21 @@ export function devAction(fn: string, a: Record<string, unknown>): unknown {
   }
   save(list);
   return null;
+}
+
+/** A private test game joined with its code. */
+export function devJoinCode(code: string): string | null {
+  const list = all();
+  const x = list.find((y) => y.code && y.code === code.trim().toUpperCase());
+  if (!x) return null;
+  if (x.game.host_id !== me() && !x.players.some((p) => p.player_id === me() && p.status === 'accepted')) {
+    x.players = x.players.filter((p) => p.player_id !== me());
+    x.players.push({ player_id: me(), status: 'accepted', message: null, created_at: new Date().toISOString(), profile: { display_name: myName(), handle: 'moi' } });
+    x.game.players_count += 1;
+    if (x.game.players_count >= x.game.max_players) x.game.status = 'full';
+    save(list);
+  }
+  return x.game.id;
 }
 
 /* ---------- live games of the test games (missionsApi) ---------- */

@@ -1086,3 +1086,12 @@ npm run build      # type-check + production build
     accept, leave, cancel, match, live game with an invented opponent who picks a disposition, score sheet), the game
     page hides report, chat, comments and decks for them. Every hook sits behind `import.meta.env.DEV` inline, so
     the production build holds none of it (checked in `dist/`).
+85. **Game access and dates (2026-12-03, owner: "the opponent code must never show on public pages"; migration 40)**.
+    Creating any game (Quick play or Competitive, every mode) asks: **public open** (listed, anyone signed in joins
+    at once — `games.open_join`, auto-accepted in `request_join_game`) or **private with a code** (not listed; the
+    code lives in `game_codes`, no policy, read only by the host through `game_join_code`; the opponent joins with
+    `join_game_with_code`, from Quick play's "got a code?" box or the game page). Every game is dated: a fixed date
+    (start + duration) or a period (`games.ends_at`, up to a year; joinable until its end; lists show "from … to").
+    Codes are no longer shown in lists (Quick play's live games, the live games page): only the host's live game
+    page and private game page show them. Without migration 40 the app still works (lists fall back to fixed dates;
+    a private game is at least unlisted, with a notice).

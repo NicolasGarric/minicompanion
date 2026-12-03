@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Icon } from '../../core/ui/ui';
 import { k, LANGS, useLang, useT } from '../../core/i18n';
 import { navigate } from '../../core/router';
 import { backendConfigured } from '../../core/auth/supabase';
@@ -7,15 +8,15 @@ import { requireSignIn, useSession } from '../../core/auth/session';
 import { CITIES } from '../../core/data/cities';
 import { deviceZone } from '../../core/lib/geo';
 import { likelyCountry, sortedCountries } from '../lib/countries';
-import { cleanMatch, createGame, gameError, listStores, MATCH_MODES, popularTexts, setGameMatch, setGamePublic, type GameMatch, type MatchMode, type NewGame } from '../lib/games';
+import { cleanMatch, createGame, gameError, listStores, MATCH_MODES, popularTexts, setGameAccess, setGameMatch, setGamePublic, type GameMatch, type MatchMode, type NewGame } from '../lib/games';
 import { SHEET_PRESETS, type PresetId } from '../lib/scoreSheet';
 import { COLOSSEUM_POINTS } from '../lib/colosseum';
 import { listLeagues, myLeagues, type League } from '../lib/social';
 
 /** Tomorrow 18:00, as the value of a datetime-local input. */
-function defaultStart() {
+function defaultStart(days = 1) {
   const d = new Date();
-  d.setDate(d.getDate() + 1);
+  d.setDate(d.getDate() + days);
   d.setHours(18, 0, 0, 0);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -35,7 +36,12 @@ export function GameNew() {
   const [error, setError] = useState<string | null>(null);
   // Match settings and visibility (owner decisions 2026-12-03): every game says how it is played and scored
   const [match, setMatch] = useState<Required<Pick<GameMatch, 'mode' | 'bestOf' | 'preset'>> & { custom?: string }>(() => cleanMatch({ mode: new URLSearchParams(location.search).get('mode') === 'colosseum' ? 'colosseum' : 'classic' }));
-  const [isPublic, setIsPublic] = useState(true);
+  // Access chosen by the host (owner decision 2026-12-03): public open (anyone joins) or private with a code
+  const [access, setAccess] = useState<'open' | 'private'>('open');
+  // Every game is dated: a fixed date, or a longer period (from / to)
+  const [when, setWhen] = useState<'fixed' | 'period'>('fixed');
+  const [period, setPeriod] = useState(() => ({ from: defaultStart().slice(0, 10), to: defaultStart(14).slice(0, 10) }));
+  const [warn, setWarn] = useState<string | null>(null);
   const canCompete = !!profile?.plays_competitive;
   const [f, setF] = useState({
     game_system: '', format: '', points: '', starts_at: defaultStart(), duration_minutes: '120', max_players: '2',
@@ -80,10 +86,14 @@ export function GameNew() {
     setBusy(true);
     setError(null);
     try {
+      // A period starts at the beginning of its first day (or now, when that day is today) and ends at the end of its last
+      const periodStart = new Date(Math.max(new Date(`${period.from}T00:00`).getTime(), Date.now() + 5 * 60_000));
+      const periodEnd = new Date(`${period.to}T23:59`);
+      if (when === 'period' && periodEnd <= periodStart) throw new Error('bad_period');
       const game: NewGame = {
         ...f,
         points: f.points ? Number(f.points) : null,
-        starts_at: new Date(f.starts_at).toISOString(),
+        starts_at: (when === 'period' ? periodStart : new Date(f.starts_at)).toISOString(),
         duration_minutes: Number(f.duration_minutes),
         max_players: Number(f.max_players),
         level: f.level as NewGame['level'],
@@ -93,10 +103,19 @@ export function GameNew() {
       };
       const id = await createGame(game);
       await setGameMatch(id, match).catch(() => undefined);
-      if (!isPublic) await setGamePublic(id, false).catch(() => undefined);
+      try {
+        await setGameAccess(id, { private: access === 'private', open: access === 'open', ends: when === 'period' ? periodEnd.toISOString() : null });
+      } catch {
+        // Migration 40 not applied yet: a private game is at least kept out of the lists
+        if (access === 'private') await setGamePublic(id, false).catch(() => undefined);
+        setWarn(t('access.notInstalled'));
+        setBusy(false);
+        setTimeout(() => navigate(`play/game/${id}`), 2500);
+        return;
+      }
       navigate(`play/game/${id}`);
     } catch (err) {
-      setError(gameError(err) ?? 'generic');
+      setError((err as Error)?.message === 'bad_period' ? 'bad_period' : gameError(err) ?? 'generic');
       setBusy(false);
     }
   };
@@ -189,12 +208,33 @@ export function GameNew() {
           </label>
         </div>
         {match.mode === 'colosseum' && <p className="hint small"><a href="/play/colosseum" target="_blank" rel="noreferrer">{t('match.colosseumRules')}</a></p>}
-        <label className="check">
-          <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} /> {t('match.public')}
-        </label>
-        <p className="hint small">{t(isPublic ? (f.level === 'competitive' ? 'match.publicHintComp' : 'match.publicHint') : 'match.privateHint')}</p>
+        <h2>{t('access.title')}</h2>
+        <div className="access-choice" role="radiogroup" aria-label={t('access.title')}>
+          {(['open', 'private'] as const).map((x) => (
+            <label key={x} className={`access-option ${access === x ? 'on' : ''}`}>
+              <input type="radio" name="access" checked={access === x} onChange={() => setAccess(x)} />
+              <Icon name={x === 'open' ? 'globe' : 'eyeOff'} size={18} />
+              <strong>{t(k(`access.${x}`))}</strong>
+              <small>{t(k(`access.${x}Hint${x === 'open' && f.level === 'competitive' ? 'Comp' : ''}`))}</small>
+            </label>
+          ))}
+        </div>
 
         <h2>{t('games.sectionWhen')}</h2>
+        <div className="segmented view-switch" role="radiogroup">
+          {(['fixed', 'period'] as const).map((x) => (
+            <button key={x} type="button" role="radio" aria-checked={when === x} className={when === x ? 'on' : ''} onClick={() => setWhen(x)}>{t(k(`when.${x}`))}</button>
+          ))}
+        </div>
+        {when === 'period' ? (
+          <div className="field-grid">
+            <label className="field"><span>{t('lfg.from')}</span>
+              <input className="text-input" type="date" required value={period.from} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setPeriod({ ...period, from: e.target.value })} /></label>
+            <label className="field"><span>{t('lfg.to')}</span>
+              <input className="text-input" type="date" required value={period.to} min={period.from} onChange={(e) => setPeriod({ ...period, to: e.target.value })} /></label>
+            <p className="hint small">{t('when.periodHint')}</p>
+          </div>
+        ) : (
         <div className="field-grid">
           <label className="field">
             <span>{t('games.date')}</span>
@@ -207,6 +247,7 @@ export function GameNew() {
             </select>
           </label>
         </div>
+        )}
 
         <p className="hint">{t('play.timezone', { zone: deviceZone() })}</p>
 
@@ -249,6 +290,7 @@ export function GameNew() {
         </label>
 
         {error && <p className="error" role="alert">{t(k(`games.error.${error}`))}</p>}
+        {warn && <p className="notice" role="status">{warn}</p>}
         <div className="nav-row">
           <a className="btn ghost" href={f.level === 'competitive' ? '/play/competitive' : '/play/quick'}>{t('common.back')}</a>
           <button className="btn primary" disabled={busy}>{busy ? <span className="spinner small" /> : t('games.publish')}</button>

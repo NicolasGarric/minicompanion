@@ -11,7 +11,7 @@ export function formatWhen(iso: string, lang: string, zone = false) {
 export function GameCard({ game, myStatus }: { game: Game; myStatus?: JoinStatus }) {
   const t = useT();
   const lang = useLang((s) => s.lang);
-  const past = new Date(game.starts_at) < new Date();
+  const past = new Date(game.ends_at ?? game.starts_at) < new Date();
   return (
     <li>
       <a className={`game-card ${game.status} ${past ? 'past' : ''}`} href={`/play/game/${game.id}`}>
@@ -21,7 +21,7 @@ export function GameCard({ game, myStatus }: { game: Game; myStatus?: JoinStatus
             <small className="muted">{[game.format, game.points ? t('games.points', { points: game.points }) : null].filter(Boolean).join(' · ')}</small>
           )}
         </span>
-        <span className="game-when">{formatWhen(game.starts_at, lang)}</span>
+        <span className="game-when">{game.ends_at ? t('when.periodRange', { from: formatWhen(game.starts_at, lang), to: formatWhen(game.ends_at, lang) }) : formatWhen(game.starts_at, lang)}</span>
         <span className="game-where muted">
           {[game.area, game.city, countryName(game.country, lang)].filter(Boolean).join(', ')}
           {game.store && ` · ${game.store.name}`}
@@ -32,6 +32,8 @@ export function GameCard({ game, myStatus }: { game: Game; myStatus?: JoinStatus
             {game.status === 'cancelled' ? t('games.status.cancelled') : t('games.seats', { taken: game.players_count, max: game.max_players })}
           </span>
           {game.finished_at && game.status !== 'cancelled' && <span className="tag ok">{t('games.status.finished')}</span>}
+          {game.open_join && game.status === 'open' && <span className="tag ok">{t('access.openTag')}</span>}
+          {game.is_public === false && <span className="tag">{t('access.privateTag')}</span>}
           {myStatus && <span className={`tag mine-${myStatus}`}>{t(k(`games.join.${myStatus}`))}</span>}
           {game.host && <span className="muted small">{t('games.hostedBy', { name: game.host.display_name })}</span>}
         </span>

@@ -12,6 +12,8 @@ import { formatWhen } from '../components/GameCard';
 import { recentResults, type RecentResult } from '../lib/social';
 import { PlayHome } from './PlayHome';
 import { myLiveGames, type LiveGame } from '../lib/missionsApi';
+import { joinGameWithCode } from '../lib/games';
+import { navigate } from '../../core/router';
 
 /**
  * Quick play: upcoming public games that are not competitive, filtered by game, format and place.
@@ -106,6 +108,7 @@ export function QuickPlay({ competitive = false, initial }: { competitive?: bool
         <LfgPanel filters={filters} />
       ) : (
         <>
+          {session && <JoinByCode />}
           {!competitive && session && <MyLive />}
           {error && <p className="error" role="alert">{t(k(`games.error.${error}`))}</p>}
           {!games && !error && <span className="spinner" />}
@@ -196,12 +199,35 @@ function MyLive() {
               </span>
               <span className="game-tags">
                 <span className="tag ok"><span className="live-dot" aria-hidden /> {t('quick.liveTag')}</span>
-                {!g.guest_id && <span className="tag">{t('live.waitingCode', { code: g.code })}</span>}
+                {!g.guest_id && <span className="tag">{t('live.waiting')}</span>}
               </span>
             </a>
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+/** A private game: the host gave its code. */
+function JoinByCode() {
+  const t = useT();
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <form className="code-join" onSubmit={async (e) => {
+      e.preventDefault();
+      setError(null);
+      try {
+        navigate(`play/game/${await joinGameWithCode(code)}`);
+      } catch (err) {
+        setError(playError(err) ?? 'generic');
+      }
+    }}>
+      <span className="small">{t('access.haveCode')}</span>
+      <input className="text-input join-code-input" value={code} maxLength={6} placeholder="ABC123" aria-label={t('access.code')} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+      <button className="btn small" disabled={code.trim().length < 6}>{t('access.joinWithCode')}</button>
+      {error && <span className="error small">{t(k(`games.error.${error}`))}</span>}
+    </form>
   );
 }

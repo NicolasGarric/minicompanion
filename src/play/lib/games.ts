@@ -41,6 +41,10 @@ export interface Game {
   finished_at?: string | null;
   /** Match settings chosen at creation (migration 39; missing before it) */
   match?: GameMatch | null;
+  /** End of a period game (migration 40; null or missing = a fixed date) */
+  ends_at?: string | null;
+  /** Public open game: players join at once (migration 40) */
+  open_join?: boolean;
   host?: { display_name: string; handle: string } | null;
   store?: { name: string } | null;
 }
@@ -84,7 +88,21 @@ export async function listGames(f: GameFilters = {}): Promise<Game[]> {
 }
 
 async function listGamesOnline(f: GameFilters): Promise<Game[]> {
-  let q = db().from('games').select(GAME_COLUMNS).gte('starts_at', new Date().toISOString()).neq('status', 'cancelled');
+  const r = await listGamesQuery(f, true);
+  // Before migration 40 there is no ends_at column: fixed dates only
+  if (r.error && /ends_at/.test(r.error.message ?? '')) {
+    const old = await listGamesQuery(f, false);
+    if (old.error) throw old.error;
+    return old.data as Game[];
+  }
+  if (r.error) throw r.error;
+  return r.data as Game[];
+}
+
+function listGamesQuery(f: GameFilters, periods: boolean) {
+  const now = new Date().toISOString();
+  // Upcoming games, and period games not over yet
+  let q = (periods ? db().from('games').select(GAME_COLUMNS).or(`starts_at.gte.${now},ends_at.gte.${now}`) : db().from('games').select(GAME_COLUMNS).gte('starts_at', now)).neq('status', 'cancelled');
   const like = (s: string) => `%${s.trim().replace(/[%_]/g, '')}%`;
   if (f.game?.trim()) q = q.ilike('game_system', like(f.game));
   if (f.format?.trim()) q = q.ilike('format', like(f.format));
@@ -94,10 +112,8 @@ async function listGamesOnline(f: GameFilters): Promise<Game[]> {
   if (f.openOnly) q = q.eq('status', 'open');
   if (f.competitive === true) q = q.eq('level', 'competitive');
   // Quick play lists the public games that are not competitive (private ones are reached by their link)
-  if (f.competitive === false) q = q.neq('level', 'competitive').or('is_public.is.null,is_public.eq.true');
-  const { data, error } = await q.order('starts_at').limit(100);
-  if (error) throw error;
-  return data as Game[];
+  if (f.competitive === false) q = q.neq('level', 'competitive').not('is_public', 'is', false);
+  return q.order('starts_at').limit(100);
 }
 
 export async function getGame(id: string): Promise<{ game: Game; players: GamePlayer[]; address: string | null; live: { session: string | null; code: string | null } } | null> {
@@ -188,6 +204,10 @@ export async function createGame(g: NewGame): Promise<string> {
 
 const call = async (fn: string, args: Record<string, unknown>) => {
   if (import.meta.env.DEV && dev.isDevGame(args.p_game)) return dev.devAction(fn, args);
+  if (import.meta.env.DEV && fn === 'join_game_with_code' && dev.devGamesOn()) {
+    const id = dev.devJoinCode(String(args.p_code));
+    if (id) return id;
+  }
   const { data, error } = await db().rpc(fn, args);
   if (error) throw error;
   return data;
@@ -208,6 +228,13 @@ export const setGameFinished = (id: string, finished: boolean) => call('set_game
 export const setGameMatch = (id: string, match: GameMatch) => call('set_game_match', { p_game: id, p_match: cleanMatch(match) });
 /** Host only: the live game that follows this game (migration 39), readable by the table with its code. */
 export const setGameLive = (id: string, session: string | null) => call('set_game_live', { p_game: id, p_session: session });
+/** Host: public open game or private with a code, and the end of a period game (migration 40). */
+export const setGameAccess = (id: string, o: { private: boolean; open: boolean; ends: string | null }) =>
+  call('set_game_access', { p_game: id, p_private: o.private, p_open: o.open, p_ends: o.ends });
+/** Host only: the code of a private game, to give to the opponent. */
+export const gameJoinCode = async (id: string) => (await call('game_join_code', { p_game: id })) as string | null;
+/** Joins a private game with its code; returns the game id. */
+export const joinGameWithCode = async (code: string) => (await call('join_game_with_code', { p_code: code })) as string;
 export const setGameRefs = (id: string, refs: RefLink[]) => call('set_game_refs', { p_game: id, p_refs: cleanRefs(refs) });
 
 /** What players typed most (games, or formats of one game), for the form suggestions. */
@@ -241,7 +268,7 @@ export function playError(e: unknown): string | null {
     'contest_closed', 'own_entry', 'email_not_confirmed', 'no_entry', 'rights_required',
     'challenge_closed', 'own_mentor', 'no_mentor', 'already_mentored', 'bad_step', 'campaign_exists', 'not_member',
     'no_conquest', 'no_territory', 'already_yours', 'bad_pick', 'own_match', 'prediction_closed', 'no_post', 'suspended',
-    'photo_quota', 'bad_comment', 'no_comment', 'not_competitive', 'bad_invite', 'too_many_templates',
+    'photo_quota', 'bad_comment', 'no_comment', 'not_competitive', 'bad_invite', 'too_many_templates', 'code_required', 'bad_code',
   ];
   return known.find((k) => m.includes(k)) ?? null;
 }

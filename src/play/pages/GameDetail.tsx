@@ -7,7 +7,7 @@ import { navigate } from '../../core/router';
 import { Icon } from '../../core/ui/ui';
 import { ShareSheet } from '../../core/ui/ShareSheet';
 import { countryName } from '../lib/countries';
-import { cancelGame, deleteGame, gameError, getGame, playError, leaveGame, requestJoin, respondJoin, setGameFinished, setGameMap, setGamePublic, setGameRefs, type Game, type GamePlayer } from '../lib/games';
+import { cancelGame, deleteGame, gameError, gameJoinCode, getGame, joinGameWithCode, playError, leaveGame, requestJoin, respondJoin, setGameFinished, setGameMap, setGamePublic, setGameRefs, type Game, type GamePlayer } from '../lib/games';
 import { decodeTable } from '../lib/tableCodec';
 import { RefChips, RefLinksEditor } from '../../core/ui/RefLinks';
 import type { Table } from '../lib/tableGen';
@@ -61,7 +61,9 @@ export function GameDetail({ id }: { id: string }) {
   const mine = players.find((p) => p.player_id === me);
   const accepted = players.filter((p) => p.status === 'accepted');
   const pending = players.filter((p) => p.status === 'pending');
-  const past = new Date(game.starts_at) < new Date();
+  // A period game stays open until its end
+  const past = new Date(game.ends_at ?? game.starts_at) < new Date();
+  const privateGame = game.is_public === false;
 
   const act = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -116,7 +118,10 @@ export function GameDetail({ id }: { id: string }) {
       </div>
 
       <section className="card game-facts">
-        <p><Icon name="book" size={16} /> {formatWhen(game.starts_at, lang)} · {t('games.minutes', { h: Math.floor(game.duration_minutes / 60), m: String(game.duration_minutes % 60).padStart(2, '0') })}</p>
+        <p><Icon name="book" size={16} /> {game.ends_at
+          ? t('when.periodRange', { from: formatWhen(game.starts_at, lang), to: formatWhen(game.ends_at, lang) })
+          : `${formatWhen(game.starts_at, lang)} · ${t('games.minutes', { h: Math.floor(game.duration_minutes / 60), m: String(game.duration_minutes % 60).padStart(2, '0') })}`}</p>
+        <p><Icon name={privateGame ? 'eyeOff' : 'globe'} size={16} /> {t(privateGame ? 'access.privateTag' : game.open_join ? 'access.openTag' : 'access.requestTag')}</p>
         <p><Icon name="map" size={16} /> {[game.area, game.city, countryName(game.country, lang)].filter(Boolean).join(', ')}{game.store && ` · ${game.store.name}`}</p>
         <p className={address ? '' : 'muted'}>
           <Icon name="home" size={16} /> {address ?? t('games.addressHidden')}
@@ -200,10 +205,13 @@ export function GameDetail({ id }: { id: string }) {
         <GameSheets game={game} isHost={isHost} live={data.live} onChanged={load} players={[game.host?.display_name ?? '', accepted.find((p) => p.player_id !== game.host_id)?.profile?.display_name ?? '']} />
       )}
 
+      {isHost && privateGame && !past && game.status !== 'cancelled' && <HostCode gameId={game.id} />}
       {!past && game.status !== 'cancelled' && (
         <section className="card game-actions" id="join">
           {isHost ? (
             <button className="btn danger-ghost" disabled={busy} onClick={() => act(() => cancelGame(game.id))}>{t('games.cancel')}</button>
+          ) : session && privateGame && !(mine && mine.status === 'accepted') && game.status === 'open' ? (
+            <CodeJoin onJoin={(code) => act(async () => { await joinGameWithCode(code); })} busy={busy} />
           ) : !session ? (
             <button className="btn primary" onClick={() => requireSignIn()}>{t('games.signinToJoin')}</button>
           ) : mine && (mine.status === 'pending' || mine.status === 'accepted') ? (
@@ -219,7 +227,7 @@ export function GameDetail({ id }: { id: string }) {
                 <span>{t('games.messageLabel')}</span>
                 <input className="text-input" maxLength={300} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t('games.messagePlaceholder')} />
               </label>
-              <button className="btn primary" disabled={busy} onClick={() => act(() => requestJoin(game.id, message))}>{t('games.askToJoin')}</button>
+              <button className="btn primary" disabled={busy} onClick={() => act(() => requestJoin(game.id, message))}>{t(game.open_join ? 'access.joinNow' : 'games.askToJoin')}</button>
             </>
           ) : (
             <p className="muted">{t('games.full')}</p>
@@ -415,5 +423,44 @@ function GameDecks({ gameId, me, names }: { gameId: string; me: string; names: M
       )}
       {mineRow && <a className="small" href={`/deck/${mineRow.deck_id}`}>{t('cards.seeMine')}</a>}
     </section>
+  );
+}
+
+/** The code of a private game, for its host only: given to the opponent. */
+function HostCode({ gameId }: { gameId: string }) {
+  const t = useT();
+  const [code, setCode] = useState<string | null | undefined>(undefined);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    gameJoinCode(gameId).then((c) => setCode(c ?? null), () => setCode(null));
+  }, [gameId]);
+  if (code === undefined) return null;
+  return (
+    <section className="card host-code">
+      <h2><Icon name="eyeOff" size={16} /> {t('access.codeTitle')}</h2>
+      {code ? (
+        <div className="field-row wrap">
+          <code className="join-code">{shown ? code : '••••••'}</code>
+          <button type="button" className="btn small ghost" onClick={() => setShown(!shown)}>{t(shown ? 'access.hide' : 'access.show')}</button>
+          <button type="button" className="btn small" onClick={() => void navigator.clipboard?.writeText(code)}><Icon name="copy" size={13} /> {t('access.copy')}</button>
+        </div>
+      ) : <p className="hint">{t('access.notInstalled')}</p>}
+      <p className="hint small">{t('access.codeHint')}</p>
+    </section>
+  );
+}
+
+/** A private game: the player types the code the host gave them. */
+function CodeJoin({ onJoin, busy }: { onJoin: (code: string) => void; busy: boolean }) {
+  const t = useT();
+  const [code, setCode] = useState('');
+  return (
+    <form className="field-col" onSubmit={(e) => { e.preventDefault(); onJoin(code); }}>
+      <p>{t('access.needCode')}</p>
+      <div className="field-row wrap">
+        <input className="text-input join-code-input" value={code} maxLength={6} placeholder="ABC123" aria-label={t('access.code')} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+        <button className="btn primary" disabled={busy || code.trim().length < 6}>{t('access.joinWithCode')}</button>
+      </div>
+    </form>
   );
 }

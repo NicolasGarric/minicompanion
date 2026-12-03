@@ -2747,3 +2747,13 @@ input[type='checkbox']:disabled { opacity: 0.45; cursor: default; }
 .blk-tpl-preview .tpl-symbol { width: 1.2rem; height: 1.2rem; }
 .blk-tpl-preview .tpl-symbol small { display: none; }
 .blk-tpl-preview .tpl-k-symbol { margin-bottom: 0; }
+
+/* ---------- Game access: public open or private with a code (2026-12-03) ---------- */
+.access-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.6rem; }
+.access-option { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 0.2rem 0.5rem; padding: 0.7rem 0.8rem; border: 2px solid var(--border); border-radius: var(--radius); background: var(--surface); cursor: pointer; }
+.access-option.on { border-color: var(--ink2); box-shadow: 0.2rem 0.2rem 0 var(--ink1); }
+.access-option small { grid-column: 1 / -1; color: var(--text-2); }
+.join-code { font: 700 1.4rem/1 var(--condensed); letter-spacing: 0.2em; padding: 0.3rem 0.6rem; background: var(--surface-2); border-radius: var(--radius); }
+.join-code-input { width: 8rem; text-transform: uppercase; letter-spacing: 0.15em; font-weight: 700; }
+.code-join { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.6rem 0; }
+.host-code h2 { display: flex; align-items: center; gap: 0.4rem; }
