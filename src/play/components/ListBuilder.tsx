@@ -11,6 +11,7 @@ import {
 import { cleanPicks, type RuleItem } from '../../paint/hobby/rules';
 import { useHobby, type Army, type LocalDeck } from '../../paint/hobby/store';
 import { DetBadges } from './RulesPanel';
+import { COLOSSEUM_POINTS, COLOSSEUM_SIZE, colosseumWarnings } from '../lib/colosseum';
 
 /**
  * List building (owner decisions 2026-12-02): battle size, detachments and their points, force
@@ -28,7 +29,10 @@ export function useListContext(deck: LocalDeck, armies: Army[]) {
     const rules = used.map((a) => a.rules);
     const picks = cleanPicks(deck.detachments, used);
     const muster = musterOf(rules);
-    const size = sizeOf(muster, deck.meta?.size, deck.limit);
+    // King of the Colosseum: the Incursion limits, 600 points, its own checks (copies included)
+    const colosseum = deck.meta?.size === COLOSSEUM_SIZE;
+    const base = colosseum ? sizeOf(muster, undefined, COLOSSEUM_POINTS) : sizeOf(muster, deck.meta?.size, deck.limit);
+    const size = colosseum ? { ...(base ?? {}), name: COLOSSEUM_SIZE, points: COLOSSEUM_POINTS, units: undefined } : base;
     const offers = offersOf(rules, picks);
     const allEnh = used.flatMap((a) => a.rules?.detachments ?? []).flatMap((d) => d.groups.flatMap((g) => g.items)).filter((it) => it.kind === 'enhancement' || it.kind === 'upgrade' || it.cost != null);
     const stratagems = used.flatMap((a) => a.rules?.detachments ?? []).filter((d) => picks.includes(d.id)).flatMap((d) => d.groups.flatMap((g) => g.items)).filter((it) => it.kind === 'stratagem');
@@ -36,7 +40,7 @@ export function useListContext(deck: LocalDeck, armies: Army[]) {
       const x = unitById.get(unitOf(key, deck.entries));
       return x ? { name: x.u.name, card: infoOf(x.u), costLabel: x.a.costLabel || 'Points', army: x.a } : undefined;
     };
-    return { used, rules, picks, muster, size, offers, allEnh, stratagems, sourceOf };
+    return { used, rules, picks, muster, size, colosseum, offers, allEnh, stratagems, sourceOf };
   }, [deck, armies, infoOf]);
 }
 
@@ -74,10 +78,11 @@ export function ListBuilderPanel({ deck, armies, cards }: { deck: LocalDeck; arm
   const update = useHobby.getState().updateDeck;
   const total = cards.reduce((s, c) => s + (Number(c.rows.find((x) => x.t === 'n' && /^(points?|pts)$/i.test(x.l.trim()))?.v) || 0), 0);
   const groupOf = new Map(deck.groups.flatMap((g, gi) => g.map((key) => [key, gi] as const)));
-  const warnings = listWarnings({
-    units: cards.map((c) => ({ key: c.id, name: c.name, rows: c.rows, entry: deck.entries?.[c.id], group: groupOf.get(c.id) ?? -1 })),
-    rules: ctx.rules, picked: picks, total, limit: deck.limit, size,
-  });
+  const listUnits = cards.map((c) => ({ key: c.id, name: c.name, rows: c.rows, entry: deck.entries?.[c.id], group: groupOf.get(c.id) ?? -1 }));
+  const warnings = [
+    ...listWarnings({ units: listUnits, rules: ctx.rules, picked: picks, total, limit: deck.limit, size }),
+    ...(ctx.colosseum ? colosseumWarnings(listUnits, picks.length) : []),
+  ];
   const dets = used.flatMap((a) => a.rules?.detachments ?? []);
   const dp = dets.filter((d) => picks.includes(d.id)).reduce((s, d) => s + (d.dp ?? 0), 0);
   const enhUsed = (() => {
@@ -104,14 +109,17 @@ export function ListBuilderPanel({ deck, armies, cards }: { deck: LocalDeck; arm
           <label className="field">
             <span>{t('build.size')}</span>
             <select className="select" value={size?.name ?? ''} onChange={(e) => {
+              if (e.target.value === COLOSSEUM_SIZE) return update(deck.id, { meta: { ...deck.meta, size: COLOSSEUM_SIZE }, limit: COLOSSEUM_POINTS });
               const z = muster.sizes.find((x) => x.name === e.target.value);
               update(deck.id, { meta: { ...deck.meta, size: z?.name }, ...(z ? { limit: z.points } : null) });
             }}>
               <option value="">{t('build.sizeNone')}</option>
               {muster.sizes.map((z) => <option key={z.name} value={z.name}>{z.name} · {z.points}</option>)}
+              <option value={COLOSSEUM_SIZE}>{t('colo.title')} · {COLOSSEUM_POINTS}</option>
             </select>
           </label>
         ) : <p className="hint small">{t('build.noMuster')}</p>}
+        {ctx.colosseum && <a className="small" href="/play/colosseum">{t('colo.rulesLink')}</a>}
         <label className="field">
           <span>{t('build.disposition')}</span>
           <input className="text-input" list={`disp-${deck.id}`} value={deck.meta?.disposition ?? ''} maxLength={60}

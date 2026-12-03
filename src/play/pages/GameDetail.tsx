@@ -19,6 +19,7 @@ import { GameComments } from '../components/GameComments';
 import { downloadIcs } from '../lib/ics';
 import { useHobby } from '../../paint/hobby/store';
 import { gameDecks, setGameDeck } from '../../paint/hobby/sync';
+import { GameSheets } from '../components/GameSheets';
 
 /** One game: details, players, and the actions of the viewer (host, player or visitor). */
 export function GameDetail({ id }: { id: string }) {
@@ -189,6 +190,9 @@ export function GameDetail({ id }: { id: string }) {
       <GameRefs game={game} isHost={isHost} onChanged={load} />
       {me && (isHost || mine?.status === 'accepted') && game.status !== 'cancelled' && (
         <GameDecks gameId={game.id} me={me} names={new Map([[game.host_id, game.host?.display_name ?? '?'], ...accepted.map((p) => [p.player_id, p.profile?.display_name ?? '?'] as [string, string])])} />
+      )}
+      {me && (isHost || mine?.status === 'accepted') && game.status !== 'cancelled' && (
+        <GameSheets gameId={game.id} players={[game.host?.display_name ?? '', accepted.find((p) => p.player_id !== game.host_id)?.profile?.display_name ?? '']} format={game.format ?? ''} />
       )}
 
       {!past && game.status !== 'cancelled' && (

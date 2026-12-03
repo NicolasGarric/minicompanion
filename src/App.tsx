@@ -38,6 +38,8 @@ import { Challenges } from './paint/pages/Challenges';
 import { SharedDeck } from './paint/components/DeckCards';
 import { TableGen } from './play/pages/TableGen';
 import { RulesLinks } from './play/pages/RulesLinks';
+import { ColosseumPage } from './play/pages/Colosseum';
+import { ScoreSheetPage, ScoreSheets } from './play/pages/ScoreSheets';
 import { MyMiniatures } from './play/pages/MyMiniatures';
 import { CardsLab } from './play/pages/CardsLab';
 import { SignOutPage } from './core/auth/SignOutPage';
@@ -117,6 +119,9 @@ function Page({ route }: { route: Route }) {
     case 'paint.challenges': return <Challenges />;
     case 'play.tablegen': return <TableGen />;
     case 'play.rules': return <RulesLinks />;
+    case 'play.colosseum': return <ColosseumPage />;
+    case 'play.score': return <ScoreSheets />;
+    case 'play.scoreSheet': return <ScoreSheetPage id={route.params.id ?? ''} />;
     case 'play.miniatures': return <MyMiniatures />;
     case 'play.cardsLab': return <CardsLab />;
     case 'play.lists': return <CommunityLists />;

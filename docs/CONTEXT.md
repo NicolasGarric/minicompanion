@@ -934,3 +934,19 @@ npm run build      # type-check + production build
     `¶below`, shown as full-width rows under the band); texts: automatic / name in a bar / "Name: text"; chips: filled.
     One table renderer (`TableView`) for the classic and the datasheet cards. Editor: "Display options" per block
     (summary of the active ones). Checked headless at 1280 and 390 px.
+74. **Score sheets (best of 1/3/5) and the King of the Colosseum mode (2026-12-03, owner request: "add this game mode
+    with all its terrain rules, as a game of its own; BO3 or BO5 with tracking of the games (points scored / rounds) like
+    the GW format, for every game"; "make sure it is 11th edition")**, **migration
+    `20261203000037_score_sheets.sql`** (table `score_sheets`: owner, optional quick game, JSON sheet ≤ 60 kB; read by
+    the owner and by the host / accepted players of the game; only the owner writes; trigger: owner fixed, game only for
+    its members, 200 sheets max; tests `supabase/tests/rls_score_sheets.sql`). `play/lib/scoreSheet.ts` (pure, tested):
+    series best of 1/3/5, rounds × categories per player (presets: matched play = primary 50 / secondary 40 / painted army
+    10 once, Colosseum, points per round; every cap editable), winner per game when marked over, series winner, VP totals.
+    Pages `/play/score` (list + new) and `/play/score/:id` (autosave; not signed in = on the device, "save to my account"),
+    sub-nav "Score sheets"; the quick game page has a "Score sheets of this game" section. `/play/colosseum`: 11th edition
+    rules (Play On Tabletop official page, Sept 2026, checked 2026-12-03) in our words, en + fr (`play/data/colosseum.ts`),
+    source link, schematic SVG plan with layers (terrain, objectives, deployment 8", territories), twists, FAQ, a BO3/BO5
+    sheet. List builder: battle size "King of the Colosseum · 600" (`meta.size = 'colosseum'`, no DB change) adds its checks
+    (`play/lib/colosseum.ts`: one detachment, a CHARACTER, 2 INFANTRY, one copy / two for BATTLELINE and DEDICATED
+    TRANSPORT, no EPIC HERO, T ≤ 9 and one T9 datasheet). Checked headless at 1280 / 390 px. Private agent: curl allowed
+    900 s and 4 attempts (the Space Marines datasheets page is ~6 MB).

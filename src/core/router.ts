@@ -35,6 +35,9 @@ export type RouteName =
   | 'play.leagues'
   | 'play.tablegen'
   | 'play.rules'
+  | 'play.colosseum'
+  | 'play.score'
+  | 'play.scoreSheet'
   | 'play.campaigns'
   | 'play.campaign'
   | 'play.mentors'
@@ -111,6 +114,9 @@ const ROUTES: { pattern: string; name: RouteName; section: Section }[] = [
   { pattern: 'play/leagues', name: 'play.leagues', section: 'play' },
   { pattern: 'play/table-generator', name: 'play.tablegen', section: 'play' },
   { pattern: 'play/rules', name: 'play.rules', section: 'play' },
+  { pattern: 'play/colosseum', name: 'play.colosseum', section: 'play' },
+  { pattern: 'play/score', name: 'play.score', section: 'play' },
+  { pattern: 'play/score/:id', name: 'play.scoreSheet', section: 'play' },
   { pattern: 'play/campaigns', name: 'play.campaigns', section: 'play' },
   { pattern: 'play/campaign/:id', name: 'play.campaign', section: 'play' },
   { pattern: 'play/mentors', name: 'play.mentors', section: 'play' },

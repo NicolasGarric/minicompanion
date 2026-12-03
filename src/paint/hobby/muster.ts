@@ -218,7 +218,8 @@ export interface ListUnit {
 export interface ListWarning {
   code:
     | 'points' | 'dp' | 'unique' | 'copies' | 'enhMax' | 'enhTwice' | 'upgradeMax' | 'enhNotCharacter' | 'enhEpicHero'
-    | 'enhOnly' | 'enhUnknown' | 'oneEnh' | 'warlordNone' | 'warlordMany' | 'warlordNotCharacter' | 'lead' | 'leadTwo';
+    | 'enhOnly' | 'enhUnknown' | 'oneEnh' | 'warlordNone' | 'warlordMany' | 'warlordNotCharacter' | 'lead' | 'leadTwo'
+    | 'coloDetachment' | 'coloCharacter' | 'coloInfantry' | 'coloEpic' | 'coloTough' | 'coloT9';
   name?: string;
   unit?: string;
   n?: number;
