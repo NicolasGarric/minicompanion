@@ -3576,6 +3576,21 @@ export const en = {
   "home.spot.community.text": "Stores, groups, swap",
   "home.spotGo": "click to go there",
   "home.spotsLabel": "Parts of the site",
+  "nav.army.armies": "My armies",
+  "nav.group.games": "Games",
+  "nav.group.events": "Events",
+  "nav.group.tools": "Tools",
+  "nav.tools.dice": "Dice",
+  "nav.create": "Create",
+  "nav.menu": "Menu",
+  "nav.close": "Close",
+  "create.live": "Live 40k game",
+  "create.meetup": "Public game (find an opponent)",
+  "create.score": "Score sheet (BO3 / BO5)",
+  "create.list": "Army list",
+  "create.project": "Painting project",
+  "create.missions": "Mission deck",
+  "create.tournament": "Tournament",
 } as const;
 
 export type MessageKey = keyof typeof en;

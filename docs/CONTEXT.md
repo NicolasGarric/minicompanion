@@ -1002,3 +1002,17 @@ npm run build      # type-check + production build
     campaigns) · Tools (rules, missions, tables, dice, cards lab). Phone: hamburger menu. Home when signed in: game in
     progress / next game, notifications and messages. Stats, level, player card, year review → account menu. Old URLs
     keep working (redirects). Process: a clickable mock-up first (desktop + phone) for approval, then the migration.
+79. **New home and navigation in production (2026-12-03, owner: "keep the creative coding on the home page, make it
+    lead players to the other tabs"; "make the changes directly on the site in prod")**, no migration. Home: the
+    risograph tabletop (`core/visual/risoTable.ts`) is the site's map — 4 numbered objectives (My army, Paint, Play,
+    Community), each with its own printed terrain (bases of my army, paint splashes, a battle crater, a circle of
+    players); terrain keeps clear of them; the tape snaps to the objective under the pointer, a click moves the
+    selected unit there and opens the page; links beside the title light the same objective and name it in the HUD
+    (keyboard, screen readers, phones); on phones the objectives sit in a band kept free under the text.
+    `startRisoTable` now returns `{ stop, highlight, go }`. Navigation (`core/layout/Shell.tsx`): areas by route
+    name — My army (armies, lists, miniatures, cards) · Paint (projects, sessions, shelf, challenges, beginner) · Play
+    in 3 groups (games: live, quick, mine, score sheets, Colosseum · events: tournaments, leagues, campaigns · tools:
+    rules, mission decks, tables, dice) · Community (stores, companies, public lists, swap, mentors); a "Create" menu;
+    under 48rem a ☰ drawer (areas unfold to their pages), the group row hidden, the item row scrolls, the header on
+    one line (logo mark only under 30rem). Old URLs unchanged. Still to do from entry 78: one page per army merging
+    pile + miniatures + lists, one "Game" type, home dashboard when signed in, stats / level in the account menu.

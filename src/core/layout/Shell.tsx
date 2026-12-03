@@ -1,6 +1,6 @@
 import { CookieLink } from '../privacy/CookieBanner';
 import { ShareSite } from '../ui/ShareSite';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LANGS, useLang, useT, type Lang, type MessageKey } from '../i18n';
 import type { Route } from '../router';
 import { APP_NAME } from '../brand';
@@ -119,121 +119,212 @@ interface NavItem {
   key: MessageKey;
   active: (r: Route) => boolean;
 }
+interface NavGroup { key: MessageKey; items: NavItem[] }
+interface NavArea { id: 'army' | 'paint' | 'play' | 'community'; key: MessageKey; href: string; groups: NavGroup[] }
 
-/** The two modules are the top level of the navigation; each has its own sub-navigation. */
-const SECTIONS: NavItem[] = [
-  { href: '/paint', key: 'nav.paint', active: (r) => r.section === 'paint' },
-  { href: '/play', key: 'nav.play', active: (r) => r.section === 'play' },
-  { href: '/stores', key: 'nav.stores', active: (r) => r.name === 'stores' },
-  { href: '/dice', key: 'nav.dice', active: (r) => r.name === 'dice' },
-];
-
-const SUB_NAV: Record<'paint' | 'play', NavItem[]> = {
-  paint: [
-    { href: '/paint', key: 'nav.paint.projects', active: (r) => r.name === 'paint' },
-    { href: '/paint/beginner', key: 'nav.beginner', active: (r) => r.name === 'paint.beginner' },
-    { href: '/paint/pile', key: 'nav.paint.pile', active: (r) => r.name === 'paint.pile' || r.name === 'paint.army' || r.name === 'paint.deck' },
-    { href: '/paint/decks', key: 'nav.paint.decks', active: (r) => r.name === 'paint.decks' || r.name === 'paint.deckPage' || r.name === 'deck.online' },
-    { href: '/paint/sessions', key: 'nav.paint.sessions', active: (r) => r.name === 'paint.sessions' },
-    { href: '/paint/shelf', key: 'nav.paint.shelf', active: (r) => r.name === 'paint.shelf' },
-    { href: '/paint/challenges', key: 'nav.paint.challenges', active: (r) => r.name === 'paint.challenges' },
-  ],
-  play: [],
-};
+const is = (...names: string[]) => (r: Route) => names.includes(r.name);
 
 /**
- * PLAY menu in four groups (owner decision 2026-12-03): Play · Army · Community · Resources. The first
- * row shows the groups, the second the pages of the group the current page belongs to.
+ * Site navigation by objects (owner decisions 2026-12-03): My army · Paint · Play · Community, each with
+ * its pages (Play in three groups: games, events, tools), a "Create" menu, and a ☰ menu on phones.
+ * Areas own pages by route name, whatever the URL prefix, so old addresses keep working.
  */
-interface NavGroup { key: MessageKey; items: NavItem[] }
-const PLAY_GROUPS: NavGroup[] = [
+const AREAS: NavArea[] = [
   {
-    key: 'nav.group.play',
-    items: [
-      { href: '/play/live', key: 'nav.play.live', active: (r) => r.name === 'play.live' || r.name === 'play.liveGame' },
-      { href: '/play/quick', key: 'nav.play.quick', active: (r) => r.name === 'play.quick' || r.name === 'play.game' || r.name === 'play.new' },
-      { href: '/play/mine', key: 'nav.play.mine', active: (r) => r.name === 'play.mine' },
-      { href: '/play/score', key: 'nav.play.score', active: (r) => r.name === 'play.score' || r.name === 'play.scoreSheet' },
-      { href: '/play/colosseum', key: 'colo.title', active: (r) => r.name === 'play.colosseum' },
+    id: 'army', key: 'home.spot.army', href: '/paint/pile',
+    groups: [{
+      key: 'home.spot.army',
+      items: [
+        { href: '/paint/pile', key: 'nav.army.armies', active: is('paint.pile', 'paint.army', 'paint.deck') },
+        { href: '/paint/decks', key: 'nav.play.myLists', active: is('paint.decks', 'paint.deckPage', 'deck.online') },
+        { href: '/play/miniatures', key: 'nav.play.miniatures', active: is('play.miniatures') },
+        { href: '/play/cards-lab', key: 'nav.play.cards', active: is('play.cardsLab') },
+      ],
+    }],
+  },
+  {
+    id: 'paint', key: 'nav.paint', href: '/paint',
+    groups: [{
+      key: 'nav.paint',
+      items: [
+        { href: '/paint', key: 'nav.paint.projects', active: is('paint') },
+        { href: '/paint/sessions', key: 'nav.paint.sessions', active: is('paint.sessions') },
+        { href: '/paint/shelf', key: 'nav.paint.shelf', active: is('paint.shelf') },
+        { href: '/paint/challenges', key: 'nav.paint.challenges', active: is('paint.challenges') },
+        { href: '/paint/beginner', key: 'nav.beginner', active: is('paint.beginner') },
+      ],
+    }],
+  },
+  {
+    id: 'play', key: 'nav.play', href: '/play/live',
+    groups: [
+      {
+        key: 'nav.group.games',
+        items: [
+          { href: '/play/live', key: 'nav.play.live', active: is('play.live', 'play.liveGame') },
+          { href: '/play/quick', key: 'nav.play.quick', active: is('play.quick', 'play.game', 'play.new') },
+          { href: '/play/mine', key: 'nav.play.mine', active: is('play.mine') },
+          { href: '/play/score', key: 'nav.play.score', active: is('play.score', 'play.scoreSheet') },
+          { href: '/play/colosseum', key: 'colo.title', active: is('play.colosseum') },
+        ],
+      },
+      {
+        key: 'nav.group.events',
+        items: [
+          { href: '/play', key: 'nav.play.tournaments', active: (r) => r.name === 'play' || r.name.startsWith('play.tournament') || r.name === 'play.table' },
+          { href: '/play/leagues', key: 'nav.play.leagues', active: is('play.leagues', 'play.league') },
+          { href: '/play/campaigns', key: 'nav.play.campaigns', active: is('play.campaigns', 'play.campaign') },
+        ],
+      },
+      {
+        key: 'nav.group.tools',
+        items: [
+          { href: '/play/rules', key: 'nav.play.rules', active: is('play.rules') },
+          { href: '/play/missions', key: 'nav.play.missions', active: is('play.missions', 'play.missionDeck') },
+          { href: '/play/table-generator', key: 'nav.play.tablegen', active: is('play.tablegen') },
+          { href: '/dice', key: 'nav.tools.dice', active: is('dice') },
+        ],
+      },
     ],
   },
   {
-    key: 'nav.group.army',
-    items: [
-      { href: '/paint/decks', key: 'nav.play.myLists', active: () => false },
-      { href: '/play/miniatures', key: 'nav.play.miniatures', active: (r) => r.name === 'play.miniatures' },
-      { href: '/play/cards-lab', key: 'nav.play.cards', active: (r) => r.name === 'play.cardsLab' },
-      { href: '/play/lists', key: 'nav.play.lists', active: (r) => r.name === 'play.lists' || r.name === 'play.list' },
-    ],
-  },
-  {
-    key: 'nav.group.community',
-    items: [
-      { href: '/play', key: 'nav.play.tournaments', active: (r) => r.name.startsWith('play.tournament') || r.name === 'play' || r.name === 'play.table' },
-      { href: '/play/leagues', key: 'nav.play.leagues', active: (r) => r.name === 'play.leagues' || r.name === 'play.league' },
-      { href: '/play/campaigns', key: 'nav.play.campaigns', active: (r) => r.name === 'play.campaigns' || r.name === 'play.campaign' },
-      { href: '/play/companies', key: 'nav.play.companies', active: (r) => r.name === 'play.companies' || r.name === 'play.company' || r.name === 'play.companyJoin' },
-      { href: '/play/swap', key: 'nav.play.swap', active: (r) => r.name === 'play.swap' },
-      { href: '/play/mentors', key: 'nav.play.mentors', active: (r) => r.name === 'play.mentors' },
-    ],
-  },
-  {
-    key: 'nav.group.resources',
-    items: [
-      { href: '/play/rules', key: 'nav.play.rules', active: (r) => r.name === 'play.rules' },
-      { href: '/play/missions', key: 'nav.play.missions', active: (r) => r.name === 'play.missions' || r.name === 'play.missionDeck' },
-      { href: '/play/table-generator', key: 'nav.play.tablegen', active: (r) => r.name === 'play.tablegen' },
-    ],
+    id: 'community', key: 'home.spot.community', href: '/stores',
+    groups: [{
+      key: 'home.spot.community',
+      items: [
+        { href: '/stores', key: 'nav.stores', active: is('stores', 'play.store') },
+        { href: '/play/companies', key: 'nav.play.companies', active: is('play.companies', 'play.company', 'play.companyJoin') },
+        { href: '/play/lists', key: 'nav.play.lists', active: is('play.lists', 'play.list') },
+        { href: '/play/swap', key: 'nav.play.swap', active: is('play.swap') },
+        { href: '/play/mentors', key: 'nav.play.mentors', active: is('play.mentors') },
+      ],
+    }],
   },
 ];
-/** Group of the current PLAY page (Community, home of the tournaments, when none matches). */
-const playGroupOf = (r: Route) => PLAY_GROUPS.find((g) => g.items.some((n) => n.active(r))) ?? PLAY_GROUPS[2];
 
-/** Layout for every page except the full-screen PAINT editor. */
+const areaOf = (r: Route) => AREAS.find((a) => a.groups.some((g) => g.items.some((n) => n.active(r))));
+const groupOf = (a: NavArea, r: Route) => a.groups.find((g) => g.items.some((n) => n.active(r))) ?? a.groups[0];
+
+/** The "Create" menu: one place to start anything. */
+const CREATE: { href: string; key: MessageKey; icon: string }[] = [
+  { href: '/play/live', key: 'create.live', icon: 'target' },
+  { href: '/play/new', key: 'create.meetup', icon: 'calendar' },
+  { href: '/play/score', key: 'create.score', icon: 'chart' },
+  { href: '/paint/decks', key: 'create.list', icon: 'grid' },
+  { href: '/paint', key: 'create.project', icon: 'brush' },
+  { href: '/play/missions', key: 'create.missions', icon: 'layers' },
+  { href: '/play/t-new', key: 'create.tournament', icon: 'trophy' },
+];
+
+function CreateMenu() {
+  const t = useT();
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (e: MouseEvent) => {
+      if (ref.current?.open && !ref.current.contains(e.target as Node)) ref.current.open = false;
+    };
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, []);
+  return (
+    <details className="create-menu" ref={ref}>
+      <summary className="btn primary small"><Icon name="plus" size={15} /> <span>{t('nav.create')}</span></summary>
+      <div className="create-pop" role="menu">
+        {CREATE.map((c) => (
+          <a key={c.href + c.key} role="menuitem" href={c.href} onClick={() => ref.current && (ref.current.open = false)}>
+            <Icon name={c.icon} size={16} /> {t(c.key)}
+          </a>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+/** Phones: every area and its pages in a panel opened by ☰. */
+function MobileMenu({ route }: { route: Route }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const current = areaOf(route)?.id ?? null;
+  const [unfolded, setUnfolded] = useState<string | null>(current);
+  useEffect(() => setOpen(false), [route.name, route.params.id]);
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [open]);
+  return (
+    <>
+      <button type="button" className="burger" aria-label={t('nav.menu')} aria-expanded={open} onClick={() => { setUnfolded(current); setOpen(true); }}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+      </button>
+      {open && (
+        <div className="drawer-shade" onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
+          <nav className="drawer" aria-label={t('nav.main')}>
+            <div className="drawer-head">
+              <a href="/" onClick={() => setOpen(false)}><Logo /></a>
+              <button type="button" className="icon-btn" aria-label={t('nav.close')} onClick={() => setOpen(false)}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+            </div>
+            {AREAS.map((a) => (
+              <div key={a.id} className={`drawer-area ${current === a.id ? 'on' : ''}`}>
+                <button type="button" className="drawer-title" aria-expanded={unfolded === a.id} onClick={() => setUnfolded(unfolded === a.id ? null : a.id)}>
+                  {t(a.key)}
+                </button>
+                {unfolded === a.id && a.groups.map((g) => (
+                  <div key={g.key} className="drawer-group">
+                    {a.groups.length > 1 && <span className="drawer-group-title">{t(g.key)}</span>}
+                    {g.items.map((n) => (
+                      <a key={n.href + n.key} href={n.href} className={n.active(route) ? 'on' : ''} aria-current={n.active(route) ? 'page' : undefined}>{t(n.key)}</a>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ))}
+            <div className="drawer-foot"><LangSwitch /></div>
+          </nav>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function Shell({ route, children }: { route: Route; children: ReactNode }) {
   const t = useT();
-  const sub = route.section === 'none' ? null : SUB_NAV[route.section];
+  const area = areaOf(route);
+  const group = area ? groupOf(area, route) : null;
   return (
     <div className="shell">
       <header className="site-header">
+        <MobileMenu route={route} />
         <a href="/" className="home-link" aria-label={t('nav.home')}>
           <Logo />
         </a>
         <nav className="site-nav" aria-label={t('nav.main')}>
-          {SECTIONS.map((n) => (
-            <a key={n.href} href={n.href} className={n.active(route) ? 'on' : ''} aria-current={n.active(route) ? 'page' : undefined}>
-              {t(n.key)}
+          {AREAS.map((a) => (
+            <a key={a.id} href={a.href} className={area?.id === a.id ? 'on' : ''} aria-current={area?.id === a.id ? 'true' : undefined}>
+              {t(a.key)}
             </a>
           ))}
         </nav>
         <div className="header-tools">
-          <LangSwitch />
+          <CreateMenu />
+          <span className="desktop-only"><LangSwitch /></span>
           <AccountButton />
         </div>
       </header>
-      {route.section === 'play' && (
-        <>
-          <nav className="sub-nav sub-nav-play nav-groups" aria-label={t('nav.play')}>
-            {PLAY_GROUPS.map((g) => {
-              const on = playGroupOf(route) === g;
-              return (
-                <a key={g.key} href={g.items[0].href} className={on ? 'on' : ''} aria-current={on ? 'true' : undefined}>{t(g.key)}</a>
-              );
-            })}
-          </nav>
-          <nav className="sub-nav sub-nav-play nav-group-items" aria-label={t(playGroupOf(route).key)}>
-            {playGroupOf(route).items.map((n) => (
-              <a key={n.href} href={n.href} className={n.active(route) ? 'on' : ''} aria-current={n.active(route) ? 'page' : undefined}>{t(n.key)}</a>
-            ))}
-          </nav>
-        </>
+      {area && area.groups.length > 1 && (
+        <nav className={`sub-nav sub-nav-${area.id} nav-groups`} aria-label={t(area.key)}>
+          {area.groups.map((g) => (
+            <a key={g.key} href={g.items[0].href} className={g === group ? 'on' : ''} aria-current={g === group ? 'true' : undefined}>{t(g.key)}</a>
+          ))}
+        </nav>
       )}
-      {sub && route.section !== 'play' && (
-        <nav className={`sub-nav sub-nav-${route.section}`} aria-label={t(route.section === 'paint' ? 'nav.paint' : 'nav.play')}>
-          {sub.map((n) => (
-            <a key={n.href} href={n.href} className={n.active(route) ? 'on' : ''} aria-current={n.active(route) ? 'page' : undefined}>
-              {t(n.key)}
-            </a>
+      {area && group && (
+        <nav className={`sub-nav sub-nav-${area.id} nav-group-items`} aria-label={t(group.key)}>
+          {group.items.map((n) => (
+            <a key={n.href + n.key} href={n.href} className={n.active(route) ? 'on' : ''} aria-current={n.active(route) ? 'page' : undefined}>{t(n.key)}</a>
           ))}
         </nav>
       )}
