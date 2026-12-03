@@ -10,6 +10,9 @@ import { useStore } from './paint/store';
 import { navigate, useRoute, type Route } from './core/router';
 import { useSession } from './core/auth/session';
 import { Shell } from './core/layout/Shell';
+
+/** Local test data button, dev server only (not in the production build) */
+const DevSeed = import.meta.env.DEV ? lazy(() => import('./dev/DevSeed').then((m) => ({ default: m.DevSeed }))) : null;
 import { Home } from './core/pages/Home';
 import { NotFound } from './core/pages/NotFound';
 
@@ -251,6 +254,7 @@ export default function App() {
       <Toasts />
       {stats && <Analytics />}
       <CookieBanner />
+      {DevSeed && <Suspense fallback={null}><DevSeed /></Suspense>}
     </>
   );
 }

@@ -6,6 +6,7 @@ import { backendConfigured } from '../../core/auth/supabase';
 import { Icon } from '../../core/ui/ui';
 import { useHobby } from '../hobby/store';
 import { importPile, pullPile, pushPile, remoteStamp } from '../hobby/sync';
+import { isSandbox } from '../../dev/sandbox';
 
 /** Labels of the rows made from older units (points, stars, note), in the player's language. */
 export function useLegacyLabels() {
@@ -39,6 +40,7 @@ async function exchange(job: () => Promise<void>): Promise<boolean> {
  * what other devices saved.
  */
 export function saveNow(uid: string, labels: Labels) {
+  if (isSandbox()) return Promise.resolve(false);
   const linked = useHobby.getState().sync.owner === uid;
   return exchange(async () => {
     if (!linked) await importPile(uid, labels);
@@ -59,7 +61,8 @@ export function usePileSync() {
   const owner = useHobby((s) => s.sync.owner);
   const dirty = useHobby((s) => s.sync.dirty.length + s.sync.gone.armies.length + s.sync.gone.units.length + s.sync.gone.decks.length);
   const labels = useLegacyLabels();
-  const linked = backendConfigured && !!uid && owner === uid;
+  // Local test data (dev only): the pile of this browser stays off the account
+  const linked = backendConfigured && !!uid && owner === uid && !isSandbox();
 
   useEffect(() => {
     if (!linked || !uid) return;
@@ -116,10 +119,10 @@ export function PileSyncBanner() {
 
   // Nothing on this device yet: simply follow the account
   useEffect(() => {
-    if (backendConfigured && uid && owner !== uid && !hasPile) void exchange(() => pullPile(uid));
+    if (backendConfigured && uid && owner !== uid && !hasPile && !isSandbox()) void exchange(() => pullPile(uid));
   }, [uid, owner, hasPile]);
 
-  if (!backendConfigured) return null;
+  if (!backendConfigured || isSandbox()) return null;
   if (!uid) return <p className="hint pile-sync">{t('cards.sync.signin')} <a href="/signin">{t('auth.signin.cta')}</a></p>;
   const linked = owner === uid;
   if (!linked && !hasPile) return null;
