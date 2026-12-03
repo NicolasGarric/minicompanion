@@ -2639,3 +2639,17 @@ input[type='checkbox']:disabled { opacity: 0.45; cursor: default; }
 .shame-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .shame-what { flex: 1; min-width: 0; display: grid; }
 .shame-what strong { overflow-wrap: anywhere; }
+
+/* ---------- My miniatures: inventory rows ---------- */
+.inventory-row { list-style: none; padding: 0.2rem 0 0.6rem; margin: 0.6rem 0; display: flex; gap: 0.7rem; overflow-x: auto; scroll-snap-type: x proximity; }
+.inventory-card { flex: 0 0 12.5rem; scroll-snap-align: start; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--army, var(--ink2)); border-radius: var(--radius); min-width: 0; }
+.inventory-thumb { position: relative; aspect-ratio: 4 / 3; border: 0; padding: 0; background: var(--surface-2); color: var(--muted); display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; }
+.inventory-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.inventory-models { position: absolute; right: 0.3rem; bottom: 0.3rem; background: var(--ink2); color: var(--paper); font-weight: 700; font-size: 0.75rem; padding: 0.1rem 0.4rem; border-radius: 1rem; }
+.inventory-body { padding: 0.45rem 0.6rem 0.6rem; display: grid; gap: 0.25rem; min-width: 0; }
+.inventory-name { line-height: 1.2; overflow-wrap: anywhere; }
+.inventory-meta { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
+.inventory-comp, .inventory-profile { color: var(--text-2); overflow-wrap: anywhere; }
+.inventory-gear { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.2rem; }
+.inventory-gear li { font-size: 0.72rem; background: var(--surface-2); border-radius: 0.2rem; padding: 0.05rem 0.3rem; overflow-wrap: anywhere; }
+.mini-table summary { cursor: pointer; font-size: 0.85rem; margin: 0.3rem 0; }

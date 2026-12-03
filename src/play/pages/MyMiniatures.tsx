@@ -10,9 +10,12 @@ import { PileSyncBanner } from '../../paint/components/PileSync';
 import { entryCard, unitOf } from '../../paint/hobby/entries';
 import { ArmyRulesModal } from '../components/RulesPanel';
 import { ArmyFileImport } from '../components/ArmyFileImport';
+import { unitFacts } from '../../paint/hobby/inventory';
 
 /**
- * Play › My miniatures (owner decisions 2026-11-28): the armies of My pile seen for playing. Each
+ * My minies › My miniatures (owner decisions 2026-12-03): the inventory of the miniatures owned, the
+ * same units as the pile of shame, one horizontal row of thumbnails per army with the technical facts
+ * of each unit (models, name, equipment, cost). Earlier (2026-11-28): the armies of My pile seen for playing. Each
  * army names its cost (Points, Power…), lists its units with miniatures and cost, and opens each
  * unit's card; the played lists (decks) show their total against their limit. A pasted text list
  * creates the army and the list in one go. Painting progress stays in Paint › My pile.
@@ -23,6 +26,7 @@ export function MyMiniatures() {
   const decks = useHobby((s) => s.decks);
   const [importing, setImporting] = useState(false);
   const [open, setOpen] = useState<string | null>(armies[0]?.id ?? null);
+  const [all, setAll] = useState(true);
   const [newArmy, setNewArmy] = useState('');
   const [card, setCard] = useState<{ army: Army; unit: Unit } | null>(null);
 
@@ -41,7 +45,7 @@ export function MyMiniatures() {
           <h1>{t('mini.title')}</h1>
           <p className="lead">{t('mini.lead')}</p>
         </div>
-        <a className="btn ghost" href="/play/cards-lab"><Icon name="grid" size={15} /> {t('lab.link')}</a>
+        <a className="btn ghost" href="/play/templates"><Icon name="grid" size={15} /> {t('nav.minis.templates')}</a>
       </div>
       <PileSyncBanner />
       <div className="field-row wrap">
@@ -55,7 +59,7 @@ export function MyMiniatures() {
       <h2>{t('mini.armies')}</h2>
       {armies.length === 0 && <p className="hint">{t('mini.noArmies')}</p>}
       {armies.map((a) => (
-        <ArmyBlock key={a.id} army={a} open={open === a.id} onToggle={() => setOpen(open === a.id ? null : a.id)} onCard={(unit) => setCard({ army: a, unit })} />
+        <ArmyBlock key={a.id} army={a} open={all || open === a.id} onToggle={() => { setAll(false); setOpen(open === a.id ? null : a.id); }} onCard={(unit) => setCard({ army: a, unit })} />
       ))}
 
       <h2>{t('mini.lists')}</h2>
@@ -64,7 +68,7 @@ export function MyMiniatures() {
           {decks.map((d) => <ListRow key={d.id} deck={d} armies={armies} />)}
         </ul>
       )}
-      <p className="hint small">{t('mini.paintHint')} <a href="/paint/pile">{t('pile.title')}</a></p>
+      <p className="hint small">{t('mini.paintHint')} <a href="/paint/pile">{t('nav.paint.pileOfShame')}</a></p>
 
       {importing && (
         <ListImport onClose={() => setImporting(false)} onDone={(armyId) => { setImporting(false); setOpen(armyId); }} />
@@ -96,7 +100,10 @@ function ArmyBlock({ army, open, onToggle, onCard }: { army: Army; open: boolean
           <label className="field mini-cost-label"><span>{t('mini.costLabel')}</span>
             <input className="text-input" value={army.costLabel ?? ''} placeholder={t('cards.row.points')} maxLength={20}
               onChange={(e) => useHobby.getState().updateArmy(army.id, { costLabel: e.target.value || undefined })} /></label>
-          {army.units.length === 0 ? <p className="hint">{t('pile.noUnits')}</p> : (
+          {army.units.length === 0 ? <p className="hint">{t('pile.noUnits')}</p> : <Inventory army={army} costs={costs} onCard={onCard} />}
+          {army.units.length > 0 && (
+            <details className="mini-table">
+              <summary>{t('mini.asTable')}</summary>
             <table className="mini-units">
               <thead><tr><th>{t('pile.unitName')}</th><th>{t('pile.role')}</th><th>{t('mini.figuresShort')}</th><th>{label}</th></tr></thead>
               <tbody>
@@ -113,6 +120,7 @@ function ArmyBlock({ army, open, onToggle, onCard }: { army: Army; open: boolean
                 ))}
               </tbody>
             </table>
+            </details>
           )}
           {adding ? <AddUnitForm army={army} /> : (
             <button className="btn small" onClick={() => setAdding(true)}><Icon name="plus" size={14} /> {t('pile.addUnit')}</button>
@@ -178,5 +186,46 @@ function CardModal({ army, unit, onClose }: { army: Army; unit: Unit; onClose: (
       <UnitCard card={view} />
       <p className="small"><a href={`/paint/pile/${army.id}`}>{t('mini.editCard')}</a></p>
     </Modal>
+  );
+}
+
+/** One army's miniatures as a horizontal row of thumbnails with their technical facts. */
+function Inventory({ army, costs, onCard }: { army: Army; costs: (number | null)[]; onCard: (u: Unit) => void }) {
+  const t = useT();
+  const infoOf = useInfoOf();
+  const label = useCostLabel()(army);
+  const photos = usePhotoUrls(army.units.map(cardPhotoOf));
+  return (
+    <ol className="inventory-row">
+      {army.units.map((u, i) => {
+        const ph = cardPhotoOf(u);
+        const url = ph ? photos.get(ph.id) : undefined;
+        const f = unitFacts(infoOf(u));
+        return (
+          <li key={u.id} className="inventory-card">
+            <button type="button" className="inventory-thumb" onClick={() => onCard(u)} aria-label={u.name}>
+              {url ? <img src={url} alt="" loading="lazy" /> : <Icon name="image" size={26} />}
+              <span className="inventory-models">{t('mini.models', { n: u.count })}</span>
+            </button>
+            <div className="inventory-body">
+              <strong className="inventory-name">{u.name}</strong>
+              <span className="inventory-meta">
+                <span className={`role-pill role-${u.role}`} style={{ ['--role' as string]: ROLE_INK[u.role] }}>{t(k(`role.${u.role}`))}</span>
+                {costs[i] != null && <span className="muted small">{costs[i]} {label}</span>}
+              </span>
+              {f.composition && <small className="inventory-comp">{f.composition}</small>}
+              {f.gear.length > 0 && (
+                <ul className="inventory-gear" aria-label={t('mini.gear')}>
+                  {f.gear.slice(0, 6).map((g) => <li key={g}>{g}</li>)}
+                  {f.gear.length > 6 && <li className="muted">+{f.gear.length - 6}</li>}
+                </ul>
+              )}
+              {f.profile.length > 0 && <small className="inventory-profile">{f.profile.map(([l, v]) => `${l} ${v}`).join(' · ')}</small>}
+              <small className="muted">{t('mini.paintedOf', { painted: u.painted, n: u.count })}</small>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

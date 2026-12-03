@@ -2784,7 +2784,7 @@ export const pt: Record<MessageKey, string> = {
   // My miniatures, list import (2026-11-28)
   "nav.play.miniatures": "Minhas miniaturas",
   "mini.title": "Minhas miniaturas",
-  "mini.lead": "Seus exércitos e listas para jogar: unidades, miniaturas, custo de cada unidade e sua carta. Cole uma lista de um app de montagem de exército para adicionar tudo de uma vez.",
+  "mini.lead": "O inventário das tuas miniaturas, exército a exército: modelos por unidade, equipamento, custo e carta. Cola uma lista de uma app para a adicionar.",
   "mini.import": "Colar uma lista",
   "mini.newArmy": "Novo exército",
   "mini.newArmyPlaceholder": "Nome do exército",
@@ -3761,4 +3761,8 @@ export const pt: Record<MessageKey, string> = {
   "shame.noneDone": "Nenhuma unidade totalmente pintada.",
   "shame.plan": "Planear",
   "mygal.empty": "Ainda não há miniaturas pintadas. Marca o que está pintado na tua",
+  "mini.models": "{n} modelos",
+  "mini.gear": "Equipamento",
+  "mini.paintedOf": "{painted} / {n} pintadas",
+  "mini.asTable": "Em tabela",
 };

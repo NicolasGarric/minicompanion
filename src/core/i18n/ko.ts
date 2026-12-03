@@ -2784,7 +2784,7 @@ export const ko: Record<MessageKey, string> = {
   // My miniatures, list import (2026-11-28)
   "nav.play.miniatures": "내 미니어처",
   "mini.title": "내 미니어처",
-  "mini.lead": "플레이용 아미와 리스트: 유닛, 미니어처 수, 유닛별 비용과 카드. 아미 빌더 앱의 리스트를 붙여 넣으면 한 번에 추가됩니다.",
+  "mini.lead": "군대별 미니어처 목록: 유닛당 모델 수, 장비, 비용, 카드. 리스트 앱의 목록을 붙여 넣어 한 번에 추가하세요.",
   "mini.import": "리스트 붙여 넣기",
   "mini.newArmy": "새 아미",
   "mini.newArmyPlaceholder": "아미 이름",
@@ -3761,4 +3761,8 @@ export const ko: Record<MessageKey, string> = {
   "shame.noneDone": "완전히 도색한 유닛이 아직 없습니다.",
   "shame.plan": "계획",
   "mygal.empty": "아직 도색한 미니어처가 없습니다. 도색한 것을 체크하세요:",
+  "mini.models": "모델 {n}개",
+  "mini.gear": "장비",
+  "mini.paintedOf": "도색 {painted} / {n}",
+  "mini.asTable": "표로 보기",
 };

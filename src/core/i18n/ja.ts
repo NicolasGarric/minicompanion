@@ -2803,7 +2803,7 @@ export const ja: Record<MessageKey, string> = {
   // My miniatures, list import (2026-11-28)
   "nav.play.miniatures": "マイミニチュア",
   "mini.title": "マイミニチュア",
-  "mini.lead": "対戦用のアーミーとリスト：ユニット、モデル数、ユニットごとのコストとカード。アーミービルダーアプリのリストを貼り付ければ、まとめて追加できます。",
+  "mini.lead": "軍ごとのミニチュア在庫：ユニットのモデル数、装備、コスト、カード。リスト作成アプリのリストを貼り付けて一括追加。",
   "mini.import": "リストを貼り付け",
   "mini.newArmy": "新しいアーミー",
   "mini.newArmyPlaceholder": "アーミー名",
@@ -3780,4 +3780,8 @@ export const ja: Record<MessageKey, string> = {
   "shame.noneDone": "完全に塗り終えたユニットはまだありません。",
   "shame.plan": "計画",
   "mygal.empty": "塗装済みはまだありません。塗ったものをチェック：",
+  "mini.models": "{n}体",
+  "mini.gear": "装備",
+  "mini.paintedOf": "塗装済み {painted} / {n}",
+  "mini.asTable": "表で見る",
 };

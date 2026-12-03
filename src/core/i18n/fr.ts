@@ -2784,7 +2784,7 @@ export const fr: Record<MessageKey, string> = {
   // My miniatures, list import (2026-11-28)
   "nav.play.miniatures": "Mes miniatures",
   "mini.title": "Mes miniatures",
-  "mini.lead": "Tes armées et tes listes pour jouer : unités, figurines, coût de chaque unité et sa fiche. Colle une liste d’une app de création d’armée pour l’ajouter d’un coup.",
+  "mini.lead": "L'inventaire de tes figurines, armée par armée : modèles par unité, équipement, coût et carte. Colle une liste d'une appli de listes pour l'ajouter d'un coup.",
   "mini.import": "Coller une liste",
   "mini.newArmy": "Nouvelle armée",
   "mini.newArmyPlaceholder": "Nom de l’armée",
@@ -3761,4 +3761,8 @@ export const fr: Record<MessageKey, string> = {
   "shame.noneDone": "Aucune unité entièrement peinte pour l'instant.",
   "shame.plan": "Planifier",
   "mygal.empty": "Pas encore de figurine peinte. Coche ce qui est peint dans ta",
+  "mini.models": "{n} modèles",
+  "mini.gear": "Équipement",
+  "mini.paintedOf": "{painted} / {n} peintes",
+  "mini.asTable": "En tableau",
 };

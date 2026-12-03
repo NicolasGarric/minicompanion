@@ -2809,7 +2809,7 @@ export const en = {
   // My miniatures, list import (2026-11-28)
   "nav.play.miniatures": "My miniatures",
   "mini.title": "My miniatures",
-  "mini.lead": "Your armies and lists for playing: units, miniatures, cost of each unit and its card. Paste a list from a list-building app to add it in one go.",
+  "mini.lead": "The inventory of your miniatures, army by army: models per unit, equipment, cost and card. Paste a list from a list-building app to add it in one go.",
   "mini.import": "Paste a list",
   "mini.newArmy": "New army",
   "mini.newArmyPlaceholder": "Army name",
@@ -3786,6 +3786,10 @@ export const en = {
   "shame.noneDone": "No unit fully painted yet.",
   "shame.plan": "Plan",
   "mygal.empty": "No painted miniature yet. Tick what is painted in your",
+  "mini.models": "{n} models",
+  "mini.gear": "Equipment",
+  "mini.paintedOf": "{painted} / {n} painted",
+  "mini.asTable": "As a table",
 } as const;
 
 export type MessageKey = keyof typeof en;

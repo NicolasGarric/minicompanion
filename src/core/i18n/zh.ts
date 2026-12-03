@@ -2784,7 +2784,7 @@ export const zh: Record<MessageKey, string> = {
   // My miniatures, list import (2026-11-28)
   "nav.play.miniatures": "我的模型",
   "mini.title": "我的模型",
-  "mini.lead": "用于对战的军队和名单：单位、模型数量、每个单位的费用及其卡片。粘贴组军应用导出的名单，即可一次添加。",
+  "mini.lead": "按军队查看模型库存：每个单位的模型数、装备、费用和卡牌。粘贴组表应用的列表即可一次添加。",
   "mini.import": "粘贴名单",
   "mini.newArmy": "新军队",
   "mini.newArmyPlaceholder": "军队名称",
@@ -3761,4 +3761,8 @@ export const zh: Record<MessageKey, string> = {
   "shame.noneDone": "还没有完全涂装的单位。",
   "shame.plan": "计划",
   "mygal.empty": "还没有已涂装模型。在此标记已涂装：",
+  "mini.models": "{n} 个模型",
+  "mini.gear": "装备",
+  "mini.paintedOf": "已涂装 {painted} / {n}",
+  "mini.asTable": "以表格显示",
 };
