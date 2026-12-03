@@ -11,6 +11,8 @@ export interface UnitFacts {
   composition?: string;
   /** Profile values (M, T, SV, W…) of the first stats section */
   profile: [string, string][];
+  /** First line of the costs section ("5 models", 90), for imported cards without a cost row */
+  cost?: { label: string; value: number };
 }
 
 const GEAR_TITLE = /weapon|arme|wargear|équipement|equipment|armas|waffen|armi|武器|装備|武装|무기/i;
@@ -35,5 +37,6 @@ export function unitFacts(rows: InfoLine[]): UnitFacts {
   }
   const stats = sections.find((s) => s.kind === 'stats');
   const profile = (stats?.rows ?? []).filter((r) => r.l.trim()).slice(0, 8).map((r): [string, string] => [r.l.trim(), String(r.v)]);
-  return { gear, ...(composition ? { composition } : null), profile };
+  const c = sections.find((x) => x.kind === 'costs')?.rows.find((r) => typeof r.v === 'number');
+  return { gear, ...(composition ? { composition } : null), profile, ...(c ? { cost: { label: c.l, value: c.v as number } } : null) };
 }

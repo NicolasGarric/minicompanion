@@ -6,6 +6,11 @@ import { newKey, type Entries } from '../paint/hobby/entries';
 import { cleanDeck } from '../play/lib/missionDeck';
 import { createDeck } from '../play/lib/missionsApi';
 import { isSandbox, SANDBOX } from './sandbox';
+import { drawMini } from './drawMini';
+import { usePlanner } from '../paint/hobby/plannerStore';
+import { dayOf } from '../paint/hobby/planner';
+import { createTemplate } from '../paint/hobby/templatesApi';
+import { presetTemplate } from '../paint/hobby/template';
 
 /**
  * Local test data (owner request 2026-12-03, "mets des éléments Votann dans la version en local"):
@@ -48,6 +53,15 @@ async function loadArmy(key: keyof typeof ARMIES): Promise<string> {
     const id = st.addUnit(armyId, { name: u.name, role, count, painted, stage, info: replaceCard([], u).rows });
     ids.set(u.name, id);
   });
+  // Drawings instead of photos, for every unit (the gallery, inventory and cards need visuals)
+  for (const a of useHobby.getState().armies.filter((x) => x.id === armyId)) {
+    for (const u of a.units) await st.addPhoto(armyId, u.id, await drawMini({ name: u.name, role: u.role, stage: u.stage, colour }));
+  }
+  // A few painting goals on the calendar, tied to units still to paint
+  const left = useHobby.getState().armies.find((x) => x.id === armyId)?.units.filter((u) => u.painted < u.count) ?? [];
+  left.slice(0, 5).forEach((u, i) => usePlanner.getState().addGoal({
+    day: dayOf(new Date(Date.now() + (i * 4 - 3) * 86400000)), title: '', unitId: u.id, armyId, stage: i % 2 ? 'based' : 'painted',
+  }));
   if (key === 'votann') {
     // A Strike Force list, leaders with their unit, the second Warriors as a second use of the card
     const groups: string[][] = [];
@@ -94,6 +108,10 @@ export function DevSeed() {
     const id = await loadArmy(key);
     return `Armée ajoutée → /paint/pile/${id}`;
   });
+  const template = () => run(async () => {
+    const id = await createTemplate(presetTemplate('character', 'Votann – personnage'), !!uid);
+    return `Modèle créé → /play/templates?t=${id}`;
+  });
   const missions = () => run(async () => {
     const res = await fetch('/private/missions/missions-11th.json');
     if (!res.ok) throw new Error(`missions: ${res.status}`);
@@ -115,6 +133,7 @@ export function DevSeed() {
           <strong>Données de test (local uniquement)</strong>
           <button type="button" className="btn" disabled={busy} onClick={() => army('votann')}>Armée Votann + liste 2000 pts</button>
           <button type="button" className="btn" disabled={busy} onClick={() => army('marines')}>Armée Space Marines</button>
+          <button type="button" className="btn" disabled={busy} onClick={template}>Modèle de carte d'exemple</button>
           <button type="button" className="btn" disabled={busy || !uid} onClick={missions}>Deck missions 11e (sur mon compte)</button>
           {!uid && <small>Connecte-toi pour créer le deck de missions.</small>}
           <button type="button" className="btn ghost" disabled={busy} onClick={reset}>Vider le stock local</button>

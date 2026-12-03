@@ -1,4 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSession } from '../../core/auth/session';
+import { TemplateCard } from '../../paint/components/TemplateCard';
+import { listTemplates, useTemplateUse, type StoredTemplate } from '../../paint/hobby/templatesApi';
+import { useFieldLabels, useUnitData } from './TemplateBuilder';
 import { k, useT } from '../../core/i18n';
 import { Icon, Modal } from '../../core/ui/ui';
 import { cardPhotoOf, unitCost, useHobby, ARMY_INKS, type Army, type LocalDeck, type Unit } from '../../paint/hobby/store';
@@ -181,9 +185,21 @@ function CardModal({ army, unit, onClose }: { army: Army; unit: Unit; onClose: (
     id: unit.id, name: unit.name, role: unit.role, colour: army.colour, photo: ph ? urls.get(ph.id) : undefined,
     rows: infoOf(unit).filter((x) => x.l.trim()), links: target ? [[target.id, target.name]] : [],
   };
+  const tplId = useTemplateUse((s) => s.use[unit.id]);
+  const [tpl, setTpl] = useState<StoredTemplate | null>(null);
+  const [classic, setClassic] = useState(false);
+  const signedIn = useSession((s) => !!s.session);
+  useEffect(() => {
+    if (tplId) listTemplates(signedIn && !tplId.startsWith('local-')).then((l) => setTpl(l.find((x) => x.id === tplId) ?? null), () => setTpl(null));
+  }, [tplId, signedIn]);
+  const { data, photo } = useUnitData(army, unit);
+  const labels = useFieldLabels();
   return (
     <Modal title={unit.name} onClose={onClose}>
-      <UnitCard card={view} />
+      {tpl && (
+        <label className="check small"><input type="checkbox" checked={classic} onChange={(e) => setClassic(e.target.checked)} /> {t('tpl.classic')}</label>
+      )}
+      {tpl && !classic ? <TemplateCard template={tpl.template} data={data} photo={photo} army={army.colour} labels={labels} /> : <UnitCard card={view} />}
       <p className="small"><a href={`/paint/pile/${army.id}`}>{t('mini.editCard')}</a></p>
     </Modal>
   );
@@ -211,7 +227,7 @@ function Inventory({ army, costs, onCard }: { army: Army; costs: (number | null)
               <strong className="inventory-name">{u.name}</strong>
               <span className="inventory-meta">
                 <span className={`role-pill role-${u.role}`} style={{ ['--role' as string]: ROLE_INK[u.role] }}>{t(k(`role.${u.role}`))}</span>
-                {costs[i] != null && <span className="muted small">{costs[i]} {label}</span>}
+                {costs[i] != null ? <span className="muted small">{costs[i]} {label}</span> : f.cost ? <span className="muted small">{f.cost.value} {label} · {f.cost.label}</span> : null}
               </span>
               {f.composition && <small className="inventory-comp">{f.composition}</small>}
               {f.gear.length > 0 && (

@@ -63,7 +63,7 @@ const LiveGames = page(() => import('./play/pages/LiveGames'), 'LiveGames');
 const ScoreSheetPage = page(() => import('./play/pages/ScoreSheets'), 'ScoreSheetPage');
 const ScoreSheets = page(() => import('./play/pages/ScoreSheets'), 'ScoreSheets');
 const MyMiniatures = page(() => import('./play/pages/MyMiniatures'), 'MyMiniatures');
-const CardsLab = page(() => import('./play/pages/CardsLab'), 'CardsLab');
+const TemplateBuilder = page(() => import('./play/pages/TemplateBuilder'), 'TemplateBuilder');
 const SignOutPage = page(() => import('./core/auth/SignOutPage'), 'SignOutPage');
 const CommunityLists = page(() => import('./play/pages/CommunityLists'), 'CommunityLists');
 const CommunityList = page(() => import('./play/pages/CommunityList'), 'CommunityList');
@@ -157,7 +157,7 @@ function Page({ route }: { route: Route }) {
     case 'play.score': return <ScoreSheets />;
     case 'play.scoreSheet': return <ScoreSheetPage id={route.params.id ?? ''} />;
     case 'play.miniatures': return <MyMiniatures />;
-    case 'play.cardsLab': return <CardsLab />;
+    case 'play.cardsLab': case 'play.templates': return <TemplateBuilder />;
     case 'play.lists': return <CommunityLists />;
     case 'play.list': return <CommunityList id={route.params.id ?? ''} />;
     case 'play.campaigns': return <Campaigns />;
