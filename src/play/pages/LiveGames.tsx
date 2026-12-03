@@ -8,13 +8,15 @@ import { setPageMeta } from '../../core/seo';
 import { Icon } from '../../core/ui/ui';
 import { useHobby, type LocalDeck } from '../../paint/hobby/store';
 import { useListContext } from '../components/ListBuilder';
-import { cardsOf, discardCard, remaining, scoreCard, shuffle, type MissionCard } from '../lib/missionDeck';
+import { cardsOf, remaining, scoreCard, shuffle, type MissionCard } from '../lib/missionDeck';
+import { unitOf } from '../../paint/hobby/entries';
 import {
-  CAPS, drawFor, MODES, newShared, newSide, nextPhase, other, PHASES, prevPhase, primaries, ROUNDS, secondarySide, toScoreSheet, totals,
-  type Mode, type Shared, type SideState, type Who,
+  autoCp, backToTactical, CAPS, chooseFixed, clockOf, cycleObjective, discardFor, drawFor, fmtClock, MODES, newShared, newSide, nextPhaseClock, other, PHASES,
+  prevPhase, primaries, ROUNDS, runClock, secondarySide, toScoreSheet, totals,
+  type Mode, type Shared, type SideState, type UnitTrack, type Who,
 } from '../lib/liveGame';
 import {
-  createLiveGame, deleteLiveGame, joinLiveGame, listDecks, loadLiveGame, myLiveGames, myPick, pickDisposition, picksCount, saveShared, saveSide, watchLiveGame, whoAmI,
+  createLiveGame, deleteLiveGame, flushPending, joinLiveGame, listDecks, loadLiveGame, myLiveGames, myPick, pendingOf, pickDisposition, picksCount, saveShared, saveSide, watchLiveGame, whoAmI,
   type LiveGame, type StoredDeck,
 } from '../lib/missionsApi';
 import { createSheet } from '../lib/scoreSheetsApi';
@@ -205,14 +207,22 @@ export function LiveGamePage({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const pending = useRef<number | null>(null);
   const mineRef = useRef<SideState | null>(null);
+  const undo = useRef<SideState[]>([]);
+  const [offline, setOffline] = useState(false);
+  const [, setTick] = useState(0);
 
   const load = useCallback(async () => {
     try {
+      // What waited offline goes first, so the server copy is not older than the device's
+      if (pendingOf(id)) await flushPending(id);
       const r = await loadLiveGame(id);
       if (!r) return setGame(null);
+      setOffline(!!r.offline || !!pendingOf(id));
+      // While changes wait to be sent, the device's copy is the latest: keep it
+      if (pendingOf(id)?.shared) r.game.shared = pendingOf(id)!.shared!;
       setGame(r.game);
       // Keep my side as typed while a save is pending (the server copy may be older)
-      setSides((old) => (pending.current && uid && old[uid] ? { ...r.sides, [uid]: old[uid] } : r.sides));
+      setSides((old) => (uid && (pending.current || pendingOf(id)?.side) && (old[uid] || pendingOf(id)?.side) ? { ...r.sides, [uid]: old[uid] ?? pendingOf(id)!.side! } : r.sides));
       if (!r.game.shared.revealed) {
         setPicks(await picksCount(id));
         setPick(await myPick(id));
@@ -231,11 +241,35 @@ export function LiveGamePage({ id }: { id: string }) {
     listDecks({ mine: uid, publicToo: true }).then(setDecks, () => setDecks([]));
     const stop = watchLiveGame(id, () => void load());
     const poll = window.setInterval(() => void load(), 15000);
+    const back = () => void load();
+    const gone = () => setOffline(true);
+    window.addEventListener('online', back);
+    window.addEventListener('offline', gone);
     return () => {
       stop();
       window.clearInterval(poll);
+      window.removeEventListener('online', back);
+      window.removeEventListener('offline', gone);
     };
   }, [id, ready, uid, load]);
+  // The chess clock ticks every second while it runs
+  const running = !!game?.shared.clock?.running;
+  useEffect(() => {
+    if (!running) return;
+    const iv = window.setInterval(() => setTick((x) => x + 1), 1000);
+    return () => window.clearInterval(iv);
+  }, [running]);
+  // +1 CP at the start of each command phase (each player adds it to their own side)
+  useEffect(() => {
+    if (!game || !uid) return;
+    const mineNow = sides[uid];
+    if (!mineNow) return;
+    const next = autoCp(game.shared, mineNow);
+    if (next) {
+      setSides((x) => ({ ...x, [uid]: next }));
+      void saveSide(id, next).then((r) => r === 'queued' && setOffline(true), () => undefined);
+    }
+  }, [game, sides, uid, id]);
   useEffect(() => setPageMeta({ title: game?.title ?? t('live.title'), noindex: true }), [game?.title, t]);
 
   if (game === undefined) return <div className="narrow"><span className="spinner" /></div>;
@@ -251,16 +285,22 @@ export function LiveGamePage({ id }: { id: string }) {
 
   const setShared = (next: Shared) => {
     setGame({ ...game, shared: next });
-    saveShared(id, next).catch(() => setError(t('score.saveError')));
+    saveShared(id, next).then((r) => setOffline(r === 'queued'), () => setError(t('score.saveError')));
   };
-  const setMine = (next: SideState) => {
+  const setMine = (next: SideState, fromUndo = false) => {
+    if (!fromUndo) undo.current = [...undo.current.slice(-19), mine];
     setSides((x) => ({ ...x, [uid]: next }));
     if (pending.current) window.clearTimeout(pending.current);
     pending.current = window.setTimeout(() => {
       pending.current = null;
-      saveSide(id, next).catch(() => setError(t('score.saveError')));
+      saveSide(id, next).then((r) => setOffline(r === 'queued'), () => setError(t('score.saveError')));
     }, 600);
   };
+  const undoLast = () => {
+    const prev = undo.current.pop();
+    if (prev) setMine(prev, true);
+  };
+  const now = Date.now();
   const nameOf = (w: Who) => sideOf(w).name || (w === me ? myName : t('live.opponent'));
   const p = primaries(s);
   const r = s.round - 1;
@@ -275,6 +315,7 @@ export function LiveGamePage({ id }: { id: string }) {
         </div>
       </div>
       {!game.guest_id && <Invite code={game.code} title={game.title} />}
+      {offline && <p className="notice small live-offline" role="status"><Icon name="bell" size={14} /> {t('live.offline')}</p>}
       {error && <p className="error" role="alert">{error}</p>}
 
       {/* Score banner */}
@@ -315,6 +356,34 @@ export function LiveGamePage({ id }: { id: string }) {
                 <select className="select" value={s.first} onChange={(e) => setShared({ ...s, first: e.target.value as Who, turn: e.target.value as Who })}>
                   <option value="host">{nameOf('host')}</option><option value="guest">{nameOf('guest')}</option>
                 </select></label>
+            </div>
+          )}
+          {me === 'host' && (
+            <div className="field-row wrap live-options">
+              <label className="check"><input type="checkbox" checked={!!s.cpAuto} onChange={(e) => setShared({ ...s, cpAuto: e.target.checked || undefined })} /> {t('live.opt.cpAuto')}</label>
+              <label className="check"><input type="checkbox" checked={!!s.discardCp} onChange={(e) => setShared({ ...s, discardCp: e.target.checked || undefined })} /> {t('live.opt.discardCp')}</label>
+              <label className="field"><span>{t('live.opt.objectives')}</span>
+                <select className="select" value={(s.objectives ?? []).length || 5} onChange={(e) => setShared({ ...s, objectives: Array(Number(e.target.value)).fill(null) })}>
+                  {[4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
+                </select></label>
+            </div>
+          )}
+          {deck && cardsOf(deck, 'secondary').some((c) => c.fixed) && (
+            <div className="field-row wrap">
+              <span className="small">{t('live.secMode')}</span>
+              <div className="segmented view-switch">
+                <button type="button" className={!mine.sec.fixed ? 'on' : ''} onClick={() => setMine(backToTactical(mine))}>{t('live.secTactical')}</button>
+                <button type="button" className={mine.sec.fixed ? 'on' : ''} onClick={() => setMine(chooseFixed(mine, cardsOf(deck, 'secondary').filter((c) => c.fixed).slice(0, 2).map((c) => c.id)))}>{t('live.secFixed')}</button>
+              </div>
+              {mine.sec.fixed && [0, 1].map((i) => (
+                <select key={i} className="select" aria-label={t('live.secFixed')} value={mine.sec.fixed?.[i] ?? ''} onChange={(e) => {
+                  const ids = [...(mine.sec.fixed ?? [])];
+                  ids[i] = e.target.value;
+                  setMine(chooseFixed(mine, ids.filter(Boolean)));
+                }}>
+                  {cardsOf(deck, 'secondary').filter((c) => c.fixed).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              ))}
             </div>
           )}
           {deck && cardsOf(deck, 'disposition').length > 0 && !s.revealed && (
@@ -383,7 +452,25 @@ export function LiveGamePage({ id }: { id: string }) {
             </div>
             <div className="field-row wrap">
               <button type="button" className="btn small ghost" onClick={() => setShared(prevPhase(s))}>← {t('live.back')}</button>
-              {!s.done && <button type="button" className="btn primary" onClick={() => setShared(nextPhase(s))}>{t('live.nextPhase')} →</button>}
+              {!s.done && <button type="button" className="btn primary" onClick={() => setShared(nextPhaseClock(s, Date.now()))}>{t('live.nextPhase')} →</button>}
+              <button type="button" className="btn small ghost" disabled={!undo.current.length} onClick={undoLast}><Icon name="undo" size={14} /> {t('live.undo')}</button>
+            </div>
+            <div className="live-clock" role="group" aria-label={t('live.clock')}>
+              {(['host', 'guest'] as const).map((w) => (
+                <button key={w} type="button" className={`live-clock-side ${s.clock?.running === w ? 'on' : ''}`} onClick={() => setShared(runClock(s, s.clock?.running === w ? null : w, Date.now()))}>
+                  <small>{nameOf(w)}</small>
+                  <b>{fmtClock(clockOf(s, w, now))}</b>
+                </button>
+              ))}
+            </div>
+            <div className="live-objectives" role="group" aria-label={t('live.objectives')}>
+              <small className="muted">{t('live.objectives')}</small>
+              {(s.objectives ?? Array(5).fill(null)).map((o, i) => (
+                <button key={i} type="button" className={`live-obj ${o ?? 'none'}`} title={o ? nameOf(o) : t('live.objNone')} aria-label={`${i + 1} · ${o ? nameOf(o) : t('live.objNone')}`} onClick={() => setShared(cycleObjective(s, i))}>
+                  {i + 1}
+                </button>
+              ))}
+              <small className="muted">{t('live.objHeld', { a: nameOf('host'), n: (s.objectives ?? []).filter((x) => x === 'host').length, b: nameOf('guest'), m: (s.objectives ?? []).filter((x) => x === 'guest').length })}</small>
             </div>
           </div>
 
@@ -414,6 +501,7 @@ export function LiveGamePage({ id }: { id: string }) {
             {deck && opp.sec.hand.length > 0 && <Secondaries side={opp} who={other(me)} shared={s} />}
           </section>
 
+          <UnitsTracker mine={mine} opp={opp} oppName={nameOf(other(me))} onChange={setMine} />
           <RoundsTable shared={s} host={sideOf('host')} guest={sideOf('guest')} names={[nameOf('host'), nameOf('guest')]} />
           <Stratagems gameId={id} phase={s.phase} />
         </>
@@ -448,7 +536,8 @@ function Secondaries({ side, who, shared, editable, onChange }: { side: SideStat
       <div className="field-row wrap">
         <strong>{t('live.secondaries')}</strong>
         <small className="muted">{t('live.left', { n: left })} · {t('live.scored', { n: side.sec.scored.length })}</small>
-        {editable && side.sec.hand.length < 2 && left > 0 && (
+        {side.sec.fixed && <span className="tag">{t('live.secFixed')}</span>}
+        {editable && !side.sec.fixed && side.sec.hand.length < 2 && left > 0 && (
           <button type="button" className="btn small" onClick={() => onChange?.(drawFor(shared, who, side))}><Icon name="plus" size={13} /> {t('live.draw')}</button>
         )}
       </div>
@@ -459,10 +548,10 @@ function Secondaries({ side, who, shared, editable, onChange }: { side: SideStat
           return (
             <div key={cid} className="card mission-card">
               <CardView card={c} deck={deck} />
-              {editable && (
+              {editable && !side.sec.fixed && (
                 <div className="field-row wrap">
                   <button type="button" className="btn small" onClick={() => onChange?.({ ...side, sec: scoreCard(side.sec, cid) })}>{t('live.achieved')}</button>
-                  <button type="button" className="btn small ghost" onClick={() => onChange?.({ ...side, sec: discardCard(side.sec, cid) })}>{t('live.discard')}</button>
+                  <button type="button" className="btn small ghost" onClick={() => onChange?.(discardFor(shared, side, cid))}>{t('live.discard')}{shared.discardCp ? ` (${t('live.plusCp')})` : ''}</button>
                 </div>
               )}
             </div>
@@ -470,6 +559,42 @@ function Secondaries({ side, who, shared, editable, onChange }: { side: SideStat
         })}
       </div>
     </div>
+  );
+}
+
+/** Units of my list (wounds lost, destroyed) and the opponent's, as they mark them. */
+function UnitsTracker({ mine, opp, oppName, onChange }: { mine: SideState; opp: SideState; oppName: string; onChange: (s: SideState) => void }) {
+  const t = useT();
+  if (!mine.units?.length && !opp.units?.length) return null;
+  const set = (k: string, patch: Partial<UnitTrack>) => onChange({ ...mine, units: (mine.units ?? []).map((u) => (u.k === k ? { ...u, ...patch } : u)) });
+  const alive = (l: UnitTrack[] = []) => l.filter((u) => !u.dead).length;
+  return (
+    <details className="card live-units" open>
+      <summary>{t('live.units')} · {alive(mine.units)}/{mine.units?.length ?? 0}{opp.units?.length ? ` · ${oppName} ${alive(opp.units)}/${opp.units.length}` : ''}</summary>
+      {!!mine.units?.length && (
+        <ul className="live-unit-list">
+          {mine.units.map((u) => (
+            <li key={u.k} className={u.dead ? 'dead' : ''}>
+              <span className="live-unit-name">{u.name}</span>
+              <span className="live-unit-w">
+                <button type="button" className="btn small ghost" aria-label={t('live.woundMinus')} disabled={u.dead || u.lost <= 0} onClick={() => set(u.k, { lost: u.lost - 1 })}>−</button>
+                <b>{u.lost}</b>{u.w ? <small>/{u.w}</small> : null}
+                <button type="button" className="btn small ghost" aria-label={t('live.woundPlus')} disabled={u.dead} onClick={() => set(u.k, { lost: u.lost + 1 })}>+</button>
+              </span>
+              <label className="check small"><input type="checkbox" checked={!!u.dead} onChange={(e) => set(u.k, { dead: e.target.checked || undefined })} /> {t('live.destroyed')}</label>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!!opp.units?.length && (
+        <>
+          <h3>{oppName}</h3>
+          <ul className="live-unit-list opp">
+            {opp.units.map((u) => <li key={u.k} className={u.dead ? 'dead' : ''}><span className="live-unit-name">{u.name}</span><small>{u.dead ? t('live.destroyed') : u.lost ? `−${u.lost}` : ''}</small></li>)}
+          </ul>
+        </>
+      )}
+    </details>
   );
 }
 
@@ -506,6 +631,17 @@ function RoundsTable({ shared, host, guest, names }: { shared: Shared; host: Sid
 function MyListPicker({ gameId, side, onChange }: { gameId: string; side: SideState; onChange: (s: SideState) => void }) {
   const t = useT();
   const decks = useHobby((h) => h.decks);
+  const armies = useHobby((h) => h.armies);
+  // The units of a list with their wounds (row "W" / "PV" of the card), to follow them during the game
+  const unitsOf = (d: LocalDeck | undefined): UnitTrack[] => {
+    if (!d) return [];
+    const all = armies.flatMap((a) => a.units);
+    return d.groups.flat().map((key) => {
+      const u = all.find((x) => x.id === unitOf(key, d.entries));
+      const wRow = u?.info?.find((r) => /^(w|pv|wounds)$/i.test(r.l.trim()) && /^\d+$/.test(String(r.v).trim()));
+      return u ? { k: key, name: u.name, w: wRow ? Number(String(wRow.v).trim()) : 0, lost: 0 } : null;
+    }).filter((x): x is UnitTrack => !!x).slice(0, 60);
+  };
   const [listId, setListId] = useState(() => {
     try {
       return localStorage.getItem(LIST_KEY(gameId)) ?? '';
@@ -522,7 +658,8 @@ function MyListPicker({ gameId, side, onChange }: { gameId: string; side: SideSt
         } catch {
           /* kept for this visit */
         }
-        onChange({ ...side, list: decks.find((d) => d.id === e.target.value)?.name });
+        const d = decks.find((x) => x.id === e.target.value);
+        onChange({ ...side, list: d?.name, units: unitsOf(d) });
       }}>
         <option value="">—</option>
         {decks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}

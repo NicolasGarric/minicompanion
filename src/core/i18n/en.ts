@@ -3599,6 +3599,23 @@ export const en = {
   "live.qrAlt": "QR code to join this game",
   "live.inviteText": "Join my game “{title}” on MiniCompanion",
   "live.joining": "Joining game {code}…",
+  "live.offline": "Offline: your changes are kept on this phone and sent when the network is back.",
+  "live.opt.cpAuto": "+1 CP for each player in each command phase",
+  "live.opt.discardCp": "Discarding a secondary gives 1 CP (once per turn, if your mission pack says so)",
+  "live.opt.objectives": "Objectives on the table",
+  "live.secMode": "My secondaries",
+  "live.secTactical": "Tactical (drawn)",
+  "live.secFixed": "Fixed",
+  "live.undo": "Undo",
+  "live.clock": "Chess clock",
+  "live.objectives": "Objectives",
+  "live.objNone": "nobody",
+  "live.objHeld": "{a} {n} · {b} {m}",
+  "live.plusCp": "+1 CP",
+  "live.units": "Units",
+  "live.woundMinus": "One wound less",
+  "live.woundPlus": "One more wound lost",
+  "live.destroyed": "Destroyed",
 } as const;
 
 export type MessageKey = keyof typeof en;

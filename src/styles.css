@@ -2515,3 +2515,20 @@ input[type='checkbox']:disabled { opacity: 0.45; cursor: default; }
 .live-invite .live-code { margin: 0; display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
 .live-qr { width: 10rem; height: 10rem; border: 3px solid var(--ink2); background: #fffaf0; image-rendering: pixelated; }
 @media (max-width: 34rem) { .live-qr { margin-inline: auto; width: 12rem; height: 12rem; } }
+/* Live game: clock, objectives, units, offline (2026-12-03) */
+.live-offline { margin: 0; }
+.live-options { align-items: center; }
+.live-clock { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.live-clock-side { display: grid; justify-items: center; gap: 0.1rem; padding: 0.5rem; min-height: 44px; border: 2px solid var(--ink2); background: var(--surface); color: var(--ink2); cursor: pointer; }
+.live-clock-side b { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.live-clock-side.on { background: var(--ink2); color: var(--paper); box-shadow: 4px 4px 0 var(--ink1); }
+.live-objectives { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.live-obj { width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--ink2); font-family: var(--display); cursor: pointer; background: var(--paper); color: var(--ink2); }
+.live-obj.host { background: #3b82f6; color: #fff; }
+.live-obj.guest { background: var(--ink1); color: #fff; }
+.live-units summary { cursor: pointer; font-weight: 700; }
+.live-unit-list { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.35rem; }
+.live-unit-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.35rem 0; border-bottom: 1px solid var(--border); }
+.live-unit-list li.dead .live-unit-name { text-decoration: line-through; opacity: 0.6; }
+.live-unit-name { flex: 1 1 10rem; font-weight: 700; }
+.live-unit-w { display: inline-flex; align-items: center; gap: 0.3rem; font-variant-numeric: tabular-nums; }

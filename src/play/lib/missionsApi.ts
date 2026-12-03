@@ -84,7 +84,60 @@ export async function joinLiveGame(code: string): Promise<string> {
   return r.data as string;
 }
 
-export async function loadLiveGame(id: string): Promise<{ game: LiveGame; sides: Record<string, SideState> } | null> {
+/* ---------- offline (2026-12-03): last copy kept on the device, changes queued until the network is back ---------- */
+
+const CACHE = (id: string) => `cf.live.cache.${id}`;
+const PENDING = (id: string) => `cf.live.pending.${id}`;
+type Pending = { shared?: Shared; side?: SideState };
+const readJson = <T,>(key: string): T | null => {
+  try {
+    const v = localStorage.getItem(key);
+    return v ? (JSON.parse(v) as T) : null;
+  } catch {
+    return null;
+  }
+};
+const writeJson = (key: string, v: unknown) => {
+  try {
+    if (v == null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(v));
+  } catch {
+    /* storage full or blocked */
+  }
+};
+/** A failure that means "no network" (then the change waits), not a refusal of the server. */
+const offlineError = (e: unknown) => !navigator.onLine || /fetch|network|load failed/i.test(String((e as { message?: string })?.message ?? e));
+
+export const pendingOf = (id: string) => readJson<Pending>(PENDING(id));
+const queue = (id: string, patch: Pending) => writeJson(PENDING(id), { ...(pendingOf(id) ?? {}), ...patch });
+
+/** Sends what waited while offline; true when nothing is left. */
+export async function flushPending(id: string): Promise<boolean> {
+  const p = pendingOf(id);
+  if (!p) return true;
+  try {
+    if (p.shared) await sendShared(id, p.shared);
+    if (p.side) await sendSide(id, p.side);
+    writeJson(PENDING(id), null);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function loadLiveGame(id: string): Promise<{ game: LiveGame; sides: Record<string, SideState>; offline?: boolean } | null> {
+  try {
+    const r = await loadLiveGameOnline(id);
+    if (r) writeJson(CACHE(id), r);
+    return r;
+  } catch (e) {
+    const cached = readJson<{ game: LiveGame; sides: Record<string, SideState> }>(CACHE(id));
+    if (cached && offlineError(e)) return { game: { ...cached.game, shared: cleanShared(cached.game.shared) }, sides: cached.sides, offline: true };
+    throw e;
+  }
+}
+
+async function loadLiveGameOnline(id: string): Promise<{ game: LiveGame; sides: Record<string, SideState> } | null> {
   const [g, s] = await Promise.all([
     db().from('play_sessions').select(COLS).eq('id', id).maybeSingle(),
     db().from('play_session_sides').select('player_id, data').eq('session_id', id),
@@ -97,15 +150,38 @@ export async function loadLiveGame(id: string): Promise<{ game: LiveGame; sides:
   return { game: gameOf(g.data as SessionRow), sides };
 }
 
-export async function saveShared(id: string, shared: Shared): Promise<void> {
+async function sendShared(id: string, shared: Shared): Promise<void> {
   const r = await db().from('play_sessions').update({ data: shared }).eq('id', id);
   if (r.error) throw r.error;
 }
 
-export async function saveSide(id: string, side: SideState): Promise<void> {
-  const uid = (await db().auth.getUser()).data.user?.id;
+async function sendSide(id: string, side: SideState): Promise<void> {
+  const uid = (await db().auth.getSession()).data.session?.user.id;
   const r = await db().from('play_session_sides').upsert({ session_id: id, player_id: uid, data: side }, { onConflict: 'session_id,player_id' });
   if (r.error) throw r.error;
+}
+
+/** Saves the shared state; offline, it waits on the device ('queued') and is sent when the network is back. */
+export async function saveShared(id: string, shared: Shared): Promise<'saved' | 'queued'> {
+  try {
+    await sendShared(id, shared);
+    return 'saved';
+  } catch (e) {
+    if (!offlineError(e)) throw e;
+    queue(id, { shared });
+    return 'queued';
+  }
+}
+
+export async function saveSide(id: string, side: SideState): Promise<'saved' | 'queued'> {
+  try {
+    await sendSide(id, side);
+    return 'saved';
+  } catch (e) {
+    if (!offlineError(e)) throw e;
+    queue(id, { side });
+    return 'queued';
+  }
 }
 
 export async function deleteLiveGame(id: string): Promise<void> {

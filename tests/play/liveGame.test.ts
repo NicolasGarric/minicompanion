@@ -68,3 +68,52 @@ test('stored states are cleaned', () => {
   assert.deepEqual(side.primary, [1, 0, 0, 0, 0]);
   assert.deepEqual(side.sec.hand, ['a']);
 });
+
+import { autoCp, chooseFixed, clockOf, cycleObjective, discardFor, fmtClock, nextPhaseClock, runClock } from '../../src/play/lib/liveGame.ts';
+
+test('+1 CP once per command phase, discard for CP once per turn', () => {
+  let s = { ...newShared('strike'), started: true };
+  let side = newSide('Ana');
+  side = autoCp(s, side)!;
+  assert.equal(side.cp, 1);
+  assert.equal(autoCp(s, side), null, 'not twice in the same command phase');
+  s = { ...s, phase: 'movement' as const };
+  assert.equal(autoCp(s, side), null);
+  s = { ...s, discardCp: true };
+  side = { ...side, sec: { ...side.sec, hand: ['a', 'b'] } };
+  side = discardFor(s, side, 'a');
+  assert.equal(side.cp, 2);
+  side = discardFor(s, side, 'b');
+  assert.equal(side.cp, 2, 'once per turn');
+  assert.deepEqual(side.sec.discarded, ['a', 'b']);
+});
+
+test('fixed secondaries stay in hand and are never drawn', () => {
+  const s = { ...newShared('strike'), deck };
+  let side = chooseFixed(newSide('Ana'), ['s1', 's3']);
+  side = drawFor(s, 'host', side);
+  assert.deepEqual(side.sec.hand, ['s1', 's3']);
+});
+
+test('chess clock follows the turn and pauses', () => {
+  let s = runClock(newShared('strike'), 'host', 1000);
+  assert.equal(clockOf(s, 'host', 6000), 5000);
+  s = { ...s, phase: 'fight' as const };
+  s = nextPhaseClock(s, 11000);
+  assert.equal(s.turn, 'guest');
+  assert.equal(s.clock?.running, 'guest');
+  assert.equal(clockOf(s, 'host', 20000), 10000);
+  assert.equal(clockOf(s, 'guest', 20000), 9000);
+  s = runClock(s, null, 21000);
+  assert.equal(clockOf(s, 'guest', 99999), 10000);
+  assert.equal(fmtClock(3725000), '1:02:05');
+  assert.equal(fmtClock(65000), '1:05');
+});
+
+test('objectives cycle between nobody and the two players', () => {
+  let s = newShared('strike');
+  s = cycleObjective(s, 2);
+  assert.equal(s.objectives?.[2], 'host');
+  s = cycleObjective(cycleObjective(s, 2), 2);
+  assert.equal(s.objectives?.[2], null);
+});
