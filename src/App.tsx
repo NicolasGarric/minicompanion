@@ -50,6 +50,7 @@ const Challenges = page(() => import('./paint/pages/Challenges'), 'Challenges');
 const SharedDeck = page(() => import('./paint/components/DeckCards'), 'SharedDeck');
 const TableGen = page(() => import('./play/pages/TableGen'), 'TableGen');
 const RulesLinks = page(() => import('./play/pages/RulesLinks'), 'RulesLinks');
+const GameStart = page(() => import('./play/pages/GameStart'), 'GameStart');
 const ColosseumPage = page(() => import('./play/pages/Colosseum'), 'ColosseumPage');
 const MissionDeckPage = page(() => import('./play/pages/MissionDecks'), 'MissionDeckPage');
 const MissionDecks = page(() => import('./play/pages/MissionDecks'), 'MissionDecks');
@@ -144,6 +145,7 @@ function Page({ route }: { route: Route }) {
     case 'play.colosseum': return <ColosseumPage />;
     case 'play.missions': return <MissionDecks />;
     case 'play.missionDeck': return <MissionDeckPage id={route.params.id ?? ''} />;
+    case 'play.start': return <GameStart />;
     case 'play.live': return <LiveGames />;
     case 'play.liveGame': return <LiveGamePage id={route.params.id ?? ''} />;
     case 'play.liveJoin': return <LiveGameJoin code={route.params.code ?? ''} />;

@@ -6,6 +6,9 @@ import { requireSignIn, useSession } from '../../core/auth/session';
 import { GameCard } from '../components/GameCard';
 import { myGames, playError, type Game, type JoinStatus } from '../lib/games';
 import { closePost, listPosts, type LfgPost } from '../lib/social';
+import { myLiveGames, type LiveGame } from '../lib/missionsApi';
+import { listSheets, type StoredSheet } from '../lib/scoreSheetsApi';
+import { seriesState } from '../lib/scoreSheet';
 
 /** The games I host and the ones I asked to join, upcoming first, then past ones. */
 export function MyGames() {
@@ -34,8 +37,9 @@ export function MyGames() {
     <div className="narrow">
       <div className="page-head">
         <h1>{t('mine.title')}</h1>
-        <a className="btn primary" href="/play/new">{t('quick.create')}</a>
+        <a className="btn primary" href="/play/start">{t('start.cta')}</a>
       </div>
+      <OtherGames />
       {error && <p className="error" role="alert">{t(k(`games.error.${error}`))}</p>}
       {!data && !error && <span className="spinner" />}
       {data && (
@@ -80,5 +84,55 @@ export function MyGames() {
         </>
       )}
     </div>
+  );
+}
+
+/** Every kind of game in one place (2026-12-03): live 40k games and score sheets, above the meet-ups. */
+function OtherGames() {
+  const t = useT();
+  const signedIn = useSession((x) => !!x.session);
+  const [live, setLive] = useState<LiveGame[]>([]);
+  const [sheets, setSheets] = useState<StoredSheet[]>([]);
+  useEffect(() => {
+    if (signedIn) myLiveGames().then(setLive, () => setLive([]));
+    listSheets(signedIn).then(setSheets, () => setSheets([]));
+  }, [signedIn]);
+  if (!live.length && !sheets.length) return null;
+  return (
+    <section className="mine-other">
+      {live.length > 0 && (
+        <>
+          <h2>{t('nav.play.live')}</h2>
+          <ul className="score-list">
+            {live.slice(0, 6).map((g) => (
+              <li key={g.id}>
+                <a className="card score-item" href={`/play/live/${g.id}`}>
+                  <strong>{g.title}</strong>
+                  <small className="muted">{t(k(`live.mode.${g.shared.mode}`))} · {g.shared.done ? t('live.over') : g.shared.started ? t('live.roundN', { n: g.shared.round }) : t('live.setup')}</small>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {sheets.length > 0 && (
+        <>
+          <h2>{t('nav.play.score')}</h2>
+          <ul className="score-list">
+            {sheets.slice(0, 6).map((x) => {
+              const st = seriesState(x.sheet);
+              return (
+                <li key={x.id}>
+                  <a className="card score-item" href={`/play/score/${x.id}`}>
+                    <strong>{x.sheet.title}</strong>
+                    <span>{x.sheet.players[0]} <b>{st.wins[0]} – {st.wins[1]}</b> {x.sheet.players[1]}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }

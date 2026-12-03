@@ -12,6 +12,10 @@ import { UnitCardEditor } from '../components/UnitCardEditor';
 import { AddUnitForm } from '../components/AddUnitForm';
 import { PileSyncBanner } from '../components/PileSync';
 import { removeRemotePhotos } from '../hobby/sync';
+import { unitOf } from '../hobby/entries';
+import { ArmyRulesModal, RulesBook } from '../../play/components/RulesPanel';
+import { ArmyFileImport } from '../../play/components/ArmyFileImport';
+import { listRules } from '../hobby/rules';
 
 /**
  * "My pile": every army as a big halftone gauge (painted miniatures / all miniatures), then the
@@ -100,7 +104,9 @@ export function ArmyPage({ id }: { id: string }) {
   const t = useT();
   const army = useHobby((s) => s.armies.find((a) => a.id === id));
   const { updateArmy, removeArmy } = useHobby.getState();
-  const [tab, setTab] = useState<'list' | 'deck'>(() => (location.search.includes('tab=deck') ? 'deck' : 'list'));
+  // One page per army (2026-12-03): units, cards, lists and rules; painting progress at the top
+  type ArmyTab = 'list' | 'deck' | 'lists' | 'rules';
+  const [tab, setTab] = useState<ArmyTab>(() => (['deck', 'lists', 'rules'].find((x) => location.search.includes(`tab=${x}`)) as ArmyTab | undefined) ?? 'list');
   const [editing, setEditing] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -136,11 +142,15 @@ export function ArmyPage({ id }: { id: string }) {
       <p className="hint">{t('pile.paintedOf', { painted: s.painted, figures: s.figures })}{s.points ? ` · ${s.points} ${t('pile.pts')}` : ''}</p>
 
       <div className="segmented view-switch" role="tablist">
-        <button role="tab" aria-selected={tab === 'list'} className={tab === 'list' ? 'on' : ''} onClick={() => setTab('list')}>{t('pile.tabList')}</button>
-        <button role="tab" aria-selected={tab === 'deck'} className={tab === 'deck' ? 'on' : ''} onClick={() => setTab('deck')}>{t('pile.tabDeck')}</button>
+        {(['list', 'deck', 'lists', 'rules'] as ArmyTab[]).map((x) => (
+          <button key={x} role="tab" aria-selected={tab === x} className={tab === x ? 'on' : ''} onClick={() => {
+            setTab(x);
+            history.replaceState(null, '', x === 'list' ? location.pathname : `${location.pathname}?tab=${x}`);
+          }}>{t(k(`pile.tab.${x}`))}</button>
+        ))}
       </div>
 
-      {tab === 'list' ? (
+      {tab === 'lists' ? <ArmyLists army={army} /> : tab === 'rules' ? <ArmyRulesTab army={army} /> : tab === 'list' ? (
         <>
           <AddUnitForm army={army} />
           {army.units.length === 0 ? <p className="hint">{t('pile.noUnits')}</p> : (
@@ -166,6 +176,52 @@ export function ArmyPage({ id }: { id: string }) {
 
       {unit && <UnitDialog army={army} unit={unit} onClose={() => setEditing(null)} />}
     </div>
+  );
+}
+
+/** Lists that use units of this army. */
+function ArmyLists({ army }: { army: Army }) {
+  const t = useT();
+  const decks = useHobby((x) => x.decks);
+  const ids = new Set(army.units.map((u) => u.id));
+  const mine = decks.filter((d) => d.groups.flat().some((key) => ids.has(unitOf(key, d.entries))));
+  return (
+    <section className="army-lists">
+      <a className="btn" href="/paint/decks"><Icon name="plus" size={15} /> {t('pile.newList')}</a>
+      {mine.length === 0 ? <p className="hint">{t('pile.noLists')}</p> : (
+        <ul className="score-list">
+          {mine.map((d) => (
+            <li key={d.id}>
+              <a className="card score-item" href={`/paint/decks/${d.id}`}>
+                <strong>{d.name}</strong>
+                <small className="muted">{t('pile.listUnits', { n: d.groups.flat().length })}{d.limit ? ` · ${d.limit} ${t('pile.pts')}` : ''}</small>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Rules of the army (imported or typed): read here, edit or import a file. */
+function ArmyRulesTab({ army }: { army: Army }) {
+  const t = useT();
+  const [editing, setEditing] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [q, setQ] = useState('');
+  const blocks = listRules(army.rules, (army.rules?.detachments ?? []).map((d) => d.id));
+  return (
+    <section className="army-rules">
+      <div className="field-row wrap">
+        <button type="button" className="btn" onClick={() => setEditing(true)}><Icon name="book" size={15} /> {t('pile.rulesEdit')}</button>
+        <button type="button" className="btn ghost" onClick={() => setImporting(true)}><Icon name="upload" size={15} /> {t('pile.rulesImport')}</button>
+        {blocks.length > 0 && <input className="text-input" type="search" value={q} placeholder={t('missions.search')} aria-label={t('missions.search')} onChange={(e) => setQ(e.target.value)} />}
+      </div>
+      {blocks.length ? <RulesBook blocks={blocks} q={q} scope={`a:${army.id}`} /> : <p className="hint">{t('pile.noRules')}</p>}
+      {editing && <ArmyRulesModal army={army} onClose={() => setEditing(false)} />}
+      {importing && <ArmyFileImport army={army} onClose={() => setImporting(false)} />}
+    </section>
   );
 }
 

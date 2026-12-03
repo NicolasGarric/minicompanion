@@ -41,6 +41,7 @@ export type RouteName =
   | 'play.live'
   | 'play.liveGame'
   | 'play.liveJoin'
+  | 'play.start'
   | 'play.score'
   | 'play.scoreSheet'
   | 'play.campaigns'
@@ -122,6 +123,7 @@ const ROUTES: { pattern: string; name: RouteName; section: Section }[] = [
   { pattern: 'play/colosseum', name: 'play.colosseum', section: 'play' },
   { pattern: 'play/missions', name: 'play.missions', section: 'play' },
   { pattern: 'play/missions/:id', name: 'play.missionDeck', section: 'play' },
+  { pattern: 'play/start', name: 'play.start', section: 'play' },
   { pattern: 'play/live', name: 'play.live', section: 'play' },
   { pattern: 'play/live/join/:code', name: 'play.liveJoin', section: 'play' },
   { pattern: 'play/live/:id', name: 'play.liveGame', section: 'play' },

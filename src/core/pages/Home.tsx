@@ -5,6 +5,8 @@ import { APP_NAME } from '../brand';
 import { navigate } from '../router';
 import { SuggestButton } from '../feedback/Suggest';
 import { startRisoTable, type RisoTable, type Spot } from '../visual/risoTable';
+import { useSession } from '../auth/session';
+import { useUnread } from '../social/unread';
 
 /**
  * Platform home (2026-12-03, owner: "keep the creative coding, make it lead players to the other
@@ -102,6 +104,7 @@ export function Home() {
         </div>
       </section>
 
+      <HomeDashboard />
       <ol className="journey">
         {JOURNEY.map((s, i) => (
           <li key={s.id}>
@@ -115,5 +118,50 @@ export function Home() {
         ))}
       </ol>
     </div>
+  );
+}
+
+/**
+ * Signed in (2026-12-03): the game in progress or the next one, and what is waiting (notifications,
+ * messages). The game data is loaded on demand so the home page stays light.
+ */
+function HomeDashboard() {
+  const t = useT();
+  const signedIn = useSession((x) => !!x.session);
+  const unread = useUnread((x) => x.notifications);
+  const [live, setLive] = useState<{ id: string; title: string; round: number; started: boolean } | null>(null);
+  const [next, setNext] = useState<{ id: string; when: string; what: string } | null>(null);
+  useEffect(() => {
+    if (!signedIn) return;
+    void import('../../play/lib/missionsApi').then((m) => m.myLiveGames()).then((list) => {
+      const g = list.find((x) => !x.shared.done);
+      setLive(g ? { id: g.id, title: g.title, round: g.shared.round, started: !!g.shared.started } : null);
+    }, () => setLive(null));
+    const uid = useSession.getState().session?.user.id;
+    if (uid) void import('../../play/lib/games').then((m) => m.myGames(uid)).then((d) => {
+      const now = Date.now();
+      const g = [...d.hosted, ...d.joined].filter((x) => new Date(x.starts_at).getTime() > now).sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0];
+      setNext(g ? { id: g.id, when: new Date(g.starts_at).toLocaleString(), what: g.game_system } : null);
+    }, () => setNext(null));
+  }, [signedIn]);
+  if (!signedIn) return null;
+  return (
+    <section className="home-dash">
+      <a className="card home-dash-item" href={live ? `/play/live/${live.id}` : '/play/start'}>
+        <Icon name="target" size={20} />
+        <strong>{live ? live.title : t('home.dash.noGame')}</strong>
+        <span>{live ? (live.started ? t('live.roundN', { n: live.round }) : t('live.setup')) : t('home.dash.start')}</span>
+      </a>
+      <a className="card home-dash-item" href={next ? `/play/game/${next.id}` : '/play/quick'}>
+        <Icon name="calendar" size={20} />
+        <strong>{next ? next.what : t('home.dash.noNext')}</strong>
+        <span>{next ? next.when : t('home.dash.find')}</span>
+      </a>
+      <div className="card home-dash-item">
+        <Icon name="bell" size={20} />
+        <a href="/notifications"><strong>{t('home.dash.notifs', { n: unread })}</strong></a>
+        <span><a href="/messages">{t('msg.title')}</a></span>
+      </div>
+    </section>
   );
 }

@@ -83,13 +83,40 @@ export function AccountButton() {
         <Icon name="bell" size={20} />
         {unread > 0 && <span className="badge-count">{unread > 9 ? '9+' : unread}</span>}
       </a>
-      <a className="account-btn" href="/account" aria-label={t('nav.account')}>
-        <Avatar name={profile?.display_name ?? session.user.email ?? '?'} size={30} />
-      </a>
-      <a className="header-icon" href="/signout" aria-label={t('auth.signout')} title={t('auth.signout')}>
-        <Icon name="logout" size={20} />
-      </a>
+      <AccountMenu name={profile?.display_name ?? session.user.email ?? '?'} handle={profile?.handle} />
     </>
+  );
+}
+
+/** The account menu (2026-12-03): account, public profile, level, player card, year, stats, sign out. */
+function AccountMenu({ name, handle }: { name: string; handle?: string | null }) {
+  const t = useT();
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (e: MouseEvent) => {
+      if (ref.current?.open && !ref.current.contains(e.target as Node)) ref.current.open = false;
+    };
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, []);
+  const year = new Date().getFullYear();
+  const items: { href: string; label: string }[] = [
+    { href: '/account', label: t('nav.account') },
+    ...(handle ? [{ href: `/u/${handle}`, label: t('nav.myProfile') }] : []),
+    { href: '/me/level', label: t('level.title') },
+    { href: '/me/card', label: t('card.title') },
+    { href: '/me/year', label: t('year.title', { year }) },
+    { href: '/stats', label: t('stats.title') },
+  ];
+  return (
+    <details className="account-menu" ref={ref}>
+      <summary className="account-btn" aria-label={t('nav.account')}><Avatar name={name} size={30} /></summary>
+      <div className="create-pop" role="menu">
+        <strong className="account-name">{name}</strong>
+        {items.map((x) => <a key={x.href} role="menuitem" href={x.href} onClick={() => ref.current && (ref.current.open = false)}>{x.label}</a>)}
+        <a role="menuitem" href="/signout" className="danger-link"><Icon name="logout" size={16} /> {t('auth.signout')}</a>
+      </div>
+    </details>
   );
 }
 
@@ -163,7 +190,7 @@ const AREAS: NavArea[] = [
         items: [
           { href: '/play/live', key: 'nav.play.live', active: is('play.live', 'play.liveGame', 'play.liveJoin') },
           { href: '/play/quick', key: 'nav.play.quick', active: is('play.quick', 'play.game', 'play.new') },
-          { href: '/play/mine', key: 'nav.play.mine', active: is('play.mine') },
+          { href: '/play/mine', key: 'nav.play.mine', active: is('play.mine', 'play.start') },
           { href: '/play/score', key: 'nav.play.score', active: is('play.score', 'play.scoreSheet') },
           { href: '/play/colosseum', key: 'colo.title', active: is('play.colosseum') },
         ],
@@ -207,6 +234,7 @@ const groupOf = (a: NavArea, r: Route) => a.groups.find((g) => g.items.some((n) 
 
 /** The "Create" menu: one place to start anything. */
 const CREATE: { href: string; key: MessageKey; icon: string }[] = [
+  { href: '/play/start', key: 'create.game', icon: 'plus' },
   { href: '/play/live', key: 'create.live', icon: 'target' },
   { href: '/play/new', key: 'create.meetup', icon: 'calendar' },
   { href: '/play/score', key: 'create.score', icon: 'chart' },
