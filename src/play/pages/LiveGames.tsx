@@ -11,12 +11,12 @@ import { useListContext } from '../components/ListBuilder';
 import { cardsOf, remaining, scoreCard, shuffle, type MissionCard } from '../lib/missionDeck';
 import { unitOf } from '../../paint/hobby/entries';
 import {
-  autoCp, backToTactical, CAPS, chooseFixed, clockOf, cycleObjective, discardFor, drawFor, fmtClock, MODES, newShared, newSide, nextPhaseClock, other, PHASES,
+  autoCp, backToTactical, CAPS, chooseFixed, clockOf, cycleObjective, discardFor, drawFor, fmtClock, MODES, newSide, nextPhaseClock, other, PHASES,
   prevPhase, primaries, ROUNDS, runClock, secondarySide, toScoreSheet, totals,
-  type Mode, type Shared, type SideState, type UnitTrack, type Who,
+  type Shared, type SideState, type UnitTrack, type Who,
 } from '../lib/liveGame';
 import {
-  createLiveGame, deleteLiveGame, flushPending, joinLiveGame, listDecks, loadLiveGame, myLiveGames, myPick, pendingOf, pickDisposition, picksCount, saveShared, saveSide, watchLiveGame, whoAmI,
+  deleteLiveGame, flushPending, joinLiveGame, listDecks, loadLiveGame, myLiveGames, myPick, pendingOf, pickDisposition, picksCount, saveShared, saveSide, watchLiveGame, whoAmI,
   type LiveGame, type StoredDeck,
 } from '../lib/missionsApi';
 import { createSheet } from '../lib/scoreSheetsApi';
@@ -36,8 +36,6 @@ export function LiveGames() {
   const ready = useSession((s) => s.ready);
   const uid = useSession((s) => s.session?.user.id ?? null);
   const [games, setGames] = useState<LiveGame[] | null>(null);
-  const [decks, setDecks] = useState<StoredDeck[]>([]);
-  const [f, setF] = useState({ title: '', mode: 'strike' as Mode, deck: '' });
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setPageMeta({ title: t('live.title'), description: t('live.lead'), noindex: true }), [t]);
@@ -48,19 +46,7 @@ export function LiveGames() {
       return;
     }
     myLiveGames().then(setGames, () => setGames([]));
-    listDecks({ mine: uid, publicToo: true }).then(setDecks, () => setDecks([]));
   }, [ready, uid]);
-  const create = async () => {
-    if (!uid) return requireSignIn();
-    setError(null);
-    try {
-      const deck = decks.find((d) => d.id === f.deck)?.deck;
-      const id = await createLiveGame(f.title.trim() || t(k(`live.mode.${f.mode}`)), { ...newShared(f.mode), ...(deck ? { deck } : null) });
-      navigate(`play/live/${id}`);
-    } catch (e) {
-      setError((e as { message?: string }).message ?? 'error');
-    }
-  };
   const join = async () => {
     if (!uid) return requireSignIn();
     setError(null);
@@ -80,24 +66,11 @@ export function LiveGames() {
         </div>
       </div>
       {!uid && ready && <p className="hint">{t('live.signIn')}</p>}
-      <form className="card score-new" onSubmit={(e) => { e.preventDefault(); void create(); }}>
+      <section className="card score-new">
         <h2>{t('live.new')}</h2>
-        <div className="field-grid">
-          <label className="field"><span>{t('score.title')}</span>
-            <input className="text-input" value={f.title} maxLength={80} placeholder={t(k(`live.mode.${f.mode}`))} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
-          <label className="field"><span>{t('live.mode')}</span>
-            <select className="select" value={f.mode} onChange={(e) => setF({ ...f, mode: e.target.value as Mode })}>
-              {(Object.keys(MODES) as Mode[]).map((m) => <option key={m} value={m}>{t(k(`live.mode.${m}`))}</option>)}
-            </select></label>
-          <label className="field"><span>{t('live.deck')}</span>
-            <select className="select" value={f.deck} onChange={(e) => setF({ ...f, deck: e.target.value })}>
-              <option value="">{t('live.noDeck')}</option>
-              {decks.map((d) => <option key={d.id} value={d.id}>{d.deck.name}{d.owner_id !== uid ? ` (${t('missions.public')})` : ''}</option>)}
-            </select></label>
-        </div>
-        <p className="hint small">{t('live.deckHint')} <a href="/play/missions">{t('missions.title')}</a></p>
-        <button className="btn primary"><Icon name="plus" size={15} /> {t('live.create')}</button>
-      </form>
+        <p className="hint">{t('live.newFromGame')}</p>
+        <a className="btn primary" href="/play/new"><Icon name="plus" size={15} /> {t('start.quick')}</a>
+      </section>
       <form className="card score-new" onSubmit={(e) => { e.preventDefault(); void join(); }}>
         <h2>{t('live.join')}</h2>
         <div className="field-row wrap">
@@ -153,7 +126,7 @@ export function LiveGameJoin({ code }: { code: string }) {
     <div className="narrow score-page">
       <h1>{t('live.join')}</h1>
       {error ? <p className="error" role="alert">{error}</p> : <p className="hint"><span className="spinner" /> {t('live.joining', { code: code.toUpperCase() })}</p>}
-      <a href="/play/live">← {t('live.title')}</a>
+      <a href="/play/quick">← {t('nav.play.quick')}</a>
     </div>
   );
 }
@@ -273,7 +246,7 @@ export function LiveGamePage({ id }: { id: string }) {
   useEffect(() => setPageMeta({ title: game?.title ?? t('live.title'), noindex: true }), [game?.title, t]);
 
   if (game === undefined) return <div className="narrow"><span className="spinner" /></div>;
-  if (!game || !uid) return <div className="narrow"><p className="hint">{t('live.notFound')}</p><a href="/play/live">← {t('live.title')}</a></div>;
+  if (!game || !uid) return <div className="narrow"><p className="hint">{t('live.notFound')}</p><a href="/play/quick">← {t('nav.play.quick')}</a></div>;
   const me = whoAmI(game, uid) as Who;
   const s = game.shared;
   const idOf = (w: Who) => (w === 'host' ? game.host_id : game.guest_id);
@@ -307,7 +280,7 @@ export function LiveGamePage({ id }: { id: string }) {
 
   return (
     <div className="narrow score-page live-page">
-      <a href="/play/live" className="small">← {t('live.title')}</a>
+      <a href="/play/quick" className="small">← {t('nav.play.quick')}</a>
       <div className="page-head">
         <div>
           <h1>{game.title}</h1>

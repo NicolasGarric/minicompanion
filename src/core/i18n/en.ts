@@ -3447,9 +3447,9 @@ export const en = {
   "nav.group.resources": "Resources",
   "nav.play.myLists": "My lists",
   "nav.play.cards": "Cards",
-  "nav.play.live": "40k game",
+  "nav.play.live": "Live games",
   "nav.play.missions": "Mission decks",
-  "live.title": "Live 40k game",
+  "live.title": "Live game",
   "live.lead": "Each player on their own phone: mission, dispositions revealed together, rounds and phases, CP, VP and secondary cards, synced live.",
   "live.signIn": "Sign in to start or join a live game.",
   "live.new": "New game",
@@ -3584,7 +3584,7 @@ export const en = {
   "nav.create": "Create",
   "nav.menu": "Menu",
   "nav.close": "Close",
-  "create.live": "Live 40k game",
+  "create.live": "Live game",
   "create.meetup": "Public game (find an opponent)",
   "create.score": "Score sheet (BO3 / BO5)",
   "create.list": "Army list",
@@ -3947,6 +3947,9 @@ export const en = {
   "blocks.tplHint": "Picking a template adds the empty blocks it needs and uses it for this unit's card.",
   "blocks.tplHintNew": "Picking a template adds the empty blocks it needs; choose it for the unit in",
   "tpl.notInstalled": "The account table for templates is missing (migration 39 not applied yet): your templates are kept on this device for now.",
+  "live.newFromGame": "Every game is now created from Quick play (or Competitive), with its match settings; open it and press \"Play it live\" to follow it on both phones.",
+  "quick.myLive": "My live games in progress",
+  "quick.liveTag": "Live",
 } as const;
 
 export type MessageKey = keyof typeof en;

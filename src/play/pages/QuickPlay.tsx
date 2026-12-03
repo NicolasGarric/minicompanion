@@ -11,6 +11,7 @@ import { LfgPanel } from '../components/LfgPanel';
 import { formatWhen } from '../components/GameCard';
 import { recentResults, type RecentResult } from '../lib/social';
 import { PlayHome } from './PlayHome';
+import { myLiveGames, type LiveGame } from '../lib/missionsApi';
 
 /**
  * Quick play: upcoming public games that are not competitive, filtered by game, format and place.
@@ -105,6 +106,7 @@ export function QuickPlay({ competitive = false, initial }: { competitive?: bool
         <LfgPanel filters={filters} />
       ) : (
         <>
+          {!competitive && session && <MyLive />}
           {error && <p className="error" role="alert">{t(k(`games.error.${error}`))}</p>}
           {!games && !error && <span className="spinner" />}
           {games?.length === 0 && <p className="hint">{t('quick.none')}</p>}
@@ -165,6 +167,37 @@ function RecentResults() {
               <span className="game-when">{formatWhen(game.starts_at, lang)}</span>
               <span className="game-where muted">{[game.city, countryName(game.country, lang)].filter(Boolean).join(', ')}</span>
               {rows[0] && rows[1]?.placement !== rows[0].placement && <span className="game-tags"><span className="tag ok"><Icon name="trophy" size={12} /> {rows[0].name}</span></span>}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** My live games in progress (also those started on their own, before every game went through Quick play). */
+function MyLive() {
+  const t = useT();
+  const [list, setList] = useState<LiveGame[]>([]);
+  useEffect(() => {
+    myLiveGames().then((l) => setList(l.filter((g) => !g.shared.done)), () => undefined);
+  }, []);
+  if (!list.length) return null;
+  return (
+    <section className="my-live">
+      <h2>{t('quick.myLive')}</h2>
+      <ul className="game-list">
+        {list.map((g) => (
+          <li key={g.id}>
+            <a className="game-card" href={`/play/live/${g.id}`}>
+              <span className="game-what">
+                <strong>{g.title}</strong>
+                <small className="muted">{t(k(`live.mode.${g.shared.mode}`))} · {g.shared.started ? t('live.roundN', { n: g.shared.round }) : t('live.setup')}</small>
+              </span>
+              <span className="game-tags">
+                <span className="tag ok"><span className="live-dot" aria-hidden /> {t('quick.liveTag')}</span>
+                {!g.guest_id && <span className="tag">{t('live.waitingCode', { code: g.code })}</span>}
+              </span>
             </a>
           </li>
         ))}
