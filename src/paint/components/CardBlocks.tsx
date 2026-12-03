@@ -4,7 +4,10 @@ import { Icon, IconButton } from '../../core/ui/ui';
 import { isRefRow } from '../../core/lib/refLinks';
 import { chipsOf, convertSection, isNote, NOTE_ABOVE, NOTE_BELOW, shapeOf, tableCells, tableColumns, tableValue, LABEL_MAX, MAX_LINES, STAT_SHAPES, TEXT_MAX, type BlockOptions, type InfoLine, type SectionKind, type StatShape } from '../hobby/cards';
 import { BLOCK_KINDS, blankBlock, copyBlock, fromBlocks, moveItem, pasteEntries, pasteRows, pasteValues, tierLabel, tierParts, toBlocks, typedValue, type Block } from '../hobby/blocks';
-import { MODULES, MODULE_GROUPS, moduleSize, type CardModule } from '../hobby/modules';
+import { moduleSize } from '../hobby/modules';
+import { templateBlocks, type BlockTitles } from '../hobby/template';
+import { useMyTemplates, useTemplateUse } from '../hobby/templatesApi';
+import { TemplateCard } from './TemplateCard';
 import { InfoEditor, useIsCost } from './UnitCard';
 
 /**
@@ -449,21 +452,34 @@ export function useModuleLabel() {
   return (key: string) => t(k(key));
 }
 
-export function AddBlock({ onAdd, templates, onClose, room = MAX_LINES }: {
+/**
+ * Add a block (owner request 2026-12-03: "much simpler than the whole sheets"): the player's own card
+ * templates first (picking one prepares the blocks it shows and, for a saved unit, uses it for its
+ * card), then empty blocks, then blocks of their other cards.
+ */
+export function AddBlock({ onAdd, templates, onClose, room = MAX_LINES, rows = [], unitName = '', unitId }: {
   onAdd: (b: Block[]) => void; templates: { unit: string; block: Block }[]; onClose: () => void;
   /** Rows still free on the card */
   room?: number;
+  /** The card as it is (to add only the blocks a template still needs), its unit */
+  rows?: InfoLine[];
+  unitName?: string;
+  unitId?: string;
 }) {
   const t = useT();
-  const L = useModuleLabel();
+  const mine = useMyTemplates();
+  const useTpl = useTemplateUse((s) => s.set);
   const [q, setQ] = useState('');
-  const [tab, setTab] = useState<'modules' | 'empty' | 'mine'>('modules');
+  const [tab, setTab] = useState<'tpl' | 'empty' | 'mine'>('tpl');
   const labels = { leader: t('sheet.leader'), keywords: t('cards.sec.keywords'), rule: t('cards.rule'), tier: t('blocks.tierDefault') };
+  const titles: BlockTitles = {
+    profile: t('cards.sec.profile'), ranged: t('tpl.field.ranged'), melee: t('tpl.field.melee'), abilities: t('tpl.field.abilities'),
+    keywords: t('cards.sec.keywords'), composition: t('tpl.field.composition'), costs: t('tpl.field.cost'), rule: t('cards.rule'),
+    tier: t('blocks.tierDefault'), range: t('tpl.col.range'), attacks: 'A', skillRanged: t('tpl.col.bs'), skillMelee: t('tpl.col.ws'),
+  };
   const words = q.trim().toLowerCase();
-  const modName = (m: CardModule) => t(k(`mod.${m.id}.name`));
-  const modDesc = (m: CardModule) => t(k(`mod.${m.id}.desc`));
-  const mods = MODULES.filter((m) => !words || `${modName(m)} ${modDesc(m)}`.toLowerCase().includes(words));
   const shown = templates.filter((x) => !words || `${x.unit} ${x.block.title}`.toLowerCase().includes(words));
+  const data = { name: unitName || '—', army: '', role: '', models: 1, painted: 0, rows };
   return (
     <div className="blk-add-panel" role="dialog" aria-label={t('blocks.add')}>
       <div className="blk-add-head">
@@ -471,34 +487,37 @@ export function AddBlock({ onAdd, templates, onClose, room = MAX_LINES }: {
         <IconButton icon="x" label={t('common.close')} onClick={onClose} />
       </div>
       <div className="segmented view-switch blk-add-tabs" role="tablist">
-        <button role="tab" aria-selected={tab === 'modules'} className={tab === 'modules' ? 'on' : ''} onClick={() => setTab('modules')}>{t('blocks.tabModules')}</button>
+        <button role="tab" aria-selected={tab === 'tpl'} className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>{t('blocks.tabTemplates')}</button>
         <button role="tab" aria-selected={tab === 'empty'} className={tab === 'empty' ? 'on' : ''} onClick={() => setTab('empty')}>{t('blocks.emptyBlocks')}</button>
         {templates.length > 0 && <button role="tab" aria-selected={tab === 'mine'} className={tab === 'mine' ? 'on' : ''} onClick={() => setTab('mine')}>{t('blocks.fromCards')}</button>}
       </div>
-      {tab !== 'empty' && <input type="search" className="text-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('blocks.search')} aria-label={t('blocks.search')} />}
-      {tab === 'modules' && MODULE_GROUPS.map((g) => {
-        const list = mods.filter((m) => m.group === g);
-        if (!list.length) return null;
-        return (
-          <div key={g} className="blk-mod-group">
-            <p className="blk-group-title">{t(k(`mod.group.${g}`))}</p>
-            <div className="blk-kinds">
-              {list.map((m) => {
-                const blocks = m.build(L);
-                const tooBig = moduleSize(blocks) > room;
+      {tab === 'tpl' && (
+        mine === null ? <span className="spinner" /> : !mine.length ? (
+          <p className="hint">{t('blocks.noTemplates')} <a href="/play/templates">{t('nav.minis.templates')}</a></p>
+        ) : (
+          <>
+            <div className="blk-tpls">
+              {mine.map((x) => {
+                const add = templateBlocks(x.template, rows, titles);
+                const tooBig = moduleSize(add) > room;
                 return (
-                  <button key={m.id} type="button" className="blk-kind" disabled={tooBig} onClick={() => onAdd(blocks)} title={tooBig ? t('blocks.full') : undefined}>
-                    <Icon name={m.icon} size={18} />
-                    <b>{modName(m)}</b>
-                    <small>{modDesc(m)}</small>
-                    {blocks.length > 1 && <small className="blk-kind-count">{t('blocks.blocksN', { n: blocks.length })}</small>}
+                  <button key={x.id} type="button" className="blk-tpl" disabled={tooBig} title={tooBig ? t('blocks.full') : undefined} onClick={() => {
+                    if (unitId) useTpl([unitId], x.id);
+                    if (add.length) onAdd(add);
+                    else onClose();
+                  }}>
+                    <span className="blk-tpl-preview" aria-hidden><TemplateCard template={x.template} data={data} labels={{}} /></span>
+                    <b>{x.template.name}</b>
+                    <small className="muted">{add.length ? t('blocks.tplAdds', { n: add.length }) : t('blocks.tplReady')}</small>
                   </button>
                 );
               })}
             </div>
-          </div>
-        );
-      })}
+            <p className="hint small">{t(unitId ? 'blocks.tplHint' : 'blocks.tplHintNew')} <a href="/play/templates">{t('nav.minis.templates')}</a></p>
+          </>
+        )
+      )}
+      {tab === 'mine' && <input type="search" className="text-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('blocks.search')} aria-label={t('blocks.search')} />}
       {tab === 'empty' && (
         <div className="blk-kinds">
           {BLOCK_KINDS.map((kind) => (
@@ -528,8 +547,10 @@ export function AddBlock({ onAdd, templates, onClose, room = MAX_LINES }: {
 
 /* ---------- The editor ---------- */
 
-export function CardBlocksEditor({ lines, onChange, unitName = '', templates = [], unitNames = [] }: {
+export function CardBlocksEditor({ lines, onChange, unitName = '', templates = [], unitNames = [], unitId }: {
   lines: InfoLine[]; onChange: (l: InfoLine[]) => void; unitName?: string;
+  /** Saved unit: a template picked in "Add a block" becomes the template of its card */
+  unitId?: string;
   /** Blocks of the player's other cards */
   templates?: { unit: string; block: Block }[];
   /** Names of the player's units, suggested in "can lead" blocks */
@@ -620,7 +641,7 @@ export function CardBlocksEditor({ lines, onChange, unitName = '', templates = [
                 <BlockBody b={b} setBlock={(x) => setBlock(i, x)} unitNames={unitNames} listId={`${listId}-${i}`} />
               </div>
             )}
-            {i < blocks.length - 1 && adding === i + 1 && <AddBlock templates={templates} room={MAX_LINES - total} onAdd={(x) => insert(i + 1, x)} onClose={() => setAdding(null)} />}
+            {i < blocks.length - 1 && adding === i + 1 && <AddBlock templates={templates} rows={lines} unitName={unitName} unitId={unitId} room={MAX_LINES - total} onAdd={(x) => insert(i + 1, x)} onClose={() => setAdding(null)} />}
             {i < blocks.length - 1 && (
               <button type="button" className="blk-insert" onClick={() => setAdding(adding === i + 1 ? null : i + 1)} aria-label={t('blocks.insertHere')} title={t('blocks.insertHere')}>
                 <Icon name="plus" size={12} /> <span>{t('blocks.insertHere')}</span>
@@ -630,14 +651,14 @@ export function CardBlocksEditor({ lines, onChange, unitName = '', templates = [
         ))}
         <div className={`blk-end ${r.endClass}`} />
       </div>
-      {adding === blocks.length && blocks.length === 0 ? <AddBlock templates={templates} room={MAX_LINES - total} onAdd={(x) => insert(0, x)} onClose={() => setAdding(null)} /> : null}
+      {adding === blocks.length && blocks.length === 0 ? <AddBlock templates={templates} rows={lines} unitName={unitName} unitId={unitId} room={MAX_LINES - total} onAdd={(x) => insert(0, x)} onClose={() => setAdding(null)} /> : null}
       <div className="field-row wrap">
         <button type="button" className="btn primary" disabled={total >= MAX_LINES} onClick={() => setAdding(adding === blocks.length ? null : blocks.length)}>
           <Icon name="plus" size={15} /> {t('blocks.add')}
         </button>
         <button type="button" className="link-button" onClick={() => setAdvanced(true)}>{t('blocks.advanced')}</button>
       </div>
-      {adding === blocks.length && blocks.length > 0 && <AddBlock templates={templates} room={MAX_LINES - total} onAdd={(x) => insert(blocks.length, x)} onClose={() => setAdding(null)} />}
+      {adding === blocks.length && blocks.length > 0 && <AddBlock templates={templates} rows={lines} unitName={unitName} unitId={unitId} room={MAX_LINES - total} onAdd={(x) => insert(blocks.length, x)} onClose={() => setAdding(null)} />}
     </div>
   );
 }

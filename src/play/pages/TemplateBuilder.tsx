@@ -11,7 +11,7 @@ import {
   parentOf, presetTemplate, PRESETS, removeNode, setStyle, SYMBOLS, tableEdit, TEMPLATE_MAX, TONES, updateNode, wrapNode,
   type CardTemplate, type FieldKey, type NodeKind, type NodeStyle, type PresetId, type TNode, type Tone, type UnitData,
 } from '../../paint/hobby/template';
-import { createTemplate, deleteTemplate, listTemplates, saveTemplate, useTemplateUse, type StoredTemplate } from '../../paint/hobby/templatesApi';
+import { createTemplate, deleteTemplate, listTemplates, saveTemplate, useTemplatesOnDevice, useTemplateUse, type StoredTemplate } from '../../paint/hobby/templatesApi';
 import { statsRow, sectionRow, type InfoLine } from '../../paint/hobby/cards';
 
 /**
@@ -45,6 +45,7 @@ export function TemplateBuilder() {
   const t = useT();
   const signedIn = useSession((s) => !!s.session);
   const ready = useSession((s) => s.ready);
+  const fallback = useTemplatesOnDevice((s) => s.fallback);
   const [list, setList] = useState<StoredTemplate[] | null>(null);
   const [current, setCurrent] = useState<string | null>(null);
   const [draft, setDraft] = useState<CardTemplate | null>(null);
@@ -116,6 +117,7 @@ export function TemplateBuilder() {
         <span className="tag">{t('tpl.count', { n: list?.length ?? 0, max: TEMPLATE_MAX.templates })}</span>
       </div>
       {!signedIn && <p className="hint small">{t('tpl.deviceOnly')}</p>}
+      {signedIn && fallback && <p className="notice small">{t('tpl.notInstalled')}</p>}
       {error && <p className="error" role="alert">{error}</p>}
 
       <div className="tpl-bar">

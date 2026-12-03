@@ -90,3 +90,17 @@ test('every starter template is valid once cleaned', () => {
     assert.deepEqual(cleanTemplate(JSON.parse(JSON.stringify(t))).root.children!.length, t.root.children!.length, p);
   }
 });
+
+import { templateBlocks, templateFields } from '../../src/paint/hobby/template.ts';
+
+test('a template prepares the blocks its fields need, once', () => {
+  const t = presetTemplate('character', 'C');
+  const fields = templateFields(t.root);
+  assert.ok(fields.includes('ranged') && fields.includes('stat:SV'));
+  const L = { profile: 'Profile', ranged: 'Ranged weapons', melee: 'Melee weapons', abilities: 'Abilities', keywords: 'Keywords', composition: 'Composition', costs: 'Costs', rule: 'Rule', tier: '1 model', range: 'Range', attacks: 'A', skillRanged: 'BS', skillMelee: 'WS' };
+  const blocks = templateBlocks(t, [], L);
+  assert.deepEqual(blocks.map((b) => b.kind), ['stats', 'table', 'table', 'text', 'costs', 'chips']);
+  assert.deepEqual(blocks[0].rows.map((r) => r.l), ['M', 'T', 'SV', 'W', 'LD', 'OC']);
+  const rows = [sectionRow('Melee weapons', 'table', ['Range', 'A']), { l: 'Axe', t: 't' as const, v: 'Melee | 3' }];
+  assert.ok(!templateBlocks(t, rows, L).some((b) => b.title === 'Melee weapons'), 'already on the card');
+});

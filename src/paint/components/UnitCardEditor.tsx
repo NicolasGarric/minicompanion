@@ -84,7 +84,7 @@ export function UnitCardEditor({ army, unit, urls, basics = false }: { army: Arm
           </label>
           <div className="field">
             <span>{t('cards.info')}</span>
-            <CardBlocksEditor lines={lines} onChange={(info) => set({ info })} unitName={unit.name} templates={templates} unitNames={unitNames} />
+            <CardBlocksEditor lines={lines} onChange={(info) => set({ info })} unitName={unit.name} unitId={unit.id} templates={templates} unitNames={unitNames} />
           </div>
           <div className="field">
             <span>{t('refs.title')}</span>

@@ -5,6 +5,7 @@
  * applied to a unit, its "field" blocks fill themselves from the unit's card. Pure helpers, unit-tested.
  */
 import { splitSections, tableCells, type InfoLine } from './cards.ts';
+import type { Block } from './blocks.ts';
 
 export const NODE_KINDS = ['box', 'row', 'col', 'grid', 'text', 'field', 'table', 'symbol', 'photo', 'divider', 'spacer'] as const;
 export type NodeKind = (typeof NODE_KINDS)[number];
@@ -418,4 +419,44 @@ export function presetTemplate(id: PresetId, name: string): CardTemplate {
       root.children = [head()];
   }
   return { v: 1, name, ratio: 'card', root };
+}
+
+/* ---------- the blocks a template needs on a unit's card (owner request 2026-12-03) ---------- */
+
+/** Unit data keys a template reads. */
+export function templateFields(n: TNode): FieldKey[] {
+  const own = n.field && (n.kind === 'field' || n.kind === 'table' || n.kind === 'symbol') ? [n.field] : [];
+  return [...new Set([...own, ...(n.children ?? []).flatMap(templateFields)])];
+}
+
+export interface BlockTitles {
+  profile: string; ranged: string; melee: string; abilities: string; keywords: string; composition: string; costs: string;
+  rule: string; tier: string; range: string; attacks: string; skillRanged: string; skillMelee: string;
+}
+
+/**
+ * Empty blocks for the data a template shows that the card does not have yet: picking a template in
+ * "Add a block" prepares the card for it (profile, weapons, abilities, keywords, composition, costs).
+ */
+export function templateBlocks(t: CardTemplate, rows: InfoLine[], L: BlockTitles): Block[] {
+  const fields = templateFields(t.root);
+  const has = (f: FieldKey) => fieldValue(f, { name: '', army: '', role: '', models: 0, painted: 0, rows }) !== null;
+  const out: Block[] = [];
+  const base = { cols: [] as string[], shapes: {} };
+  const stats = fields.filter((f) => f.startsWith('stat:')).map((f) => f.slice(5).trim()).filter(Boolean);
+  if ((fields.includes('profile') || stats.length) && !has('profile')) {
+    const labels = [...new Set([...(fields.includes('profile') || !stats.length ? ['M', 'T', 'SV', 'W', 'LD', 'OC'] : []), ...stats])];
+    out.push({ ...base, title: L.profile, kind: 'stats', rows: labels.map((l) => ({ l, t: 't', v: '' })) });
+  }
+  const weapons = (title: string, skill: string): Block => ({ ...base, title, kind: 'table', cols: [L.range, L.attacks, skill, 'S', 'AP', 'D'], rows: [] });
+  if (fields.includes('ranged') && !has('ranged')) out.push(weapons(L.ranged, L.skillRanged));
+  if (fields.includes('melee') && !has('melee')) out.push(weapons(L.melee, L.skillMelee));
+  if (fields.includes('abilities') && !has('abilities')) out.push({ ...base, title: L.abilities, kind: 'text', rows: [{ l: L.rule, t: 't', v: '' }] });
+  if (fields.includes('composition') && !has('composition')) out.push({ ...base, title: L.composition, kind: 'text', rows: [{ l: 'Composition', t: 't', v: '' }] });
+  if (fields.includes('cost') && !has('cost')) out.push({ ...base, title: L.costs, kind: 'costs', rows: [{ l: L.tier, t: 'n', v: 0 }] });
+  if (fields.includes('keywords') && !has('keywords')) out.push({ ...base, title: L.keywords, kind: 'chips', rows: [{ l: L.keywords, t: 't', v: '' }] });
+  for (const f of fields.filter((x) => x.startsWith('section:'))) {
+    if (!has(f)) out.push({ ...base, title: f.slice(8), kind: 'text', rows: [{ l: L.rule, t: 't', v: '' }] });
+  }
+  return out;
 }

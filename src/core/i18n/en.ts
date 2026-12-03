@@ -3937,6 +3937,16 @@ export const en = {
   "tpl.font.body": "Text",
   "tpl.font.display": "Title",
   "tpl.font.condensed": "Condensed",
+  "tpl.col.range": "Range",
+  "tpl.col.bs": "BS",
+  "tpl.col.ws": "WS",
+  "blocks.tabTemplates": "My templates",
+  "blocks.noTemplates": "No template yet: make your first card layout in",
+  "blocks.tplAdds": "Adds {n} blocks to fill in",
+  "blocks.tplReady": "The card already has what it shows",
+  "blocks.tplHint": "Picking a template adds the empty blocks it needs and uses it for this unit's card.",
+  "blocks.tplHintNew": "Picking a template adds the empty blocks it needs; choose it for the unit in",
+  "tpl.notInstalled": "The account table for templates is missing (migration 39 not applied yet): your templates are kept on this device for now.",
 } as const;
 
 export type MessageKey = keyof typeof en;

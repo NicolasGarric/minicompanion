@@ -2735,3 +2735,15 @@ input[type='checkbox']:disabled { opacity: 0.45; cursor: default; }
 .tpl-stage .tpl-node { cursor: pointer; }
 .tpl-stage .tpl-node:hover { outline: 1px dashed var(--ink1); outline-offset: -1px; }
 .tpl-selected { outline: 2px solid var(--ink1) !important; outline-offset: -2px; }
+
+/* Add a block: the player's templates */
+.blk-tpls { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.6rem; margin: 0.6rem 0; }
+.blk-tpl { display: grid; gap: 0.3rem; justify-items: center; text-align: center; padding: 0.5rem; border: 2px solid var(--ink2); background: var(--surface); border-radius: var(--radius); cursor: pointer; font: inherit; color: var(--text); min-width: 0; }
+.blk-tpl:hover:not(:disabled) { box-shadow: 0.2rem 0.2rem 0 var(--ink1); }
+.blk-tpl:disabled { opacity: 0.5; cursor: not-allowed; }
+.blk-tpl b { overflow-wrap: anywhere; }
+.blk-tpl-preview { width: 7rem; pointer-events: none; }
+.blk-tpl-preview .tpl-card { width: 7rem; font-size: 0.42rem; }
+.blk-tpl-preview .tpl-symbol { width: 1.2rem; height: 1.2rem; }
+.blk-tpl-preview .tpl-symbol small { display: none; }
+.blk-tpl-preview .tpl-k-symbol { margin-bottom: 0; }

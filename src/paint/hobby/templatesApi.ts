@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { create } from 'zustand';
+import { useSession } from '../../core/auth/session';
 import { supabase } from '../../core/auth/supabase';
 import { cleanTemplate, TEMPLATE_MAX, type CardTemplate } from './template';
 
@@ -26,16 +28,27 @@ const write = (k: string, v: unknown) => {
 };
 const readLocal = (): StoredTemplate[] => read<StoredTemplate[]>(LOCAL, []).filter((x) => x && typeof x.id === 'string').map((x) => ({ ...x, template: cleanTemplate(x.template), local: true }));
 
+/** The account table is missing (migration 39 not applied yet): templates then stay on the device. */
+const missing = (e: unknown) => {
+  const x = e as { code?: string; message?: string };
+  return ['PGRST205', 'PGRST202', '42P01'].includes(x?.code ?? '') || /schema cache|does not exist/i.test(x?.message ?? '');
+};
+export const useTemplatesOnDevice = create<{ fallback: boolean }>(() => ({ fallback: false }));
+
 export async function listTemplates(signedIn: boolean): Promise<StoredTemplate[]> {
   if (!signedIn || !supabase) return readLocal();
   const r = await supabase.from('card_templates').select('id, name, data, updated_at').order('updated_at', { ascending: false });
+  if (r.error && missing(r.error)) {
+    useTemplatesOnDevice.setState({ fallback: true });
+    return readLocal();
+  }
   if (r.error) throw r.error;
   return (r.data as { id: string; data: unknown; updated_at: string }[]).map((x) => ({ id: x.id, template: cleanTemplate(x.data), updated_at: x.updated_at }));
 }
 
 export async function createTemplate(t: CardTemplate, signedIn: boolean): Promise<string> {
   const clean = cleanTemplate(t);
-  if (!signedIn || !supabase) {
+  if (!signedIn || !supabase || useTemplatesOnDevice.getState().fallback) {
     const all = readLocal();
     if (all.length >= TEMPLATE_MAX.templates) throw new Error('too_many_templates');
     const id = `local-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -43,6 +56,10 @@ export async function createTemplate(t: CardTemplate, signedIn: boolean): Promis
     return id;
   }
   const r = await supabase.from('card_templates').insert({ name: clean.name, data: clean }).select('id').single();
+  if (r.error && missing(r.error)) {
+    useTemplatesOnDevice.setState({ fallback: true });
+    return createTemplate(t, false);
+  }
   if (r.error) throw r.error;
   return (r.data as { id: string }).id;
 }
@@ -79,3 +96,14 @@ export const useTemplateUse = create<{ use: Record<string, string>; set: (units:
     set({ use });
   },
 }));
+
+/** The player's templates (account or device), loaded once per page. */
+export function useMyTemplates(): StoredTemplate[] | null {
+  const signedIn = useSession((s) => !!s.session);
+  const ready = useSession((s) => s.ready);
+  const [list, setList] = useState<StoredTemplate[] | null>(null);
+  useEffect(() => {
+    if (ready) listTemplates(signedIn).then(setList, () => setList(readLocal()));
+  }, [ready, signedIn]);
+  return list;
+}
