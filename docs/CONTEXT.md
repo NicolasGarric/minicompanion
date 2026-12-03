@@ -1038,3 +1038,39 @@ npm run build      # type-check + production build
     account menu (account, public profile, level, player card, year, stats, sign out); a signed-in home dashboard
     (game in progress, next game, notifications / messages). (5) Translations of the recent pages in es, de, it, pt,
     ja, zh, ko. Tests: 199 pass; headless smoke test of 20 pages (desktop) and 5 (phone) without errors.
+82. **Dev-only test data (2026-12-03, owner: "put Votann elements in the local version")**: a pink "DEV" button
+    (bottom left), only under `vite` (`import.meta.env.DEV`, absent from the production build). It reads the owner's
+    private files served by the dev server from `/private/` (git-ignored): Votann army (22 units, full cards, rules,
+    varied painting stages, drawn pictures instead of photos — `src/dev/drawMini.ts`), a 2000 pts list, sessions,
+    goals; Space Marines; a card template; the 11th mission deck (on the account, signed in). Once loaded, the pile
+    of that browser is a sandbox (`src/dev/sandbox.ts`): `usePileSync`, the sync banner and "save now" do nothing,
+    so test armies never reach the account.
+83. **Reorganisation of the site (2026-12-03, owner decisions; local branch, migration 39)**. Menus: **My minies**
+    (My lists · My miniatures · Template Builder) · **Paint** (Pile of shame · To Do list · My Gallery · sessions,
+    shelf, challenges, beginner) · **Play** (Quick play · Competitive · Leagues · Campaigns · My games; tools: rules,
+    mission decks, tables, dice) · **Community** (Companies first · Community lists · stores · mentors; swap board
+    out of the menu, its page kept). "40k game", score sheets and King of the Colosseum are no longer sections:
+    - every game is created with one form (`GameNew`): match settings (`games.match`: mode classic / Colosseum /
+      custom, best of 1/3/5, scoring preset), public by default (private = not listed, link only), Quick play or
+      Competitive (level `competitive`); the game page makes its score sheet from those settings and starts / joins
+      the live game (`game_private.live_session/live_code`, readable by the table only);
+    - Competitive = the same list for competitive games + an Events tab (tournaments); free sign-up
+      (`profiles.plays_competitive`, owner choice "inscription libre"), enforced by triggers on games / game_players
+      (players only; seeds run without a user);
+    - leagues: territory map (6–40, planet / system) chosen at creation; public by default, private ones hidden by
+      RLS (`league_is_visible`) and joined by invite link (`league_invites`, `/play/leagues/join/<code>`);
+    - campaigns: tabs mine / public (spectators) / new; public + open (`campaigns.is_open`, `join_open_campaign`
+      without code); technical facts (status, visibility, turn, players, camps, places, battles, victory, dates);
+    - mentors: country + city on the mentor profile, list filtered by country, city and words (accents ignored,
+      one typing mistake allowed — `playPure.ts`).
+    Paint: Pile of shame = gauges + "left to paint / showcase"; To Do list (`planner.ts`, `plannerStore.ts`,
+    device) = calendar goals tied to pile units (validating moves the unit to the goal's stage), colour schemes
+    (former projects) below and linkable to a goal; My Gallery = painted units as cards, one row per army, armies and
+    cards in the player's order (buttons or drag). My miniatures = inventory: per army a horizontal row of thumbnails
+    with models, role, cost, composition, equipment (weapon tables), profile (`inventory.ts`). Template Builder
+    (`template.ts`, `TemplateCard.tsx`, `TemplateBuilder.tsx`, replaces the cards lab): blocks in blocks (box, row,
+    column, grid, text, unit field, spreadsheet, stat symbol, photo, line, space), tones or any colour, starter
+    templates (character, melee, shooting, special rules, blank), copy to make another, 10 per account
+    (`card_templates`, trigger) or on the device when signed out; applied to units (device), their card in My
+    miniatures follows it. Migration 39 is additive only; owner chose to apply it right away. Tests: 210 node, SQL
+    suite green; headless check of 15 pages without errors or horizontal scroll.
