@@ -1023,3 +1023,18 @@ npm run build      # type-check + production build
     joins and opens the game. Migration 38: running it again failed with "relation play_sessions is already member of
     publication supabase_realtime" (the first run had worked); each table is now added to the publication only when
     missing. Checked locally: the file runs twice in a row and ends with both tables published.
+81. **Improvement batch on the local branch `local/ameliorations` (2026-12-03, owner: "do it all on a localhost version";
+    not pushed, not in production)**, no migration. (1) Pages load on demand (`React.lazy` in `App.tsx`): main
+    bundle 1.8 MB → 345 kB. (2) Live game: fixed secondaries (2 chosen, never drawn), +1 CP per command phase
+    (table option, each player applies it to their own side once per turn), discarding a secondary for 1 CP (table
+    option, once per turn), undo of my last change, chess clock following the turn, objectives held (4–6, tap
+    cycles nobody / host / guest), units of my list with wounds lost / destroyed (opponent sees theirs), offline:
+    last copy kept on the device, changes queued and sent when the network is back (`missionsApi` pending /
+    `flushPending`). (3) Mission decks: search, move up / down, duplicate, add many cards from pasted text, add the
+    cards of another deck (`mergeDecks`, primaries keep dispositions of the same name), share by link + QR (public
+    decks), print as 63 × 88 mm cards, a ready "King of the Colosseum" deck (our twists + deployment). (4)
+    Architecture: army page tabs Units · Army cards · Lists · Rules (read, edit, import); `/play/start` chooses the
+    game mode; My games also lists live games and score sheets; "Create" starts with "Game (choose the mode)"; an
+    account menu (account, public profile, level, player card, year, stats, sign out); a signed-in home dashboard
+    (game in progress, next game, notifications / messages). (5) Translations of the recent pages in es, de, it, pt,
+    ja, zh, ko. Tests: 199 pass; headless smoke test of 20 pages (desktop) and 5 (phone) without errors.
