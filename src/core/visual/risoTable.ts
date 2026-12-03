@@ -15,13 +15,34 @@ interface Unit {
   side: 0 | 1;
 }
 
-export interface RisoTableOptions {
-  title: string;
-  /** Called with the measured distance (inches) or null when the pointer leaves */
-  onMeasure?: (inches: number | null) => void;
+/** A part of the site shown as an objective on the table (2026-12-03: the table is the site's map). */
+export interface Spot {
+  id: string;
+  label: string;
+  /** What is printed around the marker */
+  kind: 'army' | 'paint' | 'play' | 'community';
 }
 
-export function startRisoTable(host: HTMLElement, canvas: HTMLCanvasElement, opts: RisoTableOptions): () => void {
+export interface RisoTableOptions {
+  title: string;
+  spots?: Spot[];
+  /** Called with the measured distance (inches) or null when the pointer leaves */
+  onMeasure?: (inches: number | null) => void;
+  /** The objective under the tape's end (null: none) */
+  onSpot?: (id: string | null) => void;
+  /** The selected unit reached an objective (after its move) */
+  onGo?: (id: string) => void;
+}
+
+export interface RisoTable {
+  stop: () => void;
+  /** Light an objective from outside (links of the page), null to clear */
+  highlight: (id: string | null) => void;
+  /** Move the selected unit to an objective, then call onGo */
+  go: (id: string) => void;
+}
+
+export function startRisoTable(host: HTMLElement, canvas: HTMLCanvasElement, opts: RisoTableOptions): RisoTable {
   const ctx = canvas.getContext('2d')!;
   const DPR = Math.min(2, window.devicePixelRatio || 1);
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -42,6 +63,12 @@ export function startRisoTable(host: HTMLElement, canvas: HTMLCanvasElement, opt
   let visible = true;
   let fontsReady = false;
   const p = { x: 0.85, y: 0.15, active: false };
+  const spots = opts.spots ?? [];
+  let spotAt: { x: number; y: number; r: number }[] = [];
+  let hover: number = -1;
+  let outside: number = -1;
+  let move: { from: [number, number]; to: number; t0: number } | null = null;
+  let tick = 0;
 
   let seed = 11;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -76,6 +103,23 @@ export function startRisoTable(host: HTMLElement, canvas: HTMLCanvasElement, opt
     // On narrow screens the text covers the left side: keep the terrain in the lower part.
     const narrow = w / DPR < 700;
     const yMin = narrow ? 0.8 : 0.2, ySpan = narrow ? 0.12 : 0.6, xMin = narrow ? 0.15 : 0.5;
+    // Objectives first (the site's parts), so terrain keeps clear of them
+    const POS_WIDE: [number, number][] = [[0.6, 0.72], [0.88, 0.6], [0.74, 0.44], [0.9, 0.28]];
+    const POS_NARROW: [number, number][] = [[0.27, 0.68], [0.73, 0.68], [0.27, 0.83], [0.73, 0.83]];
+    // On phones the objectives sit in the band the page keeps free at the bottom (two rows)
+    spotAt = spots.map((_, i) => {
+      const [fx, fy] = (narrow ? POS_NARROW : POS_WIDE)[i % 4];
+      const y = narrow ? h - (fy < 0.75 ? 8.4 : 4.6) * inch : fy * h;
+      return { x: fx * w, y, r: (narrow ? 1.05 : 1.25) * inch };
+    });
+    const clear = (x: number, y: number, pad: number) => spotAt.every((sp) => Math.hypot(sp.x - x, sp.y - y) > sp.r * 2.2 + pad);
+    const place = (fx: () => number, fy: () => number, pad: number): [number, number] | null => {
+      for (let k = 0; k < 30; k++) {
+        const x = fx(), y = fy();
+        if (clear(x, y, pad)) return [x, y];
+      }
+      return null;
+    };
     const A = make(w, h), B = make(w, h);
     const a = A.getContext('2d')!, b = B.getContext('2d')!;
     // Deployment zones, hatched in ink 1
@@ -100,8 +144,10 @@ export function startRisoTable(host: HTMLElement, canvas: HTMLCanvasElement, opt
     // Forests and hills (ink 2), ruins (ink 1), in halftone; terrain stays right of the title
     const dens = make(w, h), dc = dens.getContext('2d')!;
     dc.fillStyle = '#000';
-    for (let i = 0; i < (narrow ? 2 : 4); i++) {
-      const cx = (xMin + rnd() * (0.95 - xMin)) * w, cy = (yMin + rnd() * ySpan) * h;
+    for (let i = 0; i < (narrow ? 1 : spots.length ? 2 : 4); i++) {
+      const at = place(() => (xMin + rnd() * (0.95 - xMin)) * w, () => (yMin + rnd() * ySpan) * h, inch * 3);
+      if (!at) continue;
+      const [cx, cy] = at;
       for (let k = 0; k < 9; k++) {
         dc.globalAlpha = 0.5 + rnd() * 0.5;
         dc.beginPath();
@@ -109,8 +155,10 @@ export function startRisoTable(host: HTMLElement, canvas: HTMLCanvasElement, opt
         dc.fill();
       }
     }
-    for (let i = 0; i < (narrow ? 1 : 2); i++) {
-      const cx = (xMin + 0.05 + rnd() * (0.9 - xMin)) * w, cy = (yMin + 0.05 + rnd() * ySpan * 0.8) * h;
+    for (let i = 0; i < (narrow ? 1 : spots.length ? 1 : 2); i++) {
+      const at = place(() => (xMin + 0.05 + rnd() * (0.9 - xMin)) * w, () => (yMin + 0.05 + rnd() * ySpan * 0.8) * h, inch * 6);
+      if (!at) continue;
+      const [cx, cy] = at;
       const g = dc.createRadialGradient(cx, cy, 0, cx, cy, inch * 4);
       g.addColorStop(0, 'rgba(0,0,0,0.7)');
       g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -125,26 +173,71 @@ export function startRisoTable(host: HTMLElement, canvas: HTMLCanvasElement, opt
     rc.fillStyle = '#000';
     rc.globalAlpha = 0.7;
     for (let i = 0; i < (narrow ? 2 : 4); i++) {
-      const x = (xMin + rnd() * (0.9 - xMin)) * w, y = (yMin + rnd() * ySpan) * h, L = (2 + rnd() * 3) * inch, T = 0.6 * inch;
+      const at = place(() => (xMin + rnd() * (0.9 - xMin)) * w, () => (yMin + rnd() * ySpan) * h, inch * 4);
+      if (!at) continue;
+      const [x, y] = at;
+      const L = (2 + rnd() * 3) * inch, T = 0.6 * inch;
       rc.fillRect(x, y, L, T);
       rc.fillRect(x, y, T, L * 0.8);
     }
     halftone(a, ruins, w, h, ink1, 6 * DPR, 1.2);
-    // Objectives: numbered rings
-    b.lineWidth = 3 * DPR;
-    b.font = `400 ${14 * DPR}px "Dela Gothic One", sans-serif`;
-    b.textAlign = 'center';
-    b.textBaseline = 'middle';
-    for (let i = 0; i < (narrow ? 2 : 4); i++) {
-      const x = (narrow ? 0.3 + i * 0.4 : 0.6 + (i % 2) * 0.26 + (rnd() - 0.5) * 0.05) * w, y = (narrow ? 0.86 : 0.35 + Math.floor(i / 2) * 0.28) * h;
-      b.fillStyle = paper;
-      b.strokeStyle = ink2;
-      b.beginPath();
-      b.arc(x, y, 0.9 * inch, 0, Math.PI * 2);
-      b.fill();
-      b.stroke();
-      b.fillStyle = ink2;
-      b.fillText(String(i + 1), x, y + 1);
+    // The site's parts as objectives, each with its own printed terrain around it
+    const art = make(w, h), ac = art.getContext('2d')!;
+    ac.fillStyle = '#000';
+    spots.forEach((sp, i) => {
+      const { x, y, r } = spotAt[i];
+      if (sp.kind === 'army') {
+        // Bases of my army around the marker
+        for (let k = 0; k < 6; k++) {
+          const a0 = (k / 6) * Math.PI * 2 + 0.4;
+          ac.globalAlpha = 0.9;
+          ac.beginPath();
+          ac.arc(x + Math.cos(a0) * r * 1.75, y + Math.sin(a0) * r * 1.35, r * (0.3 + rnd() * 0.12), 0, Math.PI * 2);
+          ac.fill();
+        }
+      } else if (sp.kind === 'paint') {
+        // Paint splashes and droplets
+        for (let k = 0; k < 14; k++) {
+          const a0 = rnd() * Math.PI * 2, d = r * (1.1 + rnd() * 1.4);
+          ac.globalAlpha = 0.35 + rnd() * 0.6;
+          ac.beginPath();
+          ac.arc(x + Math.cos(a0) * d, y + Math.sin(a0) * d * 0.8, r * (0.12 + rnd() * 0.45), 0, Math.PI * 2);
+          ac.fill();
+        }
+      } else if (sp.kind === 'play') {
+        // Battle zone: a soft halftone crater
+        const g = ac.createRadialGradient(x, y, r, x, y, r * 2.8);
+        g.addColorStop(0, 'rgba(0,0,0,0.75)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ac.globalAlpha = 1;
+        ac.fillStyle = g;
+        ac.beginPath();
+        ac.arc(x, y, r * 2.8, 0, Math.PI * 2);
+        ac.fill();
+        ac.fillStyle = '#000';
+      } else {
+        // Community: a circle of other players' bases
+        for (let k = 0; k < 9; k++) {
+          const a0 = (k / 9) * Math.PI * 2;
+          ac.globalAlpha = 0.6 + (k % 2) * 0.3;
+          ac.beginPath();
+          ac.arc(x + Math.cos(a0) * r * 1.9, y + Math.sin(a0) * r * 1.9, r * 0.26, 0, Math.PI * 2);
+          ac.fill();
+        }
+      }
+    });
+    ac.globalAlpha = 1;
+    // Army and community in ink 2, paint and battle zone in ink 1
+    const inkOf = (kind: Spot['kind']) => (kind === 'army' || kind === 'community' ? b : a);
+    for (const kind of ['army', 'community', 'paint', 'play'] as const) {
+      const one = make(w, h), oc = one.getContext('2d')!;
+      spots.forEach((sp, i) => {
+        if (sp.kind !== kind) return;
+        const { x, y, r } = spotAt[i];
+        const R = r * 3.2;
+        oc.drawImage(art, x - R, y - R, R * 2, R * 2, x - R, y - R, R * 2, R * 2);
+      });
+      halftone(inkOf(kind), one, w, h, kind === 'army' || kind === 'community' ? ink2 : ink1, (kind === 'play' ? 6 : 4) * DPR, kind === 'paint' ? 0.9 : 0.3);
     }
     // Two armies on their bases
     units = [];
@@ -221,9 +314,90 @@ export function startRisoTable(host: HTMLElement, canvas: HTMLCanvasElement, opt
       }
     });
 
+    // Objectives (markers, labels), the lit one in yellow
+    tick++;
+    const lit = move ? move.to : hover >= 0 ? hover : outside;
+    spotAt.forEach((sp, i) => {
+      const on = i === lit;
+      ctx.lineWidth = 3 * DPR;
+      if (on) {
+        ctx.fillStyle = ink3;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sp.r * 1.55, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = ink2;
+        ctx.setLineDash([sp.r * 0.35, sp.r * 0.25]);
+        ctx.lineDashOffset = reduce ? 0 : -tick * 0.6 * DPR;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sp.r * 1.55, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.fillStyle = paper;
+      ctx.strokeStyle = ink2;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.r * 0.75, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `400 ${Math.round(sp.r * 0.7)}px "Dela Gothic One", sans-serif`;
+      ctx.fillStyle = ink2;
+      ctx.fillText(String(i + 1), sp.x, sp.y + 1);
+      // Label printed under the marker, with a misregistered pink pass
+      const fs = Math.round(Math.max(13 * DPR, sp.r * 0.5));
+      ctx.font = `400 ${fs}px "Dela Gothic One", sans-serif`;
+      const ly = sp.y + sp.r * (on ? 1.55 : 1.1) + fs * 0.9;
+      const tw = ctx.measureText(spots[i].label).width;
+      ctx.fillStyle = paper;
+      ctx.globalAlpha = 0.85;
+      ctx.fillRect(sp.x - tw / 2 - 6 * DPR, ly - fs * 0.65, tw + 12 * DPR, fs * 1.3);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = ink1;
+      ctx.fillText(spots[i].label, sp.x + 2 * DPR + misX * 0.3, ly + 1.5 * DPR);
+      ctx.fillStyle = ink2;
+      ctx.fillText(spots[i].label, sp.x, ly);
+    });
+
+    // The selected unit moving to the objective picked (then the page opens)
+    if (move) {
+      const su = units[selected];
+      const to = spotAt[move.to];
+      const k = Math.min(1, (performance.now() - move.t0) / 650);
+      const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+      if (su && to) {
+        su.x = move.from[0] + (to.x - move.from[0]) * e;
+        su.y = move.from[1] + (to.y - move.from[1]) * e;
+        ctx.strokeStyle = ink2;
+        ctx.lineWidth = 3 * DPR;
+        ctx.setLineDash([inch * 0.5, inch * 0.5]);
+        ctx.beginPath();
+        ctx.moveTo(move.from[0], move.from[1]);
+        ctx.lineTo(su.x, su.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (k >= 1) {
+        const id = spots[move.to]?.id;
+        move = null;
+        if (id) opts.onGo?.(id);
+      }
+    }
+
     const su = units[selected];
-    if (p.active && su) {
-      const px = p.x * w, py = p.y * h;
+    if (p.active && su && !move) {
+      let px = p.x * w, py = p.y * h;
+      // The tape snaps to the objective under the pointer
+      const near = spotAt.findIndex((sp) => Math.hypot(sp.x - px, sp.y - py) < sp.r * 1.6);
+      if (near !== hover) {
+        hover = near;
+        opts.onSpot?.(near >= 0 ? spots[near].id : null);
+        host.style.cursor = near >= 0 ? 'pointer' : '';
+      }
+      if (near >= 0) {
+        px = spotAt[near].x;
+        py = spotAt[near].y;
+      }
       ctx.fillStyle = ink3;
       ctx.globalAlpha = 0.6;
       ctx.beginPath();
@@ -287,10 +461,30 @@ export function startRisoTable(host: HTMLElement, canvas: HTMLCanvasElement, opt
   const onLeave = () => {
     p.active = false;
     opts.onMeasure?.(null);
+    if (hover >= 0) opts.onSpot?.(null);
+    hover = -1;
+    host.style.cursor = '';
+  };
+  const go = (i: number) => {
+    if (i < 0 || !spots[i]) return;
+    const su = units[selected];
+    if (reduce || !su || !visible) {
+      opts.onGo?.(spots[i].id);
+      return;
+    }
+    move = { from: [su.x, su.y], to: i, t0: performance.now() };
+    restart();
   };
   const onDown = (e: PointerEvent) => {
     const r = host.getBoundingClientRect();
     const x = (e.clientX - r.left) * DPR, y = (e.clientY - r.top) * DPR;
+    // Clicks on the page's links and buttons stay theirs
+    if ((e.target as HTMLElement).closest('a, button, input, select, textarea')) return;
+    const hit = spotAt.findIndex((sp) => Math.hypot(sp.x - x, sp.y - y) < sp.r * 1.6);
+    if (hit >= 0) {
+      go(hit);
+      return;
+    }
     let best = -1, bd = Infinity;
     units.forEach((u, i) => {
       const d = Math.hypot(u.x - x, u.y - y);
@@ -324,12 +518,19 @@ export function startRisoTable(host: HTMLElement, canvas: HTMLCanvasElement, opt
       restart();
     });
 
-  return () => {
-    cancelAnimationFrame(raf);
-    io.disconnect();
-    host.removeEventListener('pointermove', onMove);
-    host.removeEventListener('pointerleave', onLeave);
-    host.removeEventListener('pointerdown', onDown);
-    document.removeEventListener('visibilitychange', restart);
+  return {
+    stop: () => {
+      cancelAnimationFrame(raf);
+      io.disconnect();
+      host.removeEventListener('pointermove', onMove);
+      host.removeEventListener('pointerleave', onLeave);
+      host.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('visibilitychange', restart);
+    },
+    highlight: (id) => {
+      outside = id ? spots.findIndex((s) => s.id === id) : -1;
+      if (reduce) restart();
+    },
+    go: (id) => go(spots.findIndex((s) => s.id === id)),
   };
 }

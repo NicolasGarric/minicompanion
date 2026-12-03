@@ -3566,6 +3566,16 @@ export const en = {
   "missions.copyToMine": "Copy to my decks",
   "missions.deleteConfirm": "Delete this mission deck?",
   "sheet.detachment": "Enhancement and detachment rules ({n})",
+  "home.spot.army": "My army",
+  "home.spot.army.text": "Units, lists, rules",
+  "home.spot.paint": "Paint",
+  "home.spot.paint.text": "Projects, sessions, challenges",
+  "home.spot.play": "Play",
+  "home.spot.play.text": "Games, tournaments, tools",
+  "home.spot.community": "Community",
+  "home.spot.community.text": "Stores, groups, swap",
+  "home.spotGo": "click to go there",
+  "home.spotsLabel": "Parts of the site",
 } as const;
 
 export type MessageKey = keyof typeof en;

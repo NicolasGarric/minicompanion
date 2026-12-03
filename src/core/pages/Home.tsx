@@ -1,14 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
-import { k, useT } from '../i18n';
+import { k, useLang, useT } from '../i18n';
 import { Icon } from '../ui/ui';
 import { APP_NAME } from '../brand';
+import { navigate } from '../router';
 import { SuggestButton } from '../feedback/Suggest';
-import { startRisoTable } from '../visual/risoTable';
+import { startRisoTable, type RisoTable, type Spot } from '../visual/risoTable';
 
 /**
- * Platform home: the whole customer journey on one screen.
- * Each step links to the module that serves it, so the page doubles as a map of the product.
+ * Platform home (2026-12-03, owner: "keep the creative coding, make it lead players to the other
+ * parts"): the risograph tabletop is the site's map. Each part of the site is a numbered objective
+ * with its own printed terrain; the tape measures from your unit to the pointer and snaps to the
+ * objective under it; a click moves your unit there, then opens that part. The links beside the
+ * title light the same objectives (keyboard and screen readers use them).
  */
+const SPOTS: (Spot & { href: string; icon: string })[] = [
+  { id: 'army', kind: 'army', label: '', href: '/paint/pile', icon: 'grid' },
+  { id: 'paint', kind: 'paint', label: '', href: '/paint', icon: 'brush' },
+  { id: 'play', kind: 'play', label: '', href: '/play/live', icon: 'target' },
+  { id: 'community', kind: 'community', label: '', href: '/stores', icon: 'map' },
+];
+
 const JOURNEY: { id: string; icon: string; href: string }[] = [
   { id: 'discover', icon: 'sparkle', href: '/paint/beginner' },
   { id: 'paint', icon: 'brush', href: '/paint' },
@@ -20,31 +31,73 @@ const JOURNEY: { id: string; icon: string; href: string }[] = [
 
 export function Home() {
   const t = useT();
+  const lang = useLang((s) => s.lang);
   const hero = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const table = useRef<RisoTable | null>(null);
   const [inches, setInches] = useState<number | null>(null);
+  const [spot, setSpot] = useState<string | null>(null);
+  const label = (id: string) => t(k(`home.spot.${id}`));
   useEffect(() => {
     if (!hero.current || !canvas.current) return;
-    return startRisoTable(hero.current, canvas.current, { title: APP_NAME, onMeasure: setInches });
-  }, []);
+    const tbl = startRisoTable(hero.current, canvas.current, {
+      title: APP_NAME,
+      spots: SPOTS.map((s) => ({ id: s.id, kind: s.kind, label: label(s.id) })),
+      onMeasure: setInches,
+      onSpot: setSpot,
+      onGo: (id) => navigate((SPOTS.find((s) => s.id === id)?.href ?? '/').slice(1)),
+    });
+    table.current = tbl;
+    return () => {
+      tbl.stop();
+      table.current = null;
+    };
+    // The labels follow the language: the table is rebuilt only when it changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang]);
+  // A link of the page lights its objective and names it in the HUD
+  const light = (id: string | null) => {
+    table.current?.highlight(id);
+    setSpot(id);
+    if (id) setInches(null);
+  };
+  const hud = spot
+    ? `${label(spot)}${inches !== null ? ` · ${inches.toFixed(1)}″` : ''} · ${t('home.spotGo')}`
+    : inches === null ? t('home.measureHint') : `${inches.toFixed(1)}″ · ${t(inches <= 12 ? 'home.inRange' : 'home.outOfRange')}`;
 
   return (
     <div className="platform-home">
       <section className="hero riso-hero" ref={hero}>
-        {/* Tabletop seen from above; the app name is airbrushed on it (decorative). */}
+        {/* Tabletop seen from above; the app name is airbrushed on it; the objectives are the site's parts. */}
         <canvas ref={canvas} aria-hidden />
-        <span className="hud" aria-hidden>
-          {inches === null ? t('home.measureHint') : `${inches.toFixed(1)}″ · ${t(inches <= 12 ? 'home.inRange' : 'home.outOfRange')}`}
-        </span>
+        <span className="hud" aria-hidden>{hud}</span>
         <div className="hero-body">
           <p className="sr-only">{APP_NAME}</p>
           <h1>{t('platform.title')}</h1>
           <p className="lead">{t('platform.lead')}</p>
+          <nav className="hero-spots" aria-label={t('home.spotsLabel')}>
+            <ol>
+              {SPOTS.map((s, i) => (
+                <li key={s.id}>
+                  <a href={s.href} className={spot === s.id ? 'on' : ''}
+                    onMouseEnter={() => light(s.id)} onMouseLeave={() => light(null)}
+                    onFocus={() => light(s.id)} onBlur={() => light(null)}
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || !table.current) return;
+                      e.preventDefault();
+                      table.current.go(s.id);
+                    }}>
+                    <span className="spot-n">{i + 1}</span>
+                    <strong>{label(s.id)}</strong>
+                    <small>{t(k(`home.spot.${s.id}.text`))}</small>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
           <p className="beta-note">{t('beta.note')} <SuggestButton /></p>
           <div className="hero-secondary">
-          <a className="btn primary" href="/paint/beginner"><Icon name="sparkle" size={16} /> {t('platform.ctaBeginner')}</a>
-          <a className="btn" href="/paint"><Icon name="brush" size={16} /> {t('nav.paint')}</a>
-          <a className="btn" href="/play"><Icon name="grid" size={16} /> {t('nav.play')}</a>
+            <a className="btn primary" href="/paint/beginner"><Icon name="sparkle" size={16} /> {t('platform.ctaBeginner')}</a>
           </div>
         </div>
       </section>
@@ -61,19 +114,6 @@ export function Home() {
           </li>
         ))}
       </ol>
-
-      <section className="modules">
-        <a className="module-card module-paint" href="/paint">
-          <span className="module-tag">PAINT</span>
-          <h2>{t('platform.paintTitle')}</h2>
-          <p>{t('platform.paintText')}</p>
-        </a>
-        <a className="module-card module-play" href="/play">
-          <span className="module-tag">PLAY</span>
-          <h2>{t('platform.playTitle')}</h2>
-          <p>{t('platform.playText')}</p>
-        </a>
-      </section>
     </div>
   );
 }
