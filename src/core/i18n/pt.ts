@@ -3416,4 +3416,10 @@ export const pt: Record<MessageKey, string> = {
   "warn.coloEpic": "King of the Colosseum: {unit} is an EPIC HERO, not allowed",
   "warn.coloTough": "King of the Colosseum: {unit} has Toughness {n}, 9 at most",
   "warn.coloT9": "King of the Colosseum: only one datasheet with Toughness 9 ({n} in the list)",
+  "nav.group.play": "Jogar",
+  "nav.group.army": "Exército",
+  "nav.group.community": "Comunidade",
+  "nav.group.resources": "Recursos",
+  "nav.play.myLists": "As minhas listas",
+  "nav.play.cards": "Cartas",
 };

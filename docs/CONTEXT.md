@@ -950,3 +950,15 @@ npm run build      # type-check + production build
     (`play/lib/colosseum.ts`: one detachment, a CHARACTER, 2 INFANTRY, one copy / two for BATTLELINE and DEDICATED
     TRANSPORT, no EPIC HERO, T ≤ 9 and one T9 datasheet). Checked headless at 1280 / 390 px. Private agent: curl allowed
     900 s and 4 attempts (the Space Marines datasheets page is ~6 MB).
+75. **Owner decisions for the "40k game" work (2026-12-03, asked in the terminal)**: (1) no Mission Deck owned → a free
+    **mission deck editor** for every player (Chapter Approved card types: deployment, force disposition, primary with
+    disposition-vs-disposition crossings, attacker / defender secondaries, twist; plus free card types; drawing in the
+    app: draw pile, discard, 2 secondaries per command phase); decks private by default, shareable / public by choice.
+    For the owner only: the private agent copies the official 11th edition deck from GDMissions into git-ignored
+    `/private/` and it is imported to the owner's account (like Votann / Space Marines). (2) In-game tracking: each player
+    on their own phone, synced through the account; drawn cards visible to both, only the force disposition pick is
+    hidden until the simultaneous reveal. (3) Modes: Strike Force 2000, Incursion 1000, King of the Colosseum, narrative /
+    Crusade. (4) PLAY menu regrouped in 4: Play (new game, in progress, score sheets, Colosseum) · Army (lists,
+    miniatures, cards) · Community (tournaments, leagues, campaigns, companies, swap) · Resources (rules, missions,
+    tables). (5) Space Marines: keep every datasheet and detachment (no chapter filter). Order: menu → decks → game page,
+    a commit / push after each step. Questions to the owner always go through the terminal question dialog.

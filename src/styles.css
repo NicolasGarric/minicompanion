@@ -2418,3 +2418,6 @@ input[type='checkbox']:disabled { opacity: 0.45; cursor: default; }
 .game-sheets { display: grid; gap: 0.6rem; }
 .score-grid tbody th, .score-grid tfoot th, .score-grid thead tr:first-child th:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
 @media (max-width: 34rem) { .score-cell { width: 2.6rem; } .score-grid th, .score-grid td { padding: 0.15rem; } }
+/* PLAY menu in four groups (2026-12-03) */
+.nav-groups a { font-size: 0.9rem; }
+.nav-group-items { border-top: 0; }

@@ -3435,4 +3435,10 @@ export const ja: Record<MessageKey, string> = {
   "warn.coloEpic": "King of the Colosseum: {unit} is an EPIC HERO, not allowed",
   "warn.coloTough": "King of the Colosseum: {unit} has Toughness {n}, 9 at most",
   "warn.coloT9": "King of the Colosseum: only one datasheet with Toughness 9 ({n} in the list)",
+  "nav.group.play": "対戦",
+  "nav.group.army": "アーミー",
+  "nav.group.community": "コミュニティ",
+  "nav.group.resources": "資料",
+  "nav.play.myLists": "自分のリスト",
+  "nav.play.cards": "カード",
 };

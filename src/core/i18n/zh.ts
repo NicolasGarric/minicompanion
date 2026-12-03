@@ -3416,4 +3416,10 @@ export const zh: Record<MessageKey, string> = {
   "warn.coloEpic": "King of the Colosseum: {unit} is an EPIC HERO, not allowed",
   "warn.coloTough": "King of the Colosseum: {unit} has Toughness {n}, 9 at most",
   "warn.coloT9": "King of the Colosseum: only one datasheet with Toughness 9 ({n} in the list)",
+  "nav.group.play": "对战",
+  "nav.group.army": "军队",
+  "nav.group.community": "社区",
+  "nav.group.resources": "资源",
+  "nav.play.myLists": "我的名单",
+  "nav.play.cards": "卡片",
 };

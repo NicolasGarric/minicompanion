@@ -3441,6 +3441,12 @@ export const en = {
   "warn.coloEpic": "King of the Colosseum: {unit} is an EPIC HERO, not allowed",
   "warn.coloTough": "King of the Colosseum: {unit} has Toughness {n}, 9 at most",
   "warn.coloT9": "King of the Colosseum: only one datasheet with Toughness 9 ({n} in the list)",
+  "nav.group.play": "Play",
+  "nav.group.army": "Army",
+  "nav.group.community": "Community",
+  "nav.group.resources": "Resources",
+  "nav.play.myLists": "My lists",
+  "nav.play.cards": "Cards",
 } as const;
 
 export type MessageKey = keyof typeof en;
