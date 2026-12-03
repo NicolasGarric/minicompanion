@@ -150,6 +150,7 @@ const PLAY_GROUPS: NavGroup[] = [
   {
     key: 'nav.group.play',
     items: [
+      { href: '/play/live', key: 'nav.play.live', active: (r) => r.name === 'play.live' || r.name === 'play.liveGame' },
       { href: '/play/quick', key: 'nav.play.quick', active: (r) => r.name === 'play.quick' || r.name === 'play.game' || r.name === 'play.new' },
       { href: '/play/mine', key: 'nav.play.mine', active: (r) => r.name === 'play.mine' },
       { href: '/play/score', key: 'nav.play.score', active: (r) => r.name === 'play.score' || r.name === 'play.scoreSheet' },
@@ -180,6 +181,7 @@ const PLAY_GROUPS: NavGroup[] = [
     key: 'nav.group.resources',
     items: [
       { href: '/play/rules', key: 'nav.play.rules', active: (r) => r.name === 'play.rules' },
+      { href: '/play/missions', key: 'nav.play.missions', active: (r) => r.name === 'play.missions' || r.name === 'play.missionDeck' },
       { href: '/play/table-generator', key: 'nav.play.tablegen', active: (r) => r.name === 'play.tablegen' },
     ],
   },

@@ -2421,3 +2421,29 @@ input[type='checkbox']:disabled { opacity: 0.45; cursor: default; }
 /* PLAY menu in four groups (2026-12-03) */
 .nav-groups a { font-size: 0.9rem; }
 .nav-group-items { border-top: 0; }
+
+/* ---------- Mission decks and live games (2026-12-03) ---------- */
+.mission-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+.mission-card { display: grid; gap: 0.5rem; padding: 0.75rem; }
+.mission-card.kind-disposition { border-left: 4px solid var(--accent, #f59e0b); }
+.mission-card.kind-primary { border-left: 4px solid #3b82f6; }
+.mission-card.kind-secondary { border-left: 4px solid #22c55e; }
+.mission-card.kind-twist { border-left: 4px solid #a855f7; }
+.mission-name { flex: 1; min-width: 0; font-weight: 600; }
+.mission-view { display: grid; gap: 0.25rem; }
+.mission-when { margin: 0; font-style: italic; font-size: 0.8125rem; }
+.mission-text { margin: 0; white-space: pre-line; font-size: 0.8125rem; }
+.mission-matrix td { min-width: 7rem; }
+.live-code { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; }
+.live-code-big { font-size: 1.75rem; letter-spacing: 0.15em; font-variant-numeric: tabular-nums; }
+.live-code-input { max-width: 9rem; text-transform: uppercase; letter-spacing: 0.15em; font-weight: 700; }
+.live-setup, .live-me, .live-opp, .live-phase { display: grid; gap: 0.75rem; }
+.live-phases { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.live-phases span { padding: 0.3rem 0.6rem; border-radius: 999px; font-size: 0.8125rem; color: var(--text-2); border: 1px solid var(--border); }
+.live-phases span.on { background: var(--ink2, var(--text)); color: var(--surface); font-weight: 700; }
+.live-cp { align-items: center; }
+.live-big { font-size: 1.6rem; min-width: 2.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.live-secondaries { display: grid; gap: 0.5rem; }
+.live-strat-list { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.6rem; }
+.live-strat-list p { margin: 0.15rem 0 0; }
+.score-grid tr.now th, .score-grid tr.now td { background: color-mix(in srgb, var(--accent, #f59e0b) 15%, transparent); }

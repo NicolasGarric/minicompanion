@@ -962,3 +962,23 @@ npm run build      # type-check + production build
     miniatures, cards) · Community (tournaments, leagues, campaigns, companies, swap) · Resources (rules, missions,
     tables). (5) Space Marines: keep every datasheet and detachment (no chapter filter). Order: menu → decks → game page,
     a commit / push after each step. Questions to the owner always go through the terminal question dialog.
+76. **Mission decks and live 40k games (2026-12-03, steps 2 and 3 of entry 75)**, **migration
+    `20261203000038_mission_decks_live_games.sql`** (tests `supabase/tests/rls_mission_decks_live.sql`):
+    `mission_decks` (owner, public flag, JSON deck ≤ 500 kB, 50 per player; read by the owner or by everyone when public);
+    `play_sessions` (host, guest joining with a 6-character code through `join_play_session`, shared JSON state written by
+    both, 20 hosted at once), `play_session_sides` (each player writes only their own side), `play_session_picks` (secret
+    force disposition, read only by its player; `reveal_play_picks` writes both into the shared state once both picked;
+    `play_picks_count` tells whether the other has picked); realtime on sessions and sides.
+    App: `play/lib/missionDeck.ts` (pure, tested: card kinds disposition / primary (yours vs theirs) / secondary (attacker,
+    defender or both, fixed) / deployment / twist / custom, matrix, problems, seeded shuffle, draw up to 2, score, discard),
+    `play/lib/liveGame.ts` (pure, tested: modes Strike Force 2000 / Incursion 1000 / Colosseum 600 / narrative, phases,
+    next / previous phase, turns and rounds, primaries from the revealed dispositions, capped totals, game → score sheet),
+    `play/lib/missionsApi.ts`. Pages `/play/missions` (+ `/:id` editor with tabs per kind, matrix, public toggle, import /
+    export of a deck file, copy a public deck) and `/play/live` (+ `/:id`: code to share, setup, secret dispositions,
+    deployment / twist picked or random, round / phase bar, CP, VP per round, secondary hand visible to both, stratagems
+    of my list for the current phase, rounds table, "end and save the score sheet"). Menu: Play › 40k game, Resources ›
+    Mission decks. Private agent `private/agent/missions.mjs` copies the 11th edition cards of GDMissions into
+    `private/missions/missions-11th.json` (5 dispositions, full 5 × 5 matrix of 25 primaries, 18 secondaries: GDMissions
+    only publishes the defender ones so far, kept for both sides; 3 fixed); imported by the owner with "Import a deck
+    file". Headless: pages render at 1280 / 390 px without errors (signed-out); the signed-in flows need migration 38 on
+    the live database.
