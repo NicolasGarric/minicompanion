@@ -1074,3 +1074,15 @@ npm run build      # type-check + production build
     (`card_templates`, trigger) or on the device when signed out; applied to units (device), their card in My
     miniatures follows it. Migration 39 is additive only; owner chose to apply it right away. Tests: 210 node, SQL
     suite green; headless check of 15 pages without errors or horizontal scroll.
+84. **Templates in "Add a block", local test games (2026-12-03)**. The unit card editor's "Add a block" no longer
+    offers the module catalogue (whole sheets, characteristics…, owner: "far too complex"): its first tab is the
+    player's own templates (preview with the unit's data); picking one adds the empty blocks its fields need
+    (`templateBlocks` in `template.ts`) and, for a saved unit, uses the template for its card; then empty blocks and
+    blocks of other cards. Templates fall back to the device when the account table is missing (migration 39 not
+    applied yet: the owner's "public.card_templates not in the schema cache" error). DEV button → "Parties de test
+    (local)": 9 games in different states (`src/dev/devGames.ts`: I host with a pending request, accepted with a live
+    game ready, my request pending, open, competitive BO3, full, private custom BO5, finished, cancelled) with
+    invented players; `games.ts`, `missionsApi.ts` and `scoreSheetsApi.ts` route test ids to localStorage (join,
+    accept, leave, cancel, match, live game with an invented opponent who picks a disposition, score sheet), the game
+    page hides report, chat, comments and decks for them. Every hook sits behind `import.meta.env.DEV` inline, so
+    the production build holds none of it (checked in `dist/`).

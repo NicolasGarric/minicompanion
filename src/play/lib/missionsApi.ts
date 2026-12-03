@@ -5,6 +5,9 @@
 import { supabase } from '../../core/auth/supabase';
 import { cleanDeck, type MissionDeck } from './missionDeck';
 import { cleanShared, cleanSide, type Shared, type SideState, type Who } from './liveGame';
+import * as dev from '../../dev/devGames';
+
+/** Local test live games (src/dev/devGames.ts): every use sits behind import.meta.env.DEV */
 
 const db = () => {
   if (!supabase) throw new Error('backend');
@@ -67,18 +70,25 @@ const gameOf = (r: SessionRow): LiveGame => ({ id: r.id, code: r.code, host_id: 
 const COLS = 'id, code, host_id, guest_id, title, data, updated_at';
 
 export async function myLiveGames(): Promise<LiveGame[]> {
+  if (import.meta.env.DEV && dev.devGamesOn()) return [...dev.devLiveMine(), ...(await myLiveGamesOnline().catch(() => []))];
+  return myLiveGamesOnline();
+}
+async function myLiveGamesOnline(): Promise<LiveGame[]> {
   const r = await db().from('play_sessions').select(COLS).order('updated_at', { ascending: false }).limit(50);
   if (r.error) throw r.error;
   return (r.data as SessionRow[]).map(gameOf);
 }
 
 export async function createLiveGame(title: string, shared: Shared): Promise<string> {
+  if (import.meta.env.DEV && dev.devGamesOn()) return dev.devLiveCreate(title, shared);
   const r = await db().from('play_sessions').insert({ title: title.slice(0, 80), data: shared }).select('id').single();
   if (r.error) throw r.error;
   return (r.data as { id: string }).id;
 }
 
 export async function joinLiveGame(code: string): Promise<string> {
+  const local = import.meta.env.DEV ? dev.devLiveJoin(code) : null;
+  if (local) return local;
   const r = await db().rpc('join_play_session', { p_code: code });
   if (r.error) throw r.error;
   return r.data as string;
@@ -113,6 +123,7 @@ const queue = (id: string, patch: Pending) => writeJson(PENDING(id), { ...(pendi
 
 /** Sends what waited while offline; true when nothing is left. */
 export async function flushPending(id: string): Promise<boolean> {
+  if ((import.meta.env.DEV && dev.isDevLive(id))) return true;
   const p = pendingOf(id);
   if (!p) return true;
   try {
@@ -126,6 +137,7 @@ export async function flushPending(id: string): Promise<boolean> {
 }
 
 export async function loadLiveGame(id: string): Promise<{ game: LiveGame; sides: Record<string, SideState>; offline?: boolean } | null> {
+  if ((import.meta.env.DEV && dev.isDevLive(id))) return dev.devLiveLoad(id);
   try {
     const r = await loadLiveGameOnline(id);
     if (r) writeJson(CACHE(id), r);
@@ -163,6 +175,7 @@ async function sendSide(id: string, side: SideState): Promise<void> {
 
 /** Saves the shared state; offline, it waits on the device ('queued') and is sent when the network is back. */
 export async function saveShared(id: string, shared: Shared): Promise<'saved' | 'queued'> {
+  if ((import.meta.env.DEV && dev.isDevLive(id))) { dev.devLiveSaveShared(id, shared); return 'saved'; }
   try {
     await sendShared(id, shared);
     return 'saved';
@@ -174,6 +187,7 @@ export async function saveShared(id: string, shared: Shared): Promise<'saved' | 
 }
 
 export async function saveSide(id: string, side: SideState): Promise<'saved' | 'queued'> {
+  if ((import.meta.env.DEV && dev.isDevLive(id))) { dev.devLiveSaveSide(id, side); return 'saved'; }
   try {
     await sendSide(id, side);
     return 'saved';
@@ -185,12 +199,14 @@ export async function saveSide(id: string, side: SideState): Promise<'saved' | '
 }
 
 export async function deleteLiveGame(id: string): Promise<void> {
+  if ((import.meta.env.DEV && dev.isDevLive(id))) return dev.devLiveDelete(id);
   const r = await db().from('play_sessions').delete().eq('id', id);
   if (r.error) throw r.error;
 }
 
 /** Secret force disposition: written for me only, then both revealed at once when both picked. */
 export async function pickDisposition(id: string, pick: string): Promise<boolean> {
+  if ((import.meta.env.DEV && dev.isDevLive(id))) return dev.devLivePick(id, pick);
   const uid = (await db().auth.getUser()).data.user?.id;
   const w = await db().from('play_session_picks').upsert({ session_id: id, player_id: uid, pick }, { onConflict: 'session_id,player_id' });
   if (w.error) throw w.error;
@@ -200,12 +216,14 @@ export async function pickDisposition(id: string, pick: string): Promise<boolean
 }
 
 export async function myPick(id: string): Promise<string | null> {
+  if ((import.meta.env.DEV && dev.isDevLive(id))) return dev.devLiveMyPick(id);
   const r = await db().from('play_session_picks').select('pick').eq('session_id', id).maybeSingle();
   if (r.error) throw r.error;
   return (r.data as { pick: string } | null)?.pick ?? null;
 }
 
 export async function picksCount(id: string): Promise<number> {
+  if ((import.meta.env.DEV && dev.isDevLive(id))) return dev.devLivePicks(id);
   const r = await db().rpc('play_picks_count', { p_session: id });
   if (r.error) throw r.error;
   return Number(r.data) || 0;
@@ -213,6 +231,7 @@ export async function picksCount(id: string): Promise<number> {
 
 /** Live updates of a game (both tables); returns the unsubscribe. */
 export function watchLiveGame(id: string, onChange: () => void): () => void {
+  if ((import.meta.env.DEV && dev.isDevLive(id))) return () => {};
   const client = supabase;
   if (!client) return () => {};
   const channel = client

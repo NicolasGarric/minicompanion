@@ -5,6 +5,9 @@
  */
 import { supabase } from '../../core/auth/supabase';
 import { cleanSheet, type ScoreSheet } from './scoreSheet';
+import { isDevGame } from '../../dev/devGames';
+
+/** Test games of the dev server keep their sheets on the device (src/dev/devGames.ts, behind import.meta.env.DEV) */
 
 export interface StoredSheet {
   id: string;
@@ -52,6 +55,7 @@ export async function listSheets(signedIn: boolean): Promise<StoredSheet[]> {
 
 /** Sheets tied to a game (the host's and the players'). */
 export async function sheetsOfGame(gameId: string): Promise<StoredSheet[]> {
+  if ((import.meta.env.DEV && isDevGame(gameId))) return readLocal().filter((x) => x.game_id === gameId);
   if (!supabase) return [];
   const r = await db().from('score_sheets').select('id, owner_id, game_id, data, updated_at').eq('game_id', gameId).order('updated_at', { ascending: false });
   if (r.error) throw r.error;
@@ -67,9 +71,9 @@ export async function getSheet(id: string): Promise<StoredSheet | null> {
 
 /** Creates a sheet (on the account when signed in) and returns its id. */
 export async function createSheet(sheet: ScoreSheet, o: { signedIn: boolean; gameId?: string | null }): Promise<string> {
-  if (!o.signedIn || !supabase) {
+  if (!o.signedIn || !supabase || (import.meta.env.DEV && isDevGame(o.gameId))) {
     const id = `local-${Math.random().toString(36).slice(2, 10)}`;
-    writeLocal([{ id, local: true, game_id: null, sheet, updated_at: new Date().toISOString() }, ...readLocal()]);
+    writeLocal([{ id, local: true, game_id: (import.meta.env.DEV && isDevGame(o.gameId)) ? o.gameId! : null, sheet, updated_at: new Date().toISOString() }, ...readLocal()]);
     return id;
   }
   const r = await db().from('score_sheets').insert({ title: sheet.title, data: sheet, game_id: o.gameId ?? null }).select('id').single();

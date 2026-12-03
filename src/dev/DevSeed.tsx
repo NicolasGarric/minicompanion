@@ -11,6 +11,7 @@ import { usePlanner } from '../paint/hobby/plannerStore';
 import { dayOf } from '../paint/hobby/planner';
 import { createTemplate } from '../paint/hobby/templatesApi';
 import { presetTemplate } from '../paint/hobby/template';
+import { clearDevGames, devGamesOn, seedDevGames } from './devGames';
 
 /**
  * Local test data (owner request 2026-12-03, "mets des éléments Votann dans la version en local"):
@@ -133,6 +134,8 @@ export function DevSeed() {
           <strong>Données de test (local uniquement)</strong>
           <button type="button" className="btn" disabled={busy} onClick={() => army('votann')}>Armée Votann + liste 2000 pts</button>
           <button type="button" className="btn" disabled={busy} onClick={() => army('marines')}>Armée Space Marines</button>
+          <button type="button" className="btn" disabled={busy} onClick={() => run(async () => { seedDevGames(); return 'Parties de test créées → /play/mine'; })}>Parties de test (local)</button>
+          {devGamesOn() && <button type="button" className="btn ghost" disabled={busy} onClick={() => run(async () => { clearDevGames(); return 'Parties de test supprimées'; })}>Retirer les parties de test</button>}
           <button type="button" className="btn" disabled={busy} onClick={template}>Modèle de carte d'exemple</button>
           <button type="button" className="btn" disabled={busy || !uid} onClick={missions}>Deck missions 11e (sur mon compte)</button>
           {!uid && <small>Connecte-toi pour créer le deck de missions.</small>}

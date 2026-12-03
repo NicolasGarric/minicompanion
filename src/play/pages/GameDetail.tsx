@@ -20,6 +20,7 @@ import { downloadIcs } from '../lib/ics';
 import { useHobby } from '../../paint/hobby/store';
 import { gameDecks, setGameDeck } from '../../paint/hobby/sync';
 import { GameSheets, MatchSummary } from '../components/GameSheets';
+import { isDevGame } from '../../dev/devGames';
 
 /** One game: details, players, and the actions of the viewer (host, player or visitor). */
 export function GameDetail({ id }: { id: string }) {
@@ -54,6 +55,8 @@ export function GameDetail({ id }: { id: string }) {
   if (data === null) return <div className="narrow"><p className="hint">{t('games.notFound')}</p><a href="/play/quick">← {t('nav.play.quick')}</a></div>;
 
   const { game, players, address } = data;
+  // Local test game (dev server): the parts kept in the database are hidden
+  const test = import.meta.env.DEV && isDevGame(game.id);
   const isHost = me === game.host_id;
   const mine = players.find((p) => p.player_id === me);
   const accepted = players.filter((p) => p.status === 'accepted');
@@ -187,9 +190,10 @@ export function GameDetail({ id }: { id: string }) {
         )}
       </section>
 
+      {test && <p className="notice small dev-note">Partie de test locale (bouton DEV) : rien n'est enregistré en ligne. Le compte rendu, le chat, les commentaires et les decks sont masqués.</p>}
       <GameMap game={game} isHost={isHost} onChanged={load} />
       <GameRefs game={game} isHost={isHost} onChanged={load} />
-      {me && (isHost || mine?.status === 'accepted') && game.status !== 'cancelled' && (
+      {!test && me && (isHost || mine?.status === 'accepted') && game.status !== 'cancelled' && (
         <GameDecks gameId={game.id} me={me} names={new Map([[game.host_id, game.host?.display_name ?? '?'], ...accepted.map((p) => [p.player_id, p.profile?.display_name ?? '?'] as [string, string])])} />
       )}
       {me && (isHost || mine?.status === 'accepted') && game.status !== 'cancelled' && (
@@ -248,11 +252,11 @@ export function GameDetail({ id }: { id: string }) {
           {error && <p className="error" role="alert">{t(k(`games.error.${error}`))}</p>}
         </section>
       )}
-      {past && game.status !== 'cancelled' && <ReportSection game={game} players={players} me={me} />}
-      {past && game.status !== 'cancelled' && game.is_public !== undefined && (game.is_public || isHost || mine?.status === 'accepted' || profile?.is_admin) && (
+      {!test && past && game.status !== 'cancelled' && <ReportSection game={game} players={players} me={me} />}
+      {!test && past && game.status !== 'cancelled' && game.is_public !== undefined && (game.is_public || isHost || mine?.status === 'accepted' || profile?.is_admin) && (
         <GameComments gameId={game.id} me={me} isHost={isHost} isAdmin={!!profile?.is_admin} isPublic={game.is_public} />
       )}
-      {me && (isHost || mine?.status === 'accepted') && game.status !== 'cancelled' && <GameChat gameId={game.id} me={me} />}
+      {!test && me && (isHost || mine?.status === 'accepted') && game.status !== 'cancelled' && <GameChat gameId={game.id} me={me} />}
       {(isHost || profile?.is_admin) && (
         <section className="card game-delete">
           {!confirmDelete ? (

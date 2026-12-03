@@ -1,6 +1,9 @@
 import { cleanRefs, type RefLink } from '../../core/lib/refLinks';
 import { supabase } from '../../core/auth/supabase';
 import type { Lang } from '../../core/i18n';
+import * as dev from '../../dev/devGames';
+
+/** Local test games (src/dev/devGames.ts): every use sits behind import.meta.env.DEV, so production drops them */
 
 /** Quick play: casual games hosted by players (see supabase/migrations/*_quick_play.sql). */
 export type GameLevel = 'beginner' | 'casual' | 'competitive';
@@ -73,6 +76,14 @@ const db = () => {
 
 /** Upcoming games, soonest first. Text filters are case-insensitive "contains". */
 export async function listGames(f: GameFilters = {}): Promise<Game[]> {
+  if ((import.meta.env.DEV && dev.devGamesOn())) {
+    const real = await listGamesOnline(f).catch(() => [] as Game[]);
+    return [...dev.devList(f), ...real].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  }
+  return listGamesOnline(f);
+}
+
+async function listGamesOnline(f: GameFilters): Promise<Game[]> {
   let q = db().from('games').select(GAME_COLUMNS).gte('starts_at', new Date().toISOString()).neq('status', 'cancelled');
   const like = (s: string) => `%${s.trim().replace(/[%_]/g, '')}%`;
   if (f.game?.trim()) q = q.ilike('game_system', like(f.game));
@@ -90,6 +101,7 @@ export async function listGames(f: GameFilters = {}): Promise<Game[]> {
 }
 
 export async function getGame(id: string): Promise<{ game: Game; players: GamePlayer[]; address: string | null; live: { session: string | null; code: string | null } } | null> {
+  if (import.meta.env.DEV && dev.isDevGame(id)) return dev.devGet(id);
   const { data, error } = await db().from('games').select(GAME_COLUMNS).eq('id', id).maybeSingle();
   if (error) throw error;
   if (!data) return null;
@@ -109,6 +121,15 @@ export async function getGame(id: string): Promise<{ game: Game; players: GamePl
 
 /** Games the user hosts or asked to join (upcoming and past). */
 export async function myGames(userId: string): Promise<{ hosted: Game[]; joined: (Game & { my_status: JoinStatus })[] }> {
+  if ((import.meta.env.DEV && dev.devGamesOn())) {
+    const d = dev.devMine(userId);
+    const real = await myGamesOnline(userId).catch(() => ({ hosted: [] as Game[], joined: [] as (Game & { my_status: JoinStatus })[] }));
+    return { hosted: [...d.hosted, ...real.hosted], joined: [...d.joined, ...real.joined] };
+  }
+  return myGamesOnline(userId);
+}
+
+async function myGamesOnline(userId: string): Promise<{ hosted: Game[]; joined: (Game & { my_status: JoinStatus })[] }> {
   const hosted = await db().from('games').select(GAME_COLUMNS).eq('host_id', userId).order('starts_at', { ascending: false }).limit(100);
   if (hosted.error) throw hosted.error;
   const mine = await db().from('game_players').select('game_id, status').eq('player_id', userId).neq('status', 'withdrawn');
@@ -142,6 +163,8 @@ export interface NewGame {
 }
 
 export async function createGame(g: NewGame): Promise<string> {
+  // With the local test games on, new games stay in this browser too
+  if ((import.meta.env.DEV && dev.devGamesOn())) return dev.devCreate(g);
   const { data, error } = await db().rpc('create_game', {
     p_game_system: g.game_system,
     p_format: g.format,
@@ -164,6 +187,7 @@ export async function createGame(g: NewGame): Promise<string> {
 }
 
 const call = async (fn: string, args: Record<string, unknown>) => {
+  if (import.meta.env.DEV && dev.isDevGame(args.p_game)) return dev.devAction(fn, args);
   const { data, error } = await db().rpc(fn, args);
   if (error) throw error;
   return data;
