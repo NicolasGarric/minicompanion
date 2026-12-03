@@ -3540,4 +3540,5 @@ export const zh: Record<MessageKey, string> = {
   "missions.copy": "copy",
   "missions.copyToMine": "Copy to my decks",
   "missions.deleteConfirm": "Delete this mission deck?",
+  "sheet.detachment": "强化与分队规则（{n}）",
 };

@@ -38,6 +38,10 @@ export interface RuleItem {
   restrictions?: string;
   /** Who may take an enhancement: "CAPTAIN model only" (the upper case words are keywords) */
   only?: string;
+  /** Detachment items limited to some datasheets (from the source, 2026-12-03): the names of the
+   *  datasheets it applies to, or of the ones it does not apply to (the shorter list is kept) */
+  units?: string[];
+  notUnits?: string[];
 }
 export interface RuleGroup {
   title: string;
@@ -93,6 +97,12 @@ export const EMPTY_RULES: ArmyRules = { groups: [], detachments: [] };
 
 const str = (x: unknown, max: number) => (typeof x === 'string' ? x : '').slice(0, max);
 
+/** Datasheet names of a detachment item (none = undefined). */
+const names = (x: unknown) => {
+  const v = Array.isArray(x) ? x.filter((n): n is string => typeof n === 'string' && !!n.trim()).map((n) => n.trim().slice(0, 80)).slice(0, 300) : [];
+  return v.length ? v : undefined;
+};
+
 function cleanGroup(g: unknown): RuleGroup | null {
   if (!g || typeof g !== 'object') return null;
   const o = g as Partial<RuleGroup>;
@@ -120,6 +130,8 @@ function cleanGroup(g: unknown): RuleGroup | null {
         effect: part(o2.effect),
         restrictions: part(o2.restrictions),
         only: part(o2.only, 200),
+        units: names(o2.units),
+        notUnits: names(o2.notUnits),
       };
       for (const k of Object.keys(extra) as (keyof RuleItem)[]) if (extra[k] === undefined) delete extra[k];
       return { name, text, ...(tag ? { tag } : null), ...extra };

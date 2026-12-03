@@ -3540,4 +3540,5 @@ export const ko: Record<MessageKey, string> = {
   "missions.copy": "copy",
   "missions.copyToMine": "Copy to my decks",
   "missions.deleteConfirm": "Delete this mission deck?",
+  "sheet.detachment": "강화와 분견대 규칙 ({n})",
 };

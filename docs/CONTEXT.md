@@ -982,3 +982,16 @@ npm run build      # type-check + production build
     only publishes the defender ones so far, kept for both sides; 3 fixed); imported by the owner with "Import a deck
     file". Headless: pages render at 1280 / 390 px without errors (signed-out); the signed-in flows need migration 38 on
     the live database.
+77. **Detachments and enhancements per datasheet; wargear abilities (2026-12-03, owner: "improve how enhancements and
+    detachments affect some cards"; "the Storm Shield effect is missing on Space Wolves units")**, no migration.
+    Private agent: (1) bug fixed — the regex dropping the wargear icon also dropped the wargear ability text (Storm
+    Shield, Relic Shield, crests…: 31 Space Marines and 11 Votann datasheets regained abilities); (2) each datasheet's
+    "Detachment ability / Enhancements / Stratagems" blocks are read and kept on the detachment items as `units` (the
+    datasheets it applies to) or `notUnits` (the shorter list), only when not every datasheet: 267 items for Space
+    Marines (rules 357 kB, DB cap 600 kB), 77 for Votann. App: `RuleItem.units / notUnits` (kept by `cleanRules`),
+    `appliesTo()`; `takeProblem` (enhancements), `stratagemsFor` use the lists first, keywords otherwise;
+    `detachmentRulesFor()`; list cards get a section "Enhancement and detachment rules" (the unit's enhancement with
+    its full text + the played detachment rules that apply to it). Tests `tests/paint/applies.test.ts`. The owner
+    re-imports both army files to get the fixes. Estimate of a full Wahapedia 11th edition copy: ~2.3 kB per
+    datasheet + 0.15–0.35 MB of rules per faction → about 8–10 MB of JSON for ~25 factions (~1,500 datasheets), raw
+    HTML cache 60–100 MB; one account holds 1,000 units at most.

@@ -124,13 +124,26 @@ function covers(alts: string[], keys: Set<string>): boolean {
 
 export type TakeProblem = 'notCharacter' | 'epicHero' | 'only';
 
+/**
+ * Does a detachment item apply to this datasheet, by the lists of the source (`units` / `notUnits`)?
+ * true / false when the item has a list, undefined when it has none (then keywords decide).
+ */
+export function appliesTo(it: RuleItem, unitName: string | undefined): boolean | undefined {
+  if (!unitName || (!it.units && !it.notUnits)) return undefined;
+  const n = kw(unitName);
+  if (it.units) return it.units.some((u) => kw(u) === n);
+  return !it.notUnits!.some((u) => kw(u) === n);
+}
+
 /** Why a unit cannot take this enhancement (null = it can, as far as its card says). */
-export function takeProblem(it: RuleItem, keys: Set<string>, muster?: Muster): TakeProblem | null {
+export function takeProblem(it: RuleItem, keys: Set<string>, muster?: Muster, unitName?: string): TakeProblem | null {
+  const listed = appliesTo(it, unitName);
   const single = (muster?.single ?? []).map(kw);
   if (!isUpgrade(it)) {
-    if (!keys.has('CHARACTER') && keys.size > 1) return 'notCharacter';
+    if (!keys.has('CHARACTER') && keys.size > 1 && listed !== true) return 'notCharacter';
     if (single.some((s) => keys.has(s))) return 'epicHero';
   }
+  if (listed !== undefined) return listed ? null : 'only';
   return covers(onlyKeywords(it.only), keys) ? null : 'only';
 }
 
@@ -173,15 +186,29 @@ export function targetKeywords(target: string): { alts: string[]; not: string[] 
   return { alts: runs(main), not: runs(ex) };
 }
 
-/** Stratagems whose target fits the unit's keywords (a target naming no keyword fits every unit). */
-export function stratagemsFor(keys: Set<string>, items: RuleItem[]): RuleItem[] {
+/**
+ * Stratagems a unit can be the target of: by the source's datasheet lists when the item has one,
+ * else when the target fits the unit's keywords (a target naming no keyword fits every unit).
+ */
+export function stratagemsFor(keys: Set<string>, items: RuleItem[], unitName?: string): RuleItem[] {
   const w = wordsOf(keys);
   return items.filter((it) => {
-    if (it.kind !== 'stratagem' || !it.target) return false;
+    if (it.kind !== 'stratagem') return false;
+    const listed = appliesTo(it, unitName);
+    if (listed !== undefined) return listed;
+    if (!it.target) return false;
     const { alts, not } = targetKeywords(it.target);
     if (not.some((n) => keys.has(n) || n.split(' ').every((x) => w.has(x)))) return false;
     return covers(alts, keys);
   });
+}
+
+/**
+ * Detachment rules that apply to a unit (played detachments): the rules listed for its datasheet, and
+ * the ones without a list (they apply to the whole army).
+ */
+export function detachmentRulesFor(items: RuleItem[], unitName?: string): RuleItem[] {
+  return items.filter((it) => (it.kind == null || it.kind === 'rule') && appliesTo(it, unitName) !== false);
 }
 
 /* ---------- Glossary ---------- */
@@ -301,7 +328,7 @@ export function listWarnings(input: {
       counted++;
       if (n === 2) out.push({ code: 'enhTwice', name: it.name });
     }
-    const why = takeProblem(it, keysOf.get(u.key)!, muster);
+    const why = takeProblem(it, keysOf.get(u.key)!, muster, u.name);
     if (why === 'notCharacter') out.push({ code: 'enhNotCharacter', name: it.name, unit: u.name });
     if (why === 'epicHero') out.push({ code: 'enhEpicHero', name: it.name, unit: u.name });
     if (why === 'only') out.push({ code: 'enhOnly', name: it.name, unit: u.name });

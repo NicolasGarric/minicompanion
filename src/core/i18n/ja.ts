@@ -3559,4 +3559,5 @@ export const ja: Record<MessageKey, string> = {
   "missions.copy": "copy",
   "missions.copyToMine": "Copy to my decks",
   "missions.deleteConfirm": "Delete this mission deck?",
+  "sheet.detachment": "強化と分遣隊ルール（{n}）",
 };

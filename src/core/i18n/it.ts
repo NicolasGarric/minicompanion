@@ -3540,4 +3540,5 @@ export const it: Record<MessageKey, string> = {
   "missions.copy": "copy",
   "missions.copyToMine": "Copy to my decks",
   "missions.deleteConfirm": "Delete this mission deck?",
+  "sheet.detachment": "Potenziamento e regole del distaccamento ({n})",
 };

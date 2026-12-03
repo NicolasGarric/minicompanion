@@ -3565,6 +3565,7 @@ export const en = {
   "missions.copy": "copy",
   "missions.copyToMine": "Copy to my decks",
   "missions.deleteConfirm": "Delete this mission deck?",
+  "sheet.detachment": "Enhancement and detachment rules ({n})",
 } as const;
 
 export type MessageKey = keyof typeof en;

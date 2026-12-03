@@ -5,7 +5,7 @@ import type { CardView } from '../../paint/components/UnitCard';
 import { useInfoOf } from '../../paint/components/UnitCard';
 import { attachEntry, cleanEntries, unitOf, type Entry } from '../../paint/hobby/entries';
 import {
-  applyChoices, cardKeywords, cardLeads, cardTiers, isUpgrade, kw, listWarnings, musterOf, offersOf, sizeOf, stratagemsFor, takeProblem, tierCost, tierLabels,
+  applyChoices, cardKeywords, cardLeads, cardTiers, detachmentRulesFor, isUpgrade, kw, listWarnings, musterOf, offersOf, sizeOf, stratagemsFor, takeProblem, tierCost, tierLabels,
   type ListWarning, type Offer,
 } from '../../paint/hobby/muster';
 import { cleanPicks, type RuleItem } from '../../paint/hobby/rules';
@@ -35,12 +35,15 @@ export function useListContext(deck: LocalDeck, armies: Army[]) {
     const size = colosseum ? { ...(base ?? {}), name: COLOSSEUM_SIZE, points: COLOSSEUM_POINTS, units: undefined } : base;
     const offers = offersOf(rules, picks);
     const allEnh = used.flatMap((a) => a.rules?.detachments ?? []).flatMap((d) => d.groups.flatMap((g) => g.items)).filter((it) => it.kind === 'enhancement' || it.kind === 'upgrade' || it.cost != null);
-    const stratagems = used.flatMap((a) => a.rules?.detachments ?? []).filter((d) => picks.includes(d.id)).flatMap((d) => d.groups.flatMap((g) => g.items)).filter((it) => it.kind === 'stratagem');
+    const picked = used.flatMap((a) => a.rules?.detachments ?? []).filter((d) => picks.includes(d.id));
+    const stratagems = picked.flatMap((d) => d.groups.flatMap((g) => g.items)).filter((it) => it.kind === 'stratagem');
+    // Detachment rules of the played detachments, with the detachment name as tag
+    const detRules = picked.flatMap((d) => d.groups.filter((g) => !g.items.some((it) => it.kind && it.kind !== 'rule')).flatMap((g) => g.items.map((it) => ({ ...it, tag: it.tag || d.name }))));
     const sourceOf = (key: string) => {
       const x = unitById.get(unitOf(key, deck.entries));
       return x ? { name: x.u.name, card: infoOf(x.u), costLabel: x.a.costLabel || 'Points', army: x.a } : undefined;
     };
-    return { used, rules, picks, muster, size, colosseum, offers, allEnh, stratagems, sourceOf };
+    return { used, rules, picks, muster, size, colosseum, offers, allEnh, stratagems, detRules, sourceOf };
   }, [deck, armies, infoOf]);
 }
 
@@ -153,8 +156,8 @@ export function ListBuilderPanel({ deck, armies, cards }: { deck: LocalDeck; arm
 }
 
 /** Why an offer cannot go on this unit, in words (empty when it can). */
-function offerProblem(t: ReturnType<typeof useT>, o: Offer, keys: Set<string>, ctx: ReturnType<typeof useListContext>) {
-  const why = takeProblem(o.item, keys, ctx.muster);
+function offerProblem(t: ReturnType<typeof useT>, o: Offer, keys: Set<string>, ctx: ReturnType<typeof useListContext>, name?: string) {
+  const why = takeProblem(o.item, keys, ctx.muster, name);
   return why ? t(k(`choice.why.${why}`)) : '';
 }
 
@@ -203,7 +206,7 @@ export function EntryChoices({ deck, armies, entryKey, cards }: { deck: LocalDec
             <select className="select" value={entry.enh ?? ''} onChange={(e) => set({ enh: e.target.value || undefined })}>
               <option value="">{t('choice.none')}</option>
               {offers.map((o) => {
-                const why = offerProblem(t, o, keys, ctx);
+                const why = offerProblem(t, o, keys, ctx, src.name);
                 return <option key={`${o.detachment.id}:${o.item.name}`} value={o.item.name}>{o.item.name}{o.item.cost != null ? ` · ${o.item.cost}` : ''}{isUpgrade(o.item) ? ` · ${t('rules.kind.upgrade')}` : ''}{why ? ` (${why})` : ''}</option>;
               })}
               {entry.enh && !offers.some((o) => kw(o.item.name) === kw(entry.enh!)) && <option value={entry.enh}>{entry.enh} ({t('choice.why.notPicked')})</option>}
@@ -235,8 +238,12 @@ export function enrichCards(cards: CardView[], ctx: ReturnType<typeof useListCon
   return cards.map((c) => {
     const keys = cardKeywords(c.rows, c.name);
     const ledBy = [...new Set(leadsOf.filter(({ c: o, l }) => o.id !== c.id && [...l.leader, ...l.support].map(kw).includes(kw(c.name))).map(({ c: o }) => o.name))];
-    const stratagems: RuleItem[] = stratagemsFor(keys, ctx.stratagems);
-    const offers = ctx.offers.filter((o) => !takeProblem(o.item, keys, ctx.muster)).map((o) => ({ name: o.item.name, cost: o.item.cost, upgrade: isUpgrade(o.item) }));
-    return { ...c, ...(ledBy.length ? { ledBy } : null), ...(stratagems.length ? { stratagems } : null), ...(offers.length ? { offers } : null) };
+    const stratagems: RuleItem[] = stratagemsFor(keys, ctx.stratagems, c.name);
+    const offers = ctx.offers.filter((o) => !takeProblem(o.item, keys, ctx.muster, c.name)).map((o) => ({ name: o.item.name, cost: o.item.cost, upgrade: isUpgrade(o.item) }));
+    // What changes this unit: its enhancement (full text) and the detachment rules that apply to it
+    const values = new Set(c.rows.filter((r) => r.t === 't').map((r) => kw(String(r.v))));
+    const enh = ctx.allEnh.filter((it) => values.has(kw(it.name))).map((it) => ({ ...it, tag: [it.tag, it.kind === 'upgrade' ? 'upgrade' : 'enhancement'].filter(Boolean).join(' · ') }));
+    const detachment = [...enh, ...detachmentRulesFor(ctx.detRules, c.name)];
+    return { ...c, ...(ledBy.length ? { ledBy } : null), ...(stratagems.length ? { stratagems } : null), ...(offers.length ? { offers } : null), ...(detachment.length ? { detachment } : null) };
   });
 }

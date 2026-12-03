@@ -35,6 +35,8 @@ export interface CardView {
   ledBy?: string[];
   stratagems?: RuleItem[];
   offers?: { name: string; cost?: number; upgrade?: boolean }[];
+  /** What changes this unit in the list (2026-12-03): its enhancement, the detachment rules for it */
+  detachment?: RuleItem[];
 }
 
 /** Public URL of a file of the "pile" bucket (thumbnail for lists). */
@@ -408,6 +410,11 @@ export function UnitCard({ card, q = '', band, onGo, onName }: { card: CardView;
           <p className="ucard-chips">{card.ledBy.map((n) => <button key={n} type="button" className="chip small on" onClick={() => onName?.(n)} disabled={!onName}>{n}</button>)}</p>
         </CardSection>
       )}
+      {!!card.detachment?.length && (
+        <CardSection id="detachment" title={t('sheet.detachment', { n: card.detachment.length })}>
+          <ul className="ucard-items rules-items">{card.detachment.map((it, i) => <RuleItemView key={i} it={it} q={q} />)}</ul>
+        </CardSection>
+      )}
       {!!card.offers?.length && (
         <CardSection id="offers" title={t('sheet.offers')}>
           <ul className="ucard-costs">{card.offers.map((o) => <li key={o.name}><span>{o.name}{o.upgrade && <small className="rules-badge">{t('rules.kind.upgrade')}</small>}</span>{o.cost != null && <b>{o.cost}</b>}</li>)}</ul>
@@ -578,6 +585,11 @@ function SheetCard({ card, q, band, onGo, onName, cost, lead, sections, refs }: 
           {!!card.ledBy?.length && (
             <CardSection id="ledby" title={t('sheet.ledBy')}>
               <p className="ucard-chips sheet-pad">{card.ledBy.map((n) => <button key={n} type="button" className="chip small on" onClick={() => onName?.(n)} disabled={!onName}>{n}</button>)}</p>
+            </CardSection>
+          )}
+          {!!card.detachment?.length && (
+            <CardSection id="detachment" title={t('sheet.detachment', { n: card.detachment.length })}>
+              <ul className="ucard-items rules-items">{card.detachment.map((it, i) => <RuleItemView key={i} it={it} q={q} />)}</ul>
             </CardSection>
           )}
           {!!card.offers?.length && (
