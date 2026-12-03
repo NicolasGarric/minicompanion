@@ -39,7 +39,8 @@ const Stores = page(() => import('./core/stores/StoresPage'), 'Stores');
 const SignInPage = page(() => import('./core/auth/SignInPage'), 'SignInPage');
 const AccountPage = page(() => import('./core/auth/AccountPage'), 'AccountPage');
 const PasswordPage = page(() => import('./core/auth/PasswordPage'), 'PasswordPage');
-const PaintHome = page(() => import('./paint/pages/PaintHome'), 'PaintHome');
+const Todo = page(() => import('./paint/pages/Todo'), 'Todo');
+const Gallery = page(() => import('./paint/pages/Gallery'), 'Gallery');
 const Editor = page(() => import('./paint/pages/Editor'), 'Editor');
 const Beginner = page(() => import('./paint/pages/Beginner'), 'Beginner');
 const SharedScheme = page(() => import('./paint/pages/SharedScheme'), 'SharedScheme');
@@ -131,7 +132,8 @@ function Toasts() {
 
 function Page({ route }: { route: Route }) {
   switch (route.name) {
-    case 'paint': return <PaintHome />;
+    case 'paint': return <Todo />;
+    case 'paint.gallery': return <Gallery />;
     case 'paint.beginner': return <Beginner />;
     case 'paint.shared': return <SharedScheme param={route.params.data ?? ''} />;
     case 'paint.deck': return <SharedDeck param={route.params.data ?? ''} />;

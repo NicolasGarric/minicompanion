@@ -16,6 +16,7 @@ import { unitOf } from '../hobby/entries';
 import { ArmyRulesModal, RulesBook } from '../../play/components/RulesPanel';
 import { ArmyFileImport } from '../../play/components/ArmyFileImport';
 import { listRules } from '../hobby/rules';
+import { ShameBoard } from './Gallery';
 
 /**
  * "My pile": every army as a big halftone gauge (painted miniatures / all miniatures), then the
@@ -44,8 +45,8 @@ export function Pile() {
     <div className="narrow pile">
       <div className="page-head">
         <div>
-          <h1>{t('pile.title')}</h1>
-          <p className="lead">{t('pile.lead')}</p>
+          <h1>{t('nav.paint.pileOfShame')}</h1>
+          <p className="lead">{t('shame.lead')}</p>
         </div>
         {totals.figures > 0 && (
           <div className="pile-total">
@@ -56,7 +57,10 @@ export function Pile() {
       </div>
 
       <PileSyncBanner />
-      <p className="field-row wrap"><a className="btn" href="/paint/decks"><Icon name="layers" size={16} /> {t('cards.decks')}</a></p>
+      <p className="field-row wrap">
+        <a className="btn" href="/paint"><Icon name="calendar" size={16} /> {t('nav.paint.todo')}</a>
+        <a className="btn" href="/paint/gallery"><Icon name="image" size={16} /> {t('nav.paint.gallery')}</a>
+      </p>
 
       <form className="card pile-new" onSubmit={create}>
         <label className="field">
@@ -75,6 +79,7 @@ export function Pile() {
           {armies.map((a) => <ArmyGauge key={a.id} army={a} />)}
         </div>
       )}
+      <ShameBoard />
     </div>
   );
 }

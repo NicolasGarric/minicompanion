@@ -10,7 +10,8 @@ import { localeOf, useLang, useT } from '../../core/i18n';
 import { ImageUpload } from '../../core/ui/ImageUpload';
 import { Icon, IconButton } from '../../core/ui/ui';
 
-export function PaintHome() {
+/** Colour schemes (paint projects); `embedded` in the To Do list (owner decision 2026-12-03). */
+export function PaintHome({ embedded = false }: { embedded?: boolean }) {
   const t = useT();
   const lang = useLang((s) => s.lang);
   const { newProject, openProject, importProject, toast } = useStore.getState();
@@ -44,10 +45,10 @@ export function PaintHome() {
     });
 
   return (
-    <div className="home">
+    <div className={embedded ? 'home embedded' : 'home'}>
       <section className="hero">
-        <h1>{t('home.title')}</h1>
-        <p className="lead">{t('home.lead')}</p>
+        {!embedded && <h1>{t('home.title')}</h1>}
+        {!embedded && <p className="lead">{t('home.lead')}</p>}
         <div className="paths">
           <div className="path-card accent">
             <span className="path-tag">{t('home.newTag')}</span>
@@ -87,7 +88,7 @@ export function PaintHome() {
         <p className="hint">{t('home.privacy')}</p>
       </section>
 
-      <section className="steps">
+      {!embedded && <section className="steps">
         {([1, 2, 3, 4] as const).map((n) => (
           <div key={n} className="step">
             <span className="step-n">{n}</span>
@@ -95,7 +96,7 @@ export function PaintHome() {
             <p>{t(`home.step${n}.text` as const)}</p>
           </div>
         ))}
-      </section>
+      </section>}
 
       <section className="projects">
         <h2>{t('home.recent')}</h2>
