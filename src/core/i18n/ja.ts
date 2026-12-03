@@ -3585,4 +3585,12 @@ export const ja: Record<MessageKey, string> = {
   "create.project": "塗装プロジェクト",
   "create.missions": "ミッションデッキ",
   "create.tournament": "大会",
+  "live.inviteTitle": "対戦相手を招待",
+  "live.inviteHint": "リンクを送るか、QRコードを読み取ってもらいます。ログイン後すぐに参加できます。",
+  "live.share": "招待を共有",
+  "live.copyLink": "リンクをコピー",
+  "live.copied": "コピーしました",
+  "live.qrAlt": "この対戦に参加するQRコード",
+  "live.inviteText": "MiniCompanionで対戦「{title}」に参加しよう",
+  "live.joining": "対戦 {code} に参加中…",
 };

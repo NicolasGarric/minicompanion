@@ -3566,4 +3566,12 @@ export const zh: Record<MessageKey, string> = {
   "create.project": "涂装项目",
   "create.missions": "任务卡组",
   "create.tournament": "锦标赛",
+  "live.inviteTitle": "邀请对手",
+  "live.inviteHint": "发送链接，或让对方扫描二维码：登录后立即加入对局。",
+  "live.share": "分享邀请",
+  "live.copyLink": "复制链接",
+  "live.copied": "已复制",
+  "live.qrAlt": "加入对局的二维码",
+  "live.inviteText": "在 MiniCompanion 加入我的对局「{title}」",
+  "live.joining": "正在加入对局 {code}…",
 };

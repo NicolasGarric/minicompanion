@@ -2509,3 +2509,9 @@ input[type='checkbox']:disabled { opacity: 0.45; cursor: default; }
   .header-tools .btn.small { padding-inline: 0.55rem; }
 }
 @media (max-width: 30rem) { .site-header .logo span { display: none; } }
+.live-invite { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
+.live-invite-text { display: grid; gap: 0.6rem; flex: 1 1 16rem; }
+.live-invite h2 { margin: 0; }
+.live-invite .live-code { margin: 0; display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.live-qr { width: 10rem; height: 10rem; border: 3px solid var(--ink2); background: #fffaf0; image-rendering: pixelated; }
+@media (max-width: 34rem) { .live-qr { margin-inline: auto; width: 12rem; height: 12rem; } }

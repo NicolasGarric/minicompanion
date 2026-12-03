@@ -3566,4 +3566,12 @@ export const it: Record<MessageKey, string> = {
   "create.project": "Progetto di pittura",
   "create.missions": "Mazzo missioni",
   "create.tournament": "Torneo",
+  "live.inviteTitle": "Invita il tuo avversario",
+  "live.inviteHint": "Invia il link o fai scansionare il codice QR: entra subito nella partita (dopo l’accesso).",
+  "live.share": "Condividi l’invito",
+  "live.copyLink": "Copia il link",
+  "live.copied": "Link copiato",
+  "live.qrAlt": "Codice QR per entrare nella partita",
+  "live.inviteText": "Unisciti alla mia partita «{title}» su MiniCompanion",
+  "live.joining": "Accesso alla partita {code}…",
 };

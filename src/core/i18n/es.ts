@@ -3566,4 +3566,12 @@ export const es: Record<MessageKey, string> = {
   "create.project": "Proyecto de pintura",
   "create.missions": "Mazo de misiones",
   "create.tournament": "Torneo",
+  "live.inviteTitle": "Invita a tu rival",
+  "live.inviteHint": "Envía el enlace o deja que escanee el código QR: se une a la partida al instante (tras iniciar sesión).",
+  "live.share": "Compartir la invitación",
+  "live.copyLink": "Copiar el enlace",
+  "live.copied": "Enlace copiado",
+  "live.qrAlt": "Código QR para unirse a la partida",
+  "live.inviteText": "Únete a mi partida «{title}» en MiniCompanion",
+  "live.joining": "Uniéndose a la partida {code}…",
 };

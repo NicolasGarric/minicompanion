@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import QRCode from 'qrcode';
+import { ShareSheet } from '../../core/ui/ShareSheet';
 import { k, useT } from '../../core/i18n';
 import { navigate } from '../../core/router';
 import { requireSignIn, useSession } from '../../core/auth/session';
@@ -125,6 +127,69 @@ export function LiveGames() {
 }
 
 const LIST_KEY = (id: string) => `cf.live.list.${id}`;
+const joinUrl = (code: string) => `${location.origin}/play/live/join/${code}`;
+
+/** /play/live/join/:code: the invitation link (or QR code) joins the game, after signing in if needed. */
+export function LiveGameJoin({ code }: { code: string }) {
+  const t = useT();
+  const ready = useSession((s) => s.ready);
+  const uid = useSession((s) => s.session?.user.id ?? null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => setPageMeta({ title: t('live.join'), noindex: true }), [t]);
+  useEffect(() => {
+    if (!ready) return;
+    if (!uid) {
+      requireSignIn();
+      return;
+    }
+    joinLiveGame(code).then((id) => navigate(`play/live/${id}`, { replace: true }), (e) => {
+      const m = (e as { message?: string }).message ?? '';
+      setError(m === 'session_full' ? t('live.full') : m === 'not_found' ? t('live.badCode') : m || 'error');
+    });
+  }, [ready, uid, code, t]);
+  return (
+    <div className="narrow score-page">
+      <h1>{t('live.join')}</h1>
+      {error ? <p className="error" role="alert">{error}</p> : <p className="hint"><span className="spinner" /> {t('live.joining', { code: code.toUpperCase() })}</p>}
+      <a href="/play/live">← {t('live.title')}</a>
+    </div>
+  );
+}
+
+/** The invitation shown to the opponent: code, link and QR code to scan across the table. */
+function Invite({ code, title }: { code: string; title: string }) {
+  const t = useT();
+  const [qr, setQr] = useState('');
+  const [sharing, setSharing] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const url = joinUrl(code);
+  useEffect(() => {
+    void QRCode.toDataURL(url, { margin: 1, width: 320, color: { dark: '#1d2a5b', light: '#fffaf0' } }).then(setQr, () => setQr(''));
+  }, [url]);
+  return (
+    <section className="card live-invite">
+      <div className="live-invite-text">
+        <h2>{t('live.inviteTitle')}</h2>
+        <p className="hint small">{t('live.inviteHint')}</p>
+        <p className="live-code"><span>{t('live.code')}</span> <b className="live-code-big">{code}</b></p>
+        <div className="field-row wrap">
+          <button type="button" className="btn primary" onClick={() => setSharing(true)}><Icon name="share" size={15} /> {t('live.share')}</button>
+          <button type="button" className="btn" onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(url);
+              setCopied(true);
+            } catch {
+              setCopied(false);
+            }
+          }}><Icon name="link" size={15} /> {copied ? t('live.copied') : t('live.copyLink')}</button>
+        </div>
+        <input className="text-input" readOnly value={url} aria-label={t('live.copyLink')} onFocus={(e) => e.currentTarget.select()} />
+      </div>
+      {qr && <img className="live-qr" src={qr} alt={t('live.qrAlt')} width={160} height={160} />}
+      {sharing && <ShareSheet title={t('live.inviteTitle')} text={t('live.inviteText', { title })} url={url} onClose={() => setSharing(false)} />}
+    </section>
+  );
+}
 
 export function LiveGamePage({ id }: { id: string }) {
   const t = useT();
@@ -209,13 +274,7 @@ export function LiveGamePage({ id }: { id: string }) {
           <p className="muted small">{t(k(`live.mode.${s.mode}`))}{MODES[s.mode].points ? ` · ${MODES[s.mode].points} pts` : ''}{deck ? ` · ${deck.name}` : ''}</p>
         </div>
       </div>
-      {!game.guest_id && (
-        <div className="card live-code">
-          <span>{t('live.shareCode')}</span>
-          <b className="live-code-big">{game.code}</b>
-          <button type="button" className="btn small ghost" onClick={() => void navigator.clipboard?.writeText(game.code)}><Icon name="copy" size={14} /> {t('live.copy')}</button>
-        </div>
-      )}
+      {!game.guest_id && <Invite code={game.code} title={game.title} />}
       {error && <p className="error" role="alert">{error}</p>}
 
       {/* Score banner */}

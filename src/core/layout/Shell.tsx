@@ -161,7 +161,7 @@ const AREAS: NavArea[] = [
       {
         key: 'nav.group.games',
         items: [
-          { href: '/play/live', key: 'nav.play.live', active: is('play.live', 'play.liveGame') },
+          { href: '/play/live', key: 'nav.play.live', active: is('play.live', 'play.liveGame', 'play.liveJoin') },
           { href: '/play/quick', key: 'nav.play.quick', active: is('play.quick', 'play.game', 'play.new') },
           { href: '/play/mine', key: 'nav.play.mine', active: is('play.mine') },
           { href: '/play/score', key: 'nav.play.score', active: is('play.score', 'play.scoreSheet') },

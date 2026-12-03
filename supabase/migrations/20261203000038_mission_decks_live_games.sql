@@ -254,9 +254,17 @@ $$;
 revoke execute on function public.play_picks_count(uuid) from public, anon;
 grant execute on function public.play_picks_count(uuid) to authenticated;
 
+-- Realtime: each table added once (the migration can be run again without error)
 do $$
+declare
+  tbl text;
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    alter publication supabase_realtime add table public.play_sessions, public.play_session_sides;
+    foreach tbl in array array['play_sessions', 'play_session_sides'] loop
+      if not exists (select 1 from pg_publication_tables
+                      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = tbl) then
+        execute format('alter publication supabase_realtime add table public.%I', tbl);
+      end if;
+    end loop;
   end if;
 end $$;

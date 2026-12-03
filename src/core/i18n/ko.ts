@@ -3566,4 +3566,12 @@ export const ko: Record<MessageKey, string> = {
   "create.project": "도색 프로젝트",
   "create.missions": "임무 덱",
   "create.tournament": "토너먼트",
+  "live.inviteTitle": "상대 초대하기",
+  "live.inviteHint": "링크를 보내거나 QR 코드를 스캔하게 하세요. 로그인 후 바로 참여합니다.",
+  "live.share": "초대 공유",
+  "live.copyLink": "링크 복사",
+  "live.copied": "복사됨",
+  "live.qrAlt": "게임 참여 QR 코드",
+  "live.inviteText": "MiniCompanion에서 내 게임 「{title}」에 참여하세요",
+  "live.joining": "게임 {code} 참여 중…",
 };

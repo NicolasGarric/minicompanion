@@ -1016,3 +1016,10 @@ npm run build      # type-check + production build
     under 48rem a ☰ drawer (areas unfold to their pages), the group row hidden, the item row scrolls, the header on
     one line (logo mark only under 30rem). Old URLs unchanged. Still to do from entry 78: one page per army merging
     pile + miniatures + lists, one "Game" type, home dashboard when signed in, stats / level in the account menu.
+80. **Live game invitation by link + QR code; migration 38 re-runnable (2026-12-03)**: the owner could only give the
+    6-character code. The live game page now shows "Invite your opponent" while no one has joined: the code, the link
+    `/play/live/join/<code>` (copy, share sheet with LINE / WhatsApp / X / e-mail) and its QR code to scan across the
+    table; the link page (`LiveGameJoin`, route `play.liveJoin`) signs the opponent in if needed (return path kept),
+    joins and opens the game. Migration 38: running it again failed with "relation play_sessions is already member of
+    publication supabase_realtime" (the first run had worked); each table is now added to the publication only when
+    missing. Checked locally: the file runs twice in a row and ends with both tables published.

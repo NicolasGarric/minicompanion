@@ -40,7 +40,7 @@ import { TableGen } from './play/pages/TableGen';
 import { RulesLinks } from './play/pages/RulesLinks';
 import { ColosseumPage } from './play/pages/Colosseum';
 import { MissionDeckPage, MissionDecks } from './play/pages/MissionDecks';
-import { LiveGamePage, LiveGames } from './play/pages/LiveGames';
+import { LiveGameJoin, LiveGamePage, LiveGames } from './play/pages/LiveGames';
 import { ScoreSheetPage, ScoreSheets } from './play/pages/ScoreSheets';
 import { MyMiniatures } from './play/pages/MyMiniatures';
 import { CardsLab } from './play/pages/CardsLab';
@@ -126,6 +126,7 @@ function Page({ route }: { route: Route }) {
     case 'play.missionDeck': return <MissionDeckPage id={route.params.id ?? ''} />;
     case 'play.live': return <LiveGames />;
     case 'play.liveGame': return <LiveGamePage id={route.params.id ?? ''} />;
+    case 'play.liveJoin': return <LiveGameJoin code={route.params.code ?? ''} />;
     case 'play.score': return <ScoreSheets />;
     case 'play.scoreSheet': return <ScoreSheetPage id={route.params.id ?? ''} />;
     case 'play.miniatures': return <MyMiniatures />;

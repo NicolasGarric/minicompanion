@@ -3591,6 +3591,14 @@ export const en = {
   "create.project": "Painting project",
   "create.missions": "Mission deck",
   "create.tournament": "Tournament",
+  "live.inviteTitle": "Invite your opponent",
+  "live.inviteHint": "Send the link, or let them scan the QR code with their phone: they join this game right away (after signing in).",
+  "live.share": "Share the invitation",
+  "live.copyLink": "Copy the link",
+  "live.copied": "Link copied",
+  "live.qrAlt": "QR code to join this game",
+  "live.inviteText": "Join my game “{title}” on MiniCompanion",
+  "live.joining": "Joining game {code}…",
 } as const;
 
 export type MessageKey = keyof typeof en;
