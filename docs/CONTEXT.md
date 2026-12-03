@@ -995,3 +995,10 @@ npm run build      # type-check + production build
     re-imports both army files to get the fixes. Estimate of a full Wahapedia 11th edition copy: ~2.3 kB per
     datasheet + 0.15–0.35 MB of rules per faction → about 8–10 MB of JSON for ~25 factions (~1,500 datasheets), raw
     HTML cache 60–100 MB; one account holds 1,000 units at most.
+78. **Simpler site architecture — owner decisions (2026-12-03, asked in the terminal)**: organise by objects: Home ·
+    My army · Paint · Play · Community + one "Create" button. One page per army (units / cards, lists, imported rules,
+    painting progress) replacing Pile + Miniatures + Decks. One "Game" type with a mode (public meet-up, live game,
+    BO3 / BO5 score sheet, Colosseum); "My games" lists them all; Play = My games · Events (tournaments, leagues,
+    campaigns) · Tools (rules, missions, tables, dice, cards lab). Phone: hamburger menu. Home when signed in: game in
+    progress / next game, notifications and messages. Stats, level, player card, year review → account menu. Old URLs
+    keep working (redirects). Process: a clickable mock-up first (desktop + phone) for approval, then the migration.
