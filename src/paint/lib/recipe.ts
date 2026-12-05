@@ -69,6 +69,9 @@ export interface PaletteLine {
   hex: string;
   /** Paint chosen for the zone, or the closest paint of the catalogue ("≈") when the colour comes from the photo */
   paint?: string;
+  /** The same paint, name and brand apart (saved with the gallery item) */
+  paintName?: string;
+  paintBrand?: string;
   near?: boolean;
   /** Colours of the effects (wash, drybrush, highlight) */
   dots: string[];
@@ -89,7 +92,8 @@ export function paletteLines(zones: Zone[], lib: Library, lang?: Lang, primer: P
     return p ? `${p.name} · ${p.brand === 'Custom' ? t('brand.Custom') : p.brand}` : undefined;
   };
   if (primer?.kind === 'paint') {
-    out.push({ zone: t('primer.title'), hex: primer.hex.toUpperCase(), paint: named(primer.paintId), dots: [] });
+    const pp = paintById(primer.paintId, lib);
+    out.push({ zone: t('primer.title'), hex: primer.hex.toUpperCase(), paint: named(primer.paintId), paintName: pp?.name, paintBrand: pp?.brand, dots: [] });
     seen.add(primer.hex.toUpperCase());
   }
   for (const z of zones) {
@@ -99,13 +103,36 @@ export function paletteLines(zones: Zone[], lib: Library, lang?: Lang, primer: P
     seen.add(hex);
     const chosen = named(z.base.paintId);
     const near = chosen ? undefined : nearestPaints(hex, paints, 1)[0]?.paint;
+    const used = chosen ? paintById(z.base.paintId, lib) : near;
     out.push({
       zone: z.name,
       hex,
       paint: chosen ?? (near ? `${near.name} · ${near.brand === 'Custom' ? t('brand.Custom') : near.brand}` : undefined),
+      paintName: used?.name,
+      paintBrand: used ? (used.brand === 'Custom' ? t('brand.Custom') : used.brand) : undefined,
       near: !chosen && !!near,
       dots: [z.wash.enabled && z.wash.hex, z.drybrush.enabled && z.drybrush.hex, z.highlight.enabled && z.highlight.hex].filter((x): x is string => !!x),
     });
   }
   return out;
+}
+
+/**
+ * What a gallery item keeps of the scheme (owner request 2026-12-05, no migration: it fits the
+ * existing "paints" list): the colour scheme of the card (zone, colour code, paint) first, then the
+ * other paints of the recipe (effects) without a zone.
+ */
+export function galleryScheme(zones: Zone[], lib: Library, primer: Primer | null = null, lang?: Lang) {
+  const scheme = paletteLines(zones, lib, lang, primer).map((l) => ({
+    zone: l.zone.slice(0, 60),
+    hex: l.hex,
+    name: l.paintName ?? '',
+    brand: l.paintBrand ?? '',
+    ...(l.near ? { near: true } : {}),
+  }));
+  const listed = new Set(scheme.map((s) => `${s.name}|${s.brand}`));
+  const others = paintsUsed(zones, lib, primer)
+    .filter((p) => !listed.has(`${p.name}|${p.brand}`))
+    .map((p) => ({ name: p.name, brand: p.brand, hex: p.hex }));
+  return [...scheme, ...others].slice(0, 40);
 }

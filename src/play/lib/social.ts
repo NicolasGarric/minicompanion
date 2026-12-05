@@ -1,3 +1,4 @@
+import type { GalleryPaint } from '../../core/gallery/gallery';
 import { supabase } from '../../core/auth/supabase';
 import { uploadPhoto, withThumbs } from '../../core/lib/photo';
 import { playError, type Game, type GameLevel } from './games';
@@ -219,8 +220,12 @@ export async function historyOf(userId: string): Promise<{ game: Game; results: 
   return games.map((game) => ({ game, results: results.filter((r) => r.game_id === game.id).sort((a, b) => a.placement - b.placement) }));
 }
 
-export async function publicGallery(userId: string): Promise<{ id: string; title: string; image_path: string }[]> {
-  return (must(await db().from('gallery_items').select('id, title, image_path').eq('owner_id', userId).eq('is_public', true).order('created_at', { ascending: false }).limit(24)) ?? []) as { id: string; title: string; image_path: string }[];
+export type PublicGalleryItem = { id: string; title: string; image_path: string; paints: GalleryPaint[]; is_public: boolean };
+/** Public gallery of a player, with the colour scheme saved with each image (the owner also sees the private ones). */
+export async function publicGallery(userId: string, mine = false): Promise<PublicGalleryItem[]> {
+  let q = db().from('gallery_items').select('id, title, image_path, paints, is_public').eq('owner_id', userId);
+  if (!mine) q = q.eq('is_public', true);
+  return (must(await q.order('created_at', { ascending: false }).limit(mine ? 50 : 24)) ?? []) as PublicGalleryItem[];
 }
 
 export interface Badge {

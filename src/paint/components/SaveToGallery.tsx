@@ -1,40 +1,51 @@
 import { useState } from 'react';
 import { useStore } from '../store';
-import { paintsUsed } from '../lib/recipe';
+import { galleryScheme } from '../lib/recipe';
 import { renderOffscreen } from '../lib/render';
 import { engine } from '../engine/engine';
 import { fitImageData } from '../../core/lib/image';
 import { addToGallery } from '../../core/gallery/gallery';
 import { requireSignIn, useSession } from '../../core/auth/session';
 import { backendConfigured } from '../../core/auth/supabase';
-import { useT } from '../../core/i18n';
+import { useLang, useT, type Lang } from '../../core/i18n';
 import { Icon } from '../../core/ui/ui';
 
 /** Longest side of a gallery image: sharp on screen, light on storage. */
 const GALLERY_SIDE = 1600;
 
+/** Saves the current render with its colour scheme to my gallery; returns the new item id. */
+export async function saveRenderToGallery(lang: Lang, isPublic = false): Promise<string> {
+  const s = useStore.getState();
+  const image = fitImageData(renderOffscreen(s.zones, s.primer), GALLERY_SIDE);
+  // The colour scheme (zones, colour codes, paints) is kept with the image, for the profile.
+  const paints = galleryScheme(s.zones, s.library, s.primer, lang);
+  // The model alone keeps its transparency (WebP, or PNG where WebP cannot be encoded).
+  return addToGallery(image, engine.cutout, s.projectName, paints, isPublic);
+}
+
+export function galleryErrorKey(e: unknown) {
+  const message = (e as { message?: string }).message ?? '';
+  return message.includes('photo_quota') ? 'games.error.photo_quota' : message.includes('gallery_full') ? 'gallery.full' : 'gallery.error';
+}
+
 /** Step 3: saves the current render to the player's gallery (profile). */
 export function SaveToGallery() {
   const t = useT();
+  const lang = useLang((l) => l.lang);
   const session = useSession((s) => s.session);
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle');
   if (!backendConfigured) return null;
 
   const save = async () => {
     if (!session) return requireSignIn();
-    const s = useStore.getState();
     setState('saving');
     try {
-      const image = fitImageData(renderOffscreen(s.zones, s.primer), GALLERY_SIDE);
-      const paints = paintsUsed(s.zones, s.library, s.primer).map((p) => ({ name: p.name, brand: p.brand, hex: p.hex }));
-      // The model alone keeps its transparency (WebP, or PNG where WebP cannot be encoded).
-      await addToGallery(image, engine.cutout, s.projectName, paints);
+      await saveRenderToGallery(lang);
       setState('saved');
-      s.toast(t('gallery.saved'), 'success');
+      useStore.getState().toast(t('gallery.saved'), 'success');
     } catch (e) {
       setState('idle');
-      const message = (e as { message?: string }).message ?? '';
-      s.toast(t(message.includes('photo_quota') ? 'games.error.photo_quota' : message.includes('gallery_full') ? 'gallery.full' : 'gallery.error'), 'error');
+      useStore.getState().toast(t(galleryErrorKey(e)), 'error');
     }
   };
 

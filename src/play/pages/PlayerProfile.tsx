@@ -6,12 +6,15 @@ import { backendConfigured } from '../../core/auth/supabase';
 import { BackendNotice } from '../../core/auth/BackendNotice';
 import { useSession } from '../../core/auth/session';
 import { Avatar } from '../../core/ui/Avatar';
-import { Icon } from '../../core/ui/ui';
+import { Icon, Swatch } from '../../core/ui/ui';
 import { formatWhen } from '../components/GameCard';
 import { Crest } from '../components/Crest';
 import { playerCompanies } from '../lib/companies';
 import type { Game } from '../lib/games';
 import { thumbOf } from '../../core/lib/photo';
+import { SchemeList } from '../../core/gallery/SchemeList';
+import { GalleryCardShare } from '../../core/gallery/GalleryCardShare';
+import type { GalleryPaint } from '../../core/gallery/gallery';
 import { searchLists, type ListRow } from '../lib/communityLists';
 import { ListCard } from './CommunityLists';
 import {
@@ -39,7 +42,9 @@ export function PlayerProfile({ handle }: { handle: string }) {
   const [stats, setStats] = useState<Stats | null>(null);
   const [ratings, setRatings] = useState<Rating[]>([]);
   const [history, setHistory] = useState<{ game: Game; results: GameResult[] }[]>([]);
-  const [gallery, setGallery] = useState<{ id: string; title: string; url?: string }[]>([]);
+  const [gallery, setGallery] = useState<{ id: string; title: string; url?: string; full?: string; paints: GalleryPaint[]; is_public: boolean }[]>([]);
+  // Painting opened from a share card QR code (?p=<gallery item>) or picked in the gallery
+  const [selected, setSelected] = useState<string | null>(() => new URLSearchParams(location.search).get('p'));
   const [companies, setCompanies] = useState<Awaited<ReturnType<typeof playerCompanies>>>([]);
   const [lists, setLists] = useState<ListRow[]>([]);
   useEffect(() => {
@@ -59,9 +64,18 @@ export function PlayerProfile({ handle }: { handle: string }) {
         setStats(await statsOf(prof.id));
         setRatings(await ratingsOf(prof.id));
         setHistory(await historyOf(prof.id));
-        const items = await publicGallery(prof.id);
+        const items = await publicGallery(prof.id, prof.id === me);
         const urls = await galleryUrls(items.map((i) => i.image_path));
-        setGallery(items.map((i) => ({ id: i.id, title: i.title, url: urls.get(thumbOf(i.image_path)) ?? urls.get(i.image_path) })));
+        setGallery(
+          items.map((i) => ({
+            id: i.id,
+            title: i.title,
+            url: urls.get(thumbOf(i.image_path)) ?? urls.get(i.image_path),
+            full: urls.get(i.image_path),
+            paints: Array.isArray(i.paints) ? i.paints : [],
+            is_public: i.is_public,
+          })),
+        );
       } catch (e) {
         playError(e);
         setP(null);
@@ -73,6 +87,12 @@ export function PlayerProfile({ handle }: { handle: string }) {
   if (p === undefined) return <div className="narrow"><span className="spinner" /></div>;
   if (!p) return <div className="narrow"><p className="hint">{t('profile.notFound')}</p></div>;
   const mine = p.id === me;
+  const featured = gallery.find((g) => g.id === selected);
+  const pick = (id: string) => {
+    setSelected(id);
+    window.history.replaceState(window.history.state, '', `${location.pathname}?p=${id}`);
+    document.getElementById('scheme-feature')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   return (
     <div className="narrow">
@@ -94,6 +114,21 @@ export function PlayerProfile({ handle }: { handle: string }) {
       ) : (
         <>
           {!p.is_public && mine && <p className="notice">{t('profile.privateMine')}</p>}
+          {selected && !featured && gallery.length > 0 && <p className="hint">{t('gallery.itemHidden')}</p>}
+          {featured && (
+            <section className="card" id="scheme-feature">
+              <h2>{featured.title}</h2>
+              {mine && (!featured.is_public || !p.is_public) && <p className="notice">{t('gallery.itemPrivate')} <a href="/account">{t('share.qrAccount')}</a></p>}
+              <GalleryCardShare item={featured} url={`${location.origin}/u/${p.handle}?p=${featured.id}`} />
+              <div className="scheme-feature">
+                {(featured.full ?? featured.url) && <img src={featured.full ?? featured.url} alt={featured.title} />}
+                <div>
+                  <h3>{t('card.palette')}</h3>
+                  {featured.paints.length ? <SchemeList paints={featured.paints} /> : <p className="hint">{t('gallery.noScheme')}</p>}
+                </div>
+              </div>
+            </section>
+          )}
           {companies.length > 0 && (
             <p className="chips player-companies">
               {companies.map((c) => (
@@ -176,9 +211,17 @@ export function PlayerProfile({ handle }: { handle: string }) {
               <h2>{t('gallery.title')}</h2>
               <ul className="gallery-grid">
                 {gallery.map((g) => (
-                  <li key={g.id} className="gallery-item">
-                    <span className="gallery-img">{g.url && <img src={g.url} alt={g.title} loading="lazy" />}</span>
+                  <li key={g.id} className={`gallery-item ${g.id === selected ? 'selected' : ''}`}>
+                    <button type="button" className="gallery-img" onClick={() => pick(g.id)} title={t('gallery.showScheme')}>
+                      {g.url && <img src={g.url} alt={g.title} loading="lazy" />}
+                    </button>
                     <strong className="small">{g.title}</strong>
+                    {!g.is_public && <span className="tag">{t('gallery.private')}</span>}
+                    {g.paints.length > 0 && (
+                      <span className="gallery-paints">
+                        {g.paints.slice(0, 8).map((x, i) => <Swatch key={i} hex={x.hex} size={14} />)}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

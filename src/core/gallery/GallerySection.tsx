@@ -3,11 +3,14 @@ import { listGallery, removeFromGallery, type GalleryItem } from './gallery';
 import { useT } from '../i18n';
 import { Icon, IconButton, Swatch, Toggle } from '../ui/ui';
 import { setGalleryItemPublic } from '../../play/lib/social';
+import { SchemeList } from './SchemeList';
+import { useSession } from '../auth/session';
 
 /** "My gallery" on the profile page: the renders saved from PAINT, newest first. */
 export function GallerySection() {
   const t = useT();
   const [items, setItems] = useState<GalleryItem[] | null>(null);
+  const handle = useSession((s) => s.profile?.handle);
   const [error, setError] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
 
@@ -45,11 +48,22 @@ export function GallerySection() {
               <div className="gallery-meta">
                 <strong>{item.title}</strong>
                 <small className="muted">{new Date(item.created_at).toLocaleDateString()}</small>
-                <span className="gallery-paints" title={item.paints.map((p) => `${p.name} · ${p.brand}`).join('\n')}>
-                  {item.paints.slice(0, 8).map((p) => (
-                    <Swatch key={p.name + p.brand} hex={p.hex} size={14} />
+                <span className="gallery-paints" title={item.paints.map((p) => (p.name ? `${p.zone ? `${p.zone}: ` : ''}${p.name} · ${p.brand}` : `${p.zone ?? ''} ${p.hex}`)).join('\n')}>
+                  {item.paints.slice(0, 8).map((p, i) => (
+                    <Swatch key={i} hex={p.hex} size={14} />
                   ))}
                 </span>
+                {handle && (
+                  <a className="small" href={`/u/${handle}?p=${item.id}`}>
+                    <Icon name="share" size={12} /> {t('gallery.shareCard')}
+                  </a>
+                )}
+                {item.paints.length > 0 && (
+                  <details className="gallery-scheme">
+                    <summary>{t('gallery.scheme')}</summary>
+                    <SchemeList paints={item.paints} compact />
+                  </details>
+                )}
               </div>
               {item.is_public !== undefined && (
                 <Toggle

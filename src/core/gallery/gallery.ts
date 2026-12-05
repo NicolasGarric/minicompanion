@@ -9,6 +9,10 @@ export interface GalleryPaint {
   name: string;
   brand: string;
   hex: string;
+  /** Colour scheme line (zone of the miniature) — no zone: a paint of the effects (wash, drybrush…) */
+  zone?: string;
+  /** The paint is the closest one to a colour read from the photo ("≈") */
+  near?: boolean;
 }
 
 export interface GalleryItem {
@@ -47,19 +51,38 @@ export async function listGallery(): Promise<GalleryItem[]> {
 }
 
 /** Uploads the render (with its thumbnail), then records it; the files are removed again if the record fails. */
-export async function addToGallery(image: ImageData, keepAlpha: boolean, title: string, paints: GalleryPaint[]): Promise<void> {
+export async function addToGallery(image: ImageData, keepAlpha: boolean, title: string, paints: GalleryPaint[], isPublic = false): Promise<string> {
   if (!supabase) throw new Error('backend');
   const { data: auth } = await supabase.auth.getUser();
   const uid = auth.user?.id;
   if (!uid) throw new Error('signin');
   const path = await uploadPhoto(BUCKET, uid, image, { keepAlpha });
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('gallery_items')
-    .insert({ owner_id: uid, title: title.trim().slice(0, 80) || 'Untitled', image_path: path, paints: paints.slice(0, 40) });
+    .insert({ owner_id: uid, title: title.trim().slice(0, 80) || 'Untitled', image_path: path, paints: paints.slice(0, 40), ...(isPublic ? { is_public: true } : {}) })
+    .select('id')
+    .single();
   if (error) {
     await removePhotos(BUCKET, [path]);
     throw error;
   }
+  return (data as { id: string }).id;
+}
+
+/** My latest gallery item saved under this title (the scheme being shared), if any. */
+export async function findMyGalleryItem(title: string): Promise<{ id: string; is_public: boolean } | null> {
+  if (!supabase) return null;
+  const { data: auth } = await supabase.auth.getSession();
+  const uid = auth.session?.user.id;
+  if (!uid) return null;
+  const { data } = await supabase
+    .from('gallery_items')
+    .select('id, is_public')
+    .eq('owner_id', uid)
+    .eq('title', title.trim().slice(0, 80) || 'Untitled')
+    .order('created_at', { ascending: false })
+    .limit(1);
+  return ((data ?? [])[0] as { id: string; is_public: boolean } | undefined) ?? null;
 }
 
 export async function removeFromGallery(item: GalleryItem): Promise<void> {

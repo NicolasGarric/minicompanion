@@ -6,6 +6,9 @@ import { download, slug } from '../../core/lib/image';
 import { track } from '../../core/analytics';
 import { Icon, Modal, Segmented } from '../../core/ui/ui';
 import { useSession } from '../../core/auth/session';
+import { findMyGalleryItem } from '../../core/gallery/gallery';
+import { setGalleryItemPublic } from '../../play/lib/social';
+import { galleryErrorKey, saveRenderToGallery } from './SaveToGallery';
 
 /** "My scheme" card: story / square image + public link. */
 export function ShareDialog() {
@@ -25,6 +28,33 @@ export function ShareDialog() {
   const [qrOn, setQrOn] = useState(true);
   const [qrTo, setQrTo] = useState<'profile' | 'scheme'>(profile ? 'profile' : 'scheme');
   const target = profile && qrTo === 'profile' ? 'profile' : 'scheme';
+  // The QR code leads to this painting on the profile (image + colour scheme), once it is in the gallery
+  const [item, setItem] = useState<{ id: string; is_public: boolean } | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!profile) return;
+    let cancelled = false;
+    findMyGalleryItem(projectName).then((i) => !cancelled && setItem(i), () => !cancelled && setItem(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [profile?.id, projectName]);
+  const saveToProfile = async () => {
+    setBusy(true);
+    try {
+      if (item) {
+        await setGalleryItemPublic(item.id, true);
+        setItem({ ...item, is_public: true });
+      } else {
+        setItem({ id: await saveRenderToGallery(lang, true), is_public: true });
+      }
+      toast(t('gallery.saved'), 'success');
+    } catch (e) {
+      toast(t(galleryErrorKey(e)), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -33,7 +63,9 @@ export function ShareDialog() {
     (async () => {
       const l = await schemeLink(projectName, zones);
       const qr = !qrOn || format === 'compare' ? undefined : target === 'profile' && profile
-        ? { url: `${location.origin}/u/${profile.handle}`, caption: t('card.qrProfile', { handle: profile.handle }) }
+        ? item
+          ? { url: `${location.origin}/u/${profile.handle}?p=${item.id}`, caption: t('card.qrPainting') }
+          : { url: `${location.origin}/u/${profile.handle}`, caption: t('card.qrProfile', { handle: profile.handle }) }
         : { url: l, caption: t('card.qrScheme') };
       const b = await generateCard({ format, name: projectName, zones, primer, library, lang, link: l, qr });
       if (cancelled) return;
@@ -48,7 +80,7 @@ export function ShareDialog() {
       if (url) URL.revokeObjectURL(url);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [format, lang, projectName, zones, primer, library, qrOn, target, profile?.handle]);
+  }, [format, lang, projectName, zones, primer, library, qrOn, target, profile?.handle, item?.id]);
 
   const file = () => new File([blob!], `${slug(projectName)}-${format}.png`, { type: 'image/png' });
   const canShareFile = !!blob && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file()] });
@@ -95,10 +127,19 @@ export function ShareDialog() {
                 options={[{ value: 'profile', label: t('share.qrProfile') }, { value: 'scheme', label: t('share.qrScheme') }]} />
             )}
             {qrOn && target === 'profile' && profile && (
-              <p className="hint small">
-                {profile.is_public === false ? <>{t('share.qrPrivate')} </> : null}
-                {t('share.qrGallery')} <a href="/account">{t('share.qrAccount')}</a>
-              </p>
+              <div className="hint small">
+                {profile.is_public === false ? <p>{t('share.qrPrivate')} <a href="/account">{t('share.qrAccount')}</a></p> : null}
+                {item?.is_public ? (
+                  <p>{t('share.qrLinked')} <a href={`/u/${profile.handle}?p=${item.id}`}>{t('gallery.showScheme')}</a></p>
+                ) : item !== undefined ? (
+                  <p>
+                    {t(item ? 'share.qrItemPrivate' : 'share.qrNotSaved')}{' '}
+                    <button className="btn small" disabled={busy} onClick={saveToProfile}>
+                      {busy ? <span className="spinner small" /> : <Icon name="upload" size={14} />} {t(item ? 'share.qrMakePublic' : 'share.qrSave')}
+                    </button>
+                  </p>
+                ) : null}
+              </div>
             )}
             {qrOn && !profile && <p className="hint small">{t('share.qrSignin')}</p>}
           </div>
