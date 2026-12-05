@@ -3968,4 +3968,12 @@ export const ko: Record<MessageKey, string> = {
   "games.error.bad_period": "종료일은 시작일 이후여야 합니다.",
   "games.error.code_required": "비공개 게임입니다. 호스트의 코드로 참가합니다.",
   "games.error.bad_code": "이 코드의 게임이 없습니다.",
+  "nav.paint.sandbox": "샌드박스",
+  "sandbox.lead": "어떤 이미지로든 색상 연구: 사진을 올리고 부위를 칠한 뒤 결과를 갤러리에 저장하고 색상 코드와 함께 공유하세요.",
+  "sandbox.saved": "저장한 색상 연구",
+  "sandbox.signin": "로그인하면 색상 연구를 갤러리에 저장하고 공유할 수 있습니다.",
+  "sandbox.open": "샌드박스 열기",
+  "share.copyCodes": "색상 코드 복사",
+  "share.codesCopied": "색상 코드를 복사했습니다",
+  "gallery.minis": "내가 칠한 미니어처",
 };

@@ -41,6 +41,7 @@ const AccountPage = page(() => import('./core/auth/AccountPage'), 'AccountPage')
 const PasswordPage = page(() => import('./core/auth/PasswordPage'), 'PasswordPage');
 const Todo = page(() => import('./paint/pages/Todo'), 'Todo');
 const Gallery = page(() => import('./paint/pages/Gallery'), 'Gallery');
+const Sandbox = page(() => import('./paint/pages/Sandbox'), 'Sandbox');
 const Editor = page(() => import('./paint/pages/Editor'), 'Editor');
 const Beginner = page(() => import('./paint/pages/Beginner'), 'Beginner');
 const SharedScheme = page(() => import('./paint/pages/SharedScheme'), 'SharedScheme');
@@ -134,6 +135,7 @@ function Page({ route }: { route: Route }) {
   switch (route.name) {
     case 'paint': return <Todo />;
     case 'paint.gallery': return <Gallery />;
+    case 'paint.sandbox': return <Sandbox />;
     case 'paint.beginner': return <Beginner />;
     case 'paint.shared': return <SharedScheme param={route.params.data ?? ''} />;
     case 'paint.deck': return <SharedDeck param={route.params.data ?? ''} />;
@@ -232,7 +234,7 @@ export default function App() {
 
   // A PAINT project cannot exist without its reference image: no project open -> PAINT home.
   useEffect(() => {
-    if (route.name === 'paint.editor' && !projectId) navigate('paint', { replace: true });
+    if (route.name === 'paint.editor' && !projectId) navigate('paint/sandbox', { replace: true });
   }, [route.name, projectId]);
 
   if (route.name === 'paint.editor' && projectId) {

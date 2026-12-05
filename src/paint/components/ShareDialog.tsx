@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { useLang, useT } from '../../core/i18n';
 import { generateCard, schemeLink, type CardFormat } from '../lib/share';
@@ -9,6 +9,8 @@ import { useSession } from '../../core/auth/session';
 import { findMyGalleryItem } from '../../core/gallery/gallery';
 import { setGalleryItemPublic } from '../../play/lib/social';
 import { galleryErrorKey, saveRenderToGallery } from './SaveToGallery';
+import { CopyCodes } from '../../core/gallery/CopyCodes';
+import { galleryScheme } from '../lib/recipe';
 
 /** "My scheme" card: story / square image + public link. */
 export function ShareDialog() {
@@ -23,6 +25,8 @@ export function ShareDialog() {
   const [blob, setBlob] = useState<Blob | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [link, setLink] = useState('');
+  // The colour codes of the scheme (zone, hex, closest paint), to copy as text
+  const codes = useMemo(() => galleryScheme(zones, library, primer, lang), [zones, library, primer, lang]);
   // QR code on the card (owner request 2026-12-02): the player's profile (gallery) or the scheme link
   const profile = useSession((s) => s.profile);
   const [qrOn, setQrOn] = useState(true);
@@ -163,6 +167,7 @@ export function ShareDialog() {
           <button className="btn" disabled={!link} onClick={copyLink}>
             <Icon name="link" size={15} /> {t('share.copyLink')}
           </button>
+          <CopyCodes title={projectName} paints={codes} url={link || undefined} className="btn" />
         </div>
         <p className="hint">{t('share.linkHint')}</p>
       </div>

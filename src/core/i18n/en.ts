@@ -3993,6 +3993,14 @@ export const en = {
   "games.error.bad_period": "The end of the period must come after its start.",
   "games.error.code_required": "This game is private: it is joined with the code its host gives.",
   "games.error.bad_code": "No game has this code.",
+  "nav.paint.sandbox": "Sandbox",
+  "sandbox.lead": "Colour studies on any image: upload a photo, paint its parts, save the result to your gallery and share it with its colour codes.",
+  "sandbox.saved": "My saved colour studies",
+  "sandbox.signin": "Sign in to save your colour studies to your gallery and share them.",
+  "sandbox.open": "Open the Sandbox",
+  "share.copyCodes": "Copy colour codes",
+  "share.codesCopied": "Colour codes copied",
+  "gallery.minis": "My painted miniatures",
 } as const;
 
 export type MessageKey = keyof typeof en;

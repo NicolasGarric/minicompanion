@@ -19,7 +19,7 @@ export function TopBar({ onShortcuts }: { onShortcuts: () => void }) {
   const goHome = async () => {
     await saveNow();
     closeProject();
-    navigate('paint');
+    navigate('paint/sandbox');
   };
 
   return (

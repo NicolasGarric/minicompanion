@@ -5,9 +5,14 @@ import { Icon, IconButton, Swatch, Toggle } from '../ui/ui';
 import { setGalleryItemPublic } from '../../play/lib/social';
 import { SchemeList } from './SchemeList';
 import { useSession } from '../auth/session';
+import { GalleryCardShare } from './GalleryCardShare';
+import { CopyCodes } from './CopyCodes';
 
-/** "My gallery" on the profile page: the renders saved from PAINT, newest first. */
-export function GallerySection() {
+/**
+ * "My gallery": the renders (colour studies) saved from PAINT, newest first, on the account page,
+ * the PAINT gallery and the Sandbox; each one with its colour codes, share link and QR card.
+ */
+export function GallerySection({ title, emptyCta = true }: { title?: string; emptyCta?: boolean }) {
   const t = useT();
   const [items, setItems] = useState<GalleryItem[] | null>(null);
   const handle = useSession((s) => s.profile?.handle);
@@ -30,12 +35,12 @@ export function GallerySection() {
 
   return (
     <section className="card gallery">
-      <h2>{t('gallery.title')}</h2>
+      <h2>{title ?? t('gallery.title')}</h2>
       {error && <p className="error">{t('error.generic')}</p>}
       {!items && !error && <span className="spinner" />}
       {items?.length === 0 && (
         <p className="hint">
-          {t('gallery.empty')} <a href="/paint">{t('gallery.emptyCta')}</a>
+          {t('gallery.empty')} {emptyCta && <a href="/paint/sandbox">{t('gallery.emptyCta')}</a>}
         </p>
       )}
       {!!items?.length && (
@@ -53,10 +58,14 @@ export function GallerySection() {
                     <Swatch key={i} hex={p.hex} size={14} />
                   ))}
                 </span>
-                {handle && (
-                  <a className="small" href={`/u/${handle}?p=${item.id}`}>
-                    <Icon name="share" size={12} /> {t('gallery.shareCard')}
-                  </a>
+                {handle ? (
+                  <details className="gallery-scheme">
+                    <summary>{t('gallery.shareCard')}</summary>
+                    {!item.is_public && <p className="hint small">{t('gallery.itemPrivate')}</p>}
+                    <GalleryCardShare item={item} url={`${location.origin}/u/${handle}?p=${item.id}`} />
+                  </details>
+                ) : (
+                  <CopyCodes title={item.title} paints={item.paints} />
                 )}
                 {item.paints.length > 0 && (
                   <details className="gallery-scheme">

@@ -176,7 +176,8 @@ const AREAS: NavArea[] = [
       key: 'nav.paint',
       items: [
         { href: '/paint/pile', key: 'nav.paint.pileOfShame', active: is('paint.pile') },
-        { href: '/paint', key: 'nav.paint.todo', active: is('paint', 'paint.editor') },
+        { href: '/paint', key: 'nav.paint.todo', active: is('paint') },
+        { href: '/paint/sandbox', key: 'nav.paint.sandbox', active: is('paint.sandbox', 'paint.editor') },
         { href: '/paint/gallery', key: 'nav.paint.gallery', active: is('paint.gallery') },
         { href: '/paint/sessions', key: 'nav.paint.sessions', active: is('paint.sessions') },
         { href: '/paint/shelf', key: 'nav.paint.shelf', active: is('paint.shelf') },

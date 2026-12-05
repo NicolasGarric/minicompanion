@@ -6,6 +6,7 @@ import { cardPhotoOf, useHobby, type Army, type Unit } from '../hobby/store';
 import { moveId, ordered } from '../hobby/planner';
 import { usePlanner } from '../hobby/plannerStore';
 import { usePhotoUrls } from '../components/UnitCard';
+import { SavedStudies } from './Sandbox';
 
 /**
  * PAINT › My Gallery (owner decisions 2026-12-03): the cards of the painted miniatures with their photo
@@ -42,6 +43,8 @@ export function Gallery() {
           </button>
         </div>
       </div>
+      <SavedStudies />
+      <h2 className="section-title">{t('gallery.minis')}</h2>
       {total === 0 ? (
         <p className="hint">{t('mygal.empty')} <a href="/paint/pile">{t('nav.paint.pileOfShame')}</a></p>
       ) : rows.map((a, ai) => {

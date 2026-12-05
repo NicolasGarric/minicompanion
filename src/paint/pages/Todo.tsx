@@ -9,7 +9,6 @@ import { db } from '../storage/db';
 import type { ProjectMeta } from '../types';
 import { useStore } from '../store';
 import { navigate } from '../../core/router';
-import { PaintHome } from './PaintHome';
 
 /**
  * PAINT › To Do list (owner decisions 2026-12-03, replaces "My projects"): painting goals tied to the
@@ -149,7 +148,7 @@ export function Todo() {
       <section className="todo-schemes">
         <h2 className="section-title">{t('todo.schemes')}</h2>
         <p className="hint">{t('todo.schemesLead')}</p>
-        <PaintHome embedded />
+        <a className="btn primary" href="/paint/sandbox"><Icon name="palette" size={15} /> {t('sandbox.open')}</a>
       </section>
     </div>
   );

@@ -23,6 +23,7 @@ export type RouteName =
   | 'paint.shelf'
   | 'paint.challenges'
   | 'paint.gallery'
+  | 'paint.sandbox'
   | 'play'
   | 'play.quick'
   | 'play.mine'
@@ -109,6 +110,7 @@ const ROUTES: { pattern: string; name: RouteName; section: Section }[] = [
   { pattern: 'paint/shelf', name: 'paint.shelf', section: 'paint' },
   { pattern: 'paint/challenges', name: 'paint.challenges', section: 'paint' },
   { pattern: 'paint/gallery', name: 'paint.gallery', section: 'paint' },
+  { pattern: 'paint/sandbox', name: 'paint.sandbox', section: 'paint' },
   { pattern: 'play', name: 'play', section: 'play' },
   { pattern: 'play/quick', name: 'play.quick', section: 'play' },
   { pattern: 'play/mine', name: 'play.mine', section: 'play' },

@@ -3968,4 +3968,12 @@ export const de: Record<MessageKey, string> = {
   "games.error.bad_period": "Das Ende muss nach dem Beginn liegen.",
   "games.error.code_required": "Dieses Spiel ist privat: Beitritt nur mit dem Code des Gastgebers.",
   "games.error.bad_code": "Kein Spiel hat diesen Code.",
+  "nav.paint.sandbox": "Sandbox",
+  "sandbox.lead": "Farbstudien auf jedem Bild: Foto hochladen, Teile bemalen, Ergebnis in deiner Galerie speichern und mit den Farbcodes teilen.",
+  "sandbox.saved": "Meine gespeicherten Farbstudien",
+  "sandbox.signin": "Melde dich an, um deine Farbstudien in deiner Galerie zu speichern und zu teilen.",
+  "sandbox.open": "Sandbox öffnen",
+  "share.copyCodes": "Farbcodes kopieren",
+  "share.codesCopied": "Farbcodes kopiert",
+  "gallery.minis": "Meine bemalten Miniaturen",
 };

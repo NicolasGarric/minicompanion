@@ -5,6 +5,7 @@ import { download, slug } from '../lib/image';
 import { useLang, useT } from '../i18n';
 import { Icon, Segmented } from '../ui/ui';
 import { ShareButton } from '../ui/ShareButton';
+import { CopyCodes } from './CopyCodes';
 
 /** Card lines from the scheme saved with a gallery item (older items: their paints only). */
 export function cardLines(paints: GalleryPaint[]): CardLine[] {
@@ -60,6 +61,7 @@ export function GalleryCardShare({ item, url }: { item: { id: string; title: str
         <button type="button" className="btn small" onClick={() => setOpen(!open)} aria-expanded={open}>
           <Icon name="download" size={14} /> {t('gallery.card')}
         </button>
+        <CopyCodes title={item.title} paints={item.paints} url={url} />
       </p>
       {open && (
         <div className="share">

@@ -3968,4 +3968,12 @@ export const pt: Record<MessageKey, string> = {
   "games.error.bad_period": "O fim tem de ser depois do início.",
   "games.error.code_required": "Esta partida é privada: entra-se com o código do anfitrião.",
   "games.error.bad_code": "Nenhuma partida tem este código.",
+  "nav.paint.sandbox": "Sandbox",
+  "sandbox.lead": "Estudos de cor em qualquer imagem: envie uma foto, pinte as partes, salve o resultado na sua galeria e compartilhe com os códigos de cor.",
+  "sandbox.saved": "Meus estudos de cor salvos",
+  "sandbox.signin": "Entre para salvar seus estudos de cor na galeria e compartilhá-los.",
+  "sandbox.open": "Abrir a Sandbox",
+  "share.copyCodes": "Copiar códigos de cor",
+  "share.codesCopied": "Códigos de cor copiados",
+  "gallery.minis": "Minhas miniaturas pintadas",
 };

@@ -3968,4 +3968,12 @@ export const fr: Record<MessageKey, string> = {
   "games.error.bad_period": "La fin de la période doit être après son début.",
   "games.error.code_required": "Cette partie est privée : on la rejoint avec le code donné par l'hôte.",
   "games.error.bad_code": "Aucune partie n'a ce code.",
+  "nav.paint.sandbox": "Sandbox",
+  "sandbox.lead": "Études colorimétriques sur n'importe quelle image : importez une photo, peignez ses éléments, enregistrez le résultat dans votre galerie et partagez-le avec ses codes couleur.",
+  "sandbox.saved": "Mes études couleur enregistrées",
+  "sandbox.signin": "Connectez-vous pour enregistrer vos études couleur dans votre galerie et les partager.",
+  "sandbox.open": "Ouvrir la Sandbox",
+  "share.copyCodes": "Copier les codes couleur",
+  "share.codesCopied": "Codes couleur copiés",
+  "gallery.minis": "Mes figurines peintes",
 };

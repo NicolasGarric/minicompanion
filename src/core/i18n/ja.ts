@@ -3987,4 +3987,12 @@ export const ja: Record<MessageKey, string> = {
   "games.error.bad_period": "終了日は開始日より後にしてください。",
   "games.error.code_required": "非公開対戦です。ホストのコードで参加します。",
   "games.error.bad_code": "このコードの対戦はありません。",
+  "nav.paint.sandbox": "サンドボックス",
+  "sandbox.lead": "どんな画像でもカラー研究：写真をアップロードしてパーツを塗り、結果をギャラリーに保存してカラーコード付きで共有できます。",
+  "sandbox.saved": "保存したカラー研究",
+  "sandbox.signin": "ログインするとカラー研究をギャラリーに保存して共有できます。",
+  "sandbox.open": "サンドボックスを開く",
+  "share.copyCodes": "カラーコードをコピー",
+  "share.codesCopied": "カラーコードをコピーしました",
+  "gallery.minis": "塗装済みのミニチュア",
 };

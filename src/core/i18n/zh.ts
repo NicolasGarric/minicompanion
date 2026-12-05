@@ -3968,4 +3968,12 @@ export const zh: Record<MessageKey, string> = {
   "games.error.bad_period": "结束日期必须晚于开始日期。",
   "games.error.code_required": "这是私密对局：需要主持人提供的代码。",
   "games.error.bad_code": "没有对局使用此代码。",
+  "nav.paint.sandbox": "沙盒",
+  "sandbox.lead": "在任意图片上做配色研究：上传照片、为各部分上色，把结果保存到图库并附上色号分享。",
+  "sandbox.saved": "我保存的配色研究",
+  "sandbox.signin": "登录后即可把配色研究保存到图库并分享。",
+  "sandbox.open": "打开沙盒",
+  "share.copyCodes": "复制色号",
+  "share.codesCopied": "色号已复制",
+  "gallery.minis": "我已涂装的模型",
 };

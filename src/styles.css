@@ -2775,3 +2775,4 @@ input[type='checkbox']:disabled { opacity: 0.45; cursor: default; }
 @media (min-width: 64rem) {
   .scheme-feature { grid-template-columns: 1fr 1fr; align-items: start; }
 }
+.sandbox > .gallery { margin-top: 2rem; }
